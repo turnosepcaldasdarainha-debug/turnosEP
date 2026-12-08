@@ -746,18 +746,49 @@
       return items;
     }
 
+    function doesShiftExistForElement(elementId, code) {
+      if (!code) return false;
+      if (Boolean(DEFAULT_SHIFTS[code])) return true;
+      const elPrefsShifts = (appState.userPrefs && appState.userPrefs[String(elementId)] && appState.userPrefs[String(elementId)].shifts) || null;
+      if (elPrefsShifts) {
+        return Boolean(elPrefsShifts[code]);
+      }
+      const curUid = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
+      if (curUid !== null && Number(curUid) === Number(elementId)) {
+        const userShifts = getUserShifts();
+        return Boolean(userShifts[code]);
+      }
+      return false;
+    }
+
+    function purgeOrphanedCustomShiftsFromCalendar() {
+      if (!appState || !appState.manualOverrides || typeof appState.manualOverrides !== 'object') return false;
+      let changed = false;
+      Object.keys(appState.manualOverrides).forEach((manualKey) => {
+        const arr = appState.manualOverrides[manualKey];
+        if (!Array.isArray(arr)) return;
+        const parts = manualKey.split('|');
+        const elId = parts[1];
+        if (!elId) return;
+        const filtered = arr.filter((it) => it && doesShiftExistForElement(elId, it.code));
+        if (filtered.length !== arr.length) {
+          changed = true;
+          if (filtered.length === 0) {
+            delete appState.manualOverrides[manualKey];
+          } else {
+            appState.manualOverrides[manualKey] = filtered;
+          }
+        }
+      });
+      return changed;
+    }
+    window.purgeOrphanedCustomShiftsFromCalendar = purgeOrphanedCustomShiftsFromCalendar;
+
     function getManualItemsForElement(elementId, dateISO) {
       const manualKey = `${dateISO}|${elementId}`;
       if (appState.manualOverrides && Array.isArray(appState.manualOverrides[manualKey])) {
-        const userShifts = getUserShifts();
-        const elPrefs = (appState.userPrefs && appState.userPrefs[String(elementId)] && appState.userPrefs[String(elementId)].shifts) || {};
         return appState.manualOverrides[manualKey]
-          .filter((it) => it && (
-            Boolean(userShifts[it.code]) ||
-            Boolean(elPrefs[it.code]) ||
-            Boolean(DEFAULT_SHIFTS[it.code]) ||
-            !CORE_SHIFT_KEYS.includes(it.code)
-          ))
+          .filter((it) => it && doesShiftExistForElement(elementId, it.code))
           .map((it) => ({ ...it, isManual: true }));
       }
       return null;

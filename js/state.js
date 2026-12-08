@@ -411,7 +411,26 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return createInitialState();
-        return normalizeAppState(JSON.parse(raw));
+        const st = normalizeAppState(JSON.parse(raw));
+        if (st && st.manualOverrides && typeof st.manualOverrides === 'object') {
+          Object.keys(st.manualOverrides).forEach((mk) => {
+            const arr = st.manualOverrides[mk];
+            if (!Array.isArray(arr)) return;
+            const elId = mk.split('|')[1];
+            const elShifts = (elId && st.userPrefs && st.userPrefs[String(elId)] && st.userPrefs[String(elId)].shifts) || null;
+            const filtered = arr.filter((it) => {
+              if (!it || !it.code) return false;
+              if (DEFAULT_SHIFTS[it.code]) return true;
+              if (elShifts) return Boolean(elShifts[it.code]);
+              return true;
+            });
+            if (filtered.length !== arr.length) {
+              if (filtered.length === 0) delete st.manualOverrides[mk];
+              else st.manualOverrides[mk] = filtered;
+            }
+          });
+        }
+        return st;
       } catch (e) {
         return createInitialState();
       }

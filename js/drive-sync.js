@@ -715,6 +715,9 @@
 
               Object.keys(appState).forEach((k) => { delete appState[k]; });
               Object.assign(appState, normalized);
+              if (typeof purgeOrphanedCustomShiftsFromCalendar === 'function') {
+                purgeOrphanedCustomShiftsFromCalendar();
+              }
               lastStampedSnapshot = captureSimpleStateSnapshot(appState);
 
               if (typeof saveState === 'function') {

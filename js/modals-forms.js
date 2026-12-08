@@ -3958,24 +3958,42 @@
 
       let removedManualCount = 0;
       const uid = getCurrentUserId();
+      const targetElId = uid || (appState.selectedElement ? Number(appState.selectedElement) : null);
+
+      const userShifts = getUserShifts();
+      delete userShifts[key];
 
       if (appState.manualOverrides && typeof appState.manualOverrides === 'object') {
         Object.keys(appState.manualOverrides).forEach((manualKey) => {
-          if (uid && !manualKey.endsWith(`|${uid}`)) return;
+          if (targetElId && !manualKey.endsWith(`|${targetElId}`)) return;
           const arr = appState.manualOverrides[manualKey];
           if (!Array.isArray(arr)) return;
           const filtered = arr.filter((it) => it && it.code !== key);
           if (filtered.length !== arr.length) {
             removedManualCount += (arr.length - filtered.length);
-            appState.manualOverrides[manualKey] = filtered;
+            if (filtered.length === 0) {
+              delete appState.manualOverrides[manualKey];
+            } else {
+              appState.manualOverrides[manualKey] = filtered;
+            }
           }
         });
       }
 
-      const userShifts = getUserShifts();
-      delete userShifts[key];
+      if (appState.notes && typeof appState.notes === 'object') {
+        Object.keys(appState.notes).forEach((noteKey) => {
+          if (noteKey.includes(`|${key}_`)) {
+            delete appState.notes[noteKey];
+          }
+        });
+      }
+
+      if (typeof purgeOrphanedCustomShiftsFromCalendar === 'function') {
+        purgeOrphanedCustomShiftsFromCalendar();
+      }
 
       saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
       syncControlsUI();
       renderActiveView();
       openCustomizeModal();
@@ -3983,7 +4001,7 @@
       if (removedManualCount > 0) {
         showToast(`Turno personalizado apagado e retirado do seu calendário (${removedManualCount} ocorrência(s)).`);
       } else {
-        showToast('Turno personalizado apagado.');
+        showToast('Turno personalizado apagado e limpo do calendário.');
       }
     }
 
