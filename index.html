@@ -1334,5 +1334,15 @@
       }
     })();
   </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .catch(function (err) {
+            console.warn('[Turnos EP] Falha ao registar Service Worker:', err);
+          });
+      });
+    }
+  </script>
 </body>
 </html>
