@@ -489,6 +489,10 @@
           ...(normRemote.userPrefs || {}),
           ...(normLocal.userPrefs || {})
         };
+        const myPrefKey = typeof getUserPrefKey === 'function' ? getUserPrefKey() : '';
+        if (myPrefKey && normLocal.userPrefs && normLocal.userPrefs[myPrefKey]) {
+          mergedUserPrefs[myPrefKey] = JSON.parse(JSON.stringify(normLocal.userPrefs[myPrefKey]));
+        }
 
         return {
           ...basePick,
@@ -952,8 +956,12 @@
         });
 
         const mergedUserPrefs = { ...(normRemote.userPrefs || {}) };
+        const prefKeyForPush = typeof getUserPrefKey === 'function' ? getUserPrefKey() : String(uid);
+        if (normLocal.userPrefs && normLocal.userPrefs[prefKeyForPush]) {
+          mergedUserPrefs[prefKeyForPush] = JSON.parse(JSON.stringify(normLocal.userPrefs[prefKeyForPush]));
+        }
         if (normLocal.userPrefs && normLocal.userPrefs[String(uid)]) {
-          mergedUserPrefs[String(uid)] = normLocal.userPrefs[String(uid)];
+          mergedUserPrefs[String(uid)] = JSON.parse(JSON.stringify(normLocal.userPrefs[String(uid)]));
         }
 
         const rMeta = ensureEntryMetaObj(normRemote);

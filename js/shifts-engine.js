@@ -395,9 +395,13 @@
 
       let items;
       let manualWorkItems = [];
+      let manualCustomPersonalItems = [];
       let manualOnlyFolga = false;
 
       if (manual !== null) {
+        manualCustomPersonalItems = manual
+          .filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code))
+          .map((it) => ({ ...it }));
         const hasAbsence = manual.some((it) => isAbsenceScheduleCode(it.code));
         if (hasAbsence) {
           return manual.map((it) => ({ ...it }));
@@ -443,6 +447,10 @@
             note: mw.note || 'Turno avulso compatível mantido com Troca Certa'
           }));
         items = [...keptManualWork, ...items.filter((it) => it.code !== 'F')];
+      }
+
+      if (hasCertasOnDate && manualCustomPersonalItems.length > 0) {
+        items = [...items, ...manualCustomPersonalItems];
       }
 
       return items;
@@ -742,8 +750,14 @@
       const manualKey = `${dateISO}|${elementId}`;
       if (appState.manualOverrides && Array.isArray(appState.manualOverrides[manualKey])) {
         const userShifts = getUserShifts();
+        const elPrefs = (appState.userPrefs && appState.userPrefs[String(elementId)] && appState.userPrefs[String(elementId)].shifts) || {};
         return appState.manualOverrides[manualKey]
-          .filter((it) => it && (Boolean(userShifts[it.code]) || Boolean(DEFAULT_SHIFTS[it.code])))
+          .filter((it) => it && (
+            Boolean(userShifts[it.code]) ||
+            Boolean(elPrefs[it.code]) ||
+            Boolean(DEFAULT_SHIFTS[it.code]) ||
+            !CORE_SHIFT_KEYS.includes(it.code)
+          ))
           .map((it) => ({ ...it, isManual: true }));
       }
       return null;
@@ -772,8 +786,19 @@
       const computedToday = getComputedDayItemsForElement(elementId, dateISO);
       const useComputedToday = manualToday === null || hasSwapOverrideOnDate(elementId, dateISO);
 
+      // Turnos pessoais criados pelo elemento não têm regras com outros turnos e mantêm-se sempre no dia
+      const personalCustomToday = Array.isArray(manualToday)
+        ? manualToday.filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code)).map((it) => ({ ...it }))
+        : [];
+      const mergePersonalCustom = (list) => {
+        if (personalCustomToday.length === 0) return list;
+        const existingKeys = new Set(list.map((it) => it.code));
+        const toAppend = personalCustomToday.filter((it) => !existingKeys.has(it.code));
+        return [...list, ...toAppend];
+      };
+
       if (!getUserT1Minus1()) {
-        return useComputedToday ? computedToday : manualToday;
+        return mergePersonalCustom(useComputedToday ? computedToday : manualToday);
       }
 
       let items = [];
@@ -880,7 +905,7 @@
         }
       }
 
-      return items;
+      return mergePersonalCustom(items);
     }
 
     function getSwapPartnersOnDate(elementId, dateISO) {

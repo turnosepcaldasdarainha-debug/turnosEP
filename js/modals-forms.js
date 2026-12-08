@@ -235,6 +235,7 @@
         body.querySelectorAll('.btn-toggle-shift').forEach((btn) => {
           btn.addEventListener('click', () => {
             const code = btn.dataset.code;
+            const isCustomPersonalShift = !CORE_SHIFT_KEYS.includes(code);
             const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
               code: it.code,
               swapped: Boolean(it.swapped),
@@ -248,16 +249,31 @@
             if (alreadyExists) {
               updatedList = existing.filter((it) => it.code !== code);
               showToast(`Turno ${getShiftConfig(code).code} retirado do dia ${formatDatePT(dateISO)}.`);
+            } else if (isCustomPersonalShift) {
+              // Turnos criados pelo elemento são pessoais, sem regras com outros turnos:
+              // podem ser acrescentados quantos quiser e juntamente com qualquer turno existente.
+              updatedList = [
+                ...existing,
+                {
+                  code,
+                  swapped: existing.length > 0,
+                  note: 'Turno pessoal',
+                  isManual: true
+                }
+              ];
+              showToast(`Turno pessoal ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
             } else {
               const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
               if (isOffOrAbsence) {
+                const keptCustom = existing.filter((it) => !CORE_SHIFT_KEYS.includes(it.code));
                 updatedList = [
                   {
                     code,
                     swapped: false,
                     note: 'Alteração manual no dia',
                     isManual: true
-                  }
+                  },
+                  ...keptCustom
                 ];
               } else {
                 const baseList = existing.filter(
@@ -4130,41 +4146,64 @@
         txtInp.addEventListener('input', syncPreview);
       });
 
+      const addPendingNewShiftIfFilled = (silentIfEmpty = true) => {
+        if (!canCreateCustomShifts()) return { added: false, error: false };
+        const labelInp = document.getElementById('newShiftLabelInput');
+        const hoursInp = document.getElementById('newShiftHoursInput');
+        const codeInp = document.getElementById('newShiftCodeInput');
+        const bgInp = document.getElementById('newShiftBgInput');
+        const textInp = document.getElementById('newShiftTextInput');
+        if (!labelInp || !codeInp) return { added: false, error: false };
+
+        const label = labelInp.value.trim();
+        const hours = hoursInp ? hoursInp.value.trim() : '';
+        const code = codeInp.value.trim().toUpperCase();
+        const bg = bgInp ? bgInp.value : '#6d28d9';
+        const text = textInp ? textInp.value : '#ffffff';
+
+        if (!label && !code) {
+          return { added: false, error: false };
+        }
+        if (!label || !code) {
+          if (!silentIfEmpty) showToast('Preencha o Nome e a Sigla do novo turno.');
+          return { added: false, error: true };
+        }
+
+        const prefs = getCurrentUserPrefs();
+        const userShifts = prefs.shifts;
+        const existingKey = getAllShiftKeys().find(
+          (k) => k.toUpperCase() === code || (userShifts[k] && String(userShifts[k].code || '').toUpperCase() === code)
+        );
+        if (existingKey) {
+          showToast(`Já existe um turno com a sigla "${code}".`);
+          return { added: false, error: true };
+        }
+
+        const customKey = `CUSTOM_${Date.now()}_${code}`;
+        userShifts[customKey] = {
+          code,
+          label,
+          hours,
+          bg,
+          text,
+          isCustom: true
+        };
+        labelInp.value = '';
+        if (hoursInp) hoursInp.value = '';
+        codeInp.value = '';
+        return { added: true, error: false, code, label, key: customKey };
+      };
+
       const btnAdd = document.getElementById('btnAddNewShiftType');
       if (btnAdd) {
         btnAdd.addEventListener('click', () => {
-          if (!canCreateCustomShifts()) return;
-          const label = document.getElementById('newShiftLabelInput').value.trim();
-          const hours = document.getElementById('newShiftHoursInput').value.trim();
-          const code = document.getElementById('newShiftCodeInput').value.trim().toUpperCase();
-          const bg = document.getElementById('newShiftBgInput').value;
-          const text = document.getElementById('newShiftTextInput').value;
-
-          if (!label || !code) {
-            showToast('Preencha o Nome e a Sigla do novo turno.');
-            return;
-          }
-
-          const userShifts = getUserShifts();
-          const existingKey = getAllShiftKeys().find(
-            (k) => k.toUpperCase() === code || (userShifts[k] && userShifts[k].code.toUpperCase() === code)
-          );
-          if (existingKey) {
-            showToast(`Já existe um turno com a sigla "${code}".`);
-            return;
-          }
-
-          userShifts[code] = {
-            code,
-            label,
-            hours,
-            bg,
-            text
-          };
+          const res = addPendingNewShiftIfFilled(false);
+          if (!res.added) return;
           saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
           syncControlsUI();
           openCustomizeModal();
-          showToast(`Turno pessoal "${code}" (${label}) criado!`);
+          showToast(`Turno pessoal "${res.code}" (${res.label}) criado e guardado!`);
         });
       }
 
@@ -4226,7 +4265,43 @@
         if (!prefs.shifts[key]) return;
         prefs.shifts[key].text = inp.value;
       });
+
+      // Se o utilizador preencheu os campos de "+ Criar Novo Turno" e clicou diretamente em "Guardar Alterações"
+      if (canCreateCustomShifts()) {
+        const newLabelInp = document.getElementById('newShiftLabelInput');
+        const newHoursInp = document.getElementById('newShiftHoursInput');
+        const newCodeInp = document.getElementById('newShiftCodeInput');
+        const newBgInp = document.getElementById('newShiftBgInput');
+        const newTextInp = document.getElementById('newShiftTextInput');
+        const nLabel = newLabelInp ? newLabelInp.value.trim() : '';
+        const nHours = newHoursInp ? newHoursInp.value.trim() : '';
+        const nCode = newCodeInp ? newCodeInp.value.trim().toUpperCase() : '';
+        if (nLabel || nCode) {
+          if (!nLabel || !nCode) {
+            showToast('Preencha o Nome e a Sigla do novo turno antes de guardar.');
+            return;
+          }
+          const dupKey = getAllShiftKeys().find(
+            (k) => k.toUpperCase() === nCode || (prefs.shifts[k] && String(prefs.shifts[k].code || '').toUpperCase() === nCode)
+          );
+          if (dupKey) {
+            showToast(`Já existe um turno com a sigla "${nCode}".`);
+            return;
+          }
+          const customKey = `CUSTOM_${Date.now()}_${nCode}`;
+          prefs.shifts[customKey] = {
+            code: nCode,
+            label: nLabel,
+            hours: nHours,
+            bg: newBgInp ? newBgInp.value : '#6d28d9',
+            text: newTextInp ? newTextInp.value : '#ffffff',
+            isCustom: true
+          };
+        }
+      }
+
       saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
       syncControlsUI();
       renderActiveView();
       closeCustomizeModal();
