@@ -494,9 +494,15 @@
             </div>
           </div>
 
-          <button id="btnSaveElement" type="button" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold transition shadow">
-            Guardar Elemento
-          </button>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button id="btnSaveElement" type="button" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold transition shadow">
+              Guardar Elemento
+            </button>
+            <button id="btnSendElementInviteEmail" type="button" disabled
+              class="py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs sm:text-sm transition shadow opacity-40 cursor-not-allowed flex items-center justify-center gap-1.5 shrink-0">
+              <span>✉️</span><span>enviar email</span>
+            </button>
+          </div>
         </div>
 
         <!-- Lista de Elementos Registados -->
@@ -1153,7 +1159,7 @@
       var overlayEl = document.getElementById('loginOverlay');
       if (overlayEl && typeof MutationObserver !== 'undefined') {
         var obs = new MutationObserver(function () {
-          if (window.__turnosEpLockLogin && !window.currentUser && overlayEl.classList.contains('hidden')) {
+          if (window.__turnosEpLockLogin && overlayEl.classList.contains('hidden')) {
             overlayEl.classList.remove('hidden');
           }
         });

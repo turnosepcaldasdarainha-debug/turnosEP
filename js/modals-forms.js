@@ -235,7 +235,6 @@
         body.querySelectorAll('.btn-toggle-shift').forEach((btn) => {
           btn.addEventListener('click', () => {
             const code = btn.dataset.code;
-            const isCustomPersonalShift = !CORE_SHIFT_KEYS.includes(code);
             const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
               code: it.code,
               swapped: Boolean(it.swapped),
@@ -249,31 +248,16 @@
             if (alreadyExists) {
               updatedList = existing.filter((it) => it.code !== code);
               showToast(`Turno ${getShiftConfig(code).code} retirado do dia ${formatDatePT(dateISO)}.`);
-            } else if (isCustomPersonalShift) {
-              // Turnos criados pelo elemento são pessoais, sem regras com outros turnos:
-              // podem ser acrescentados quantos quiser e juntamente com qualquer turno existente.
-              updatedList = [
-                ...existing,
-                {
-                  code,
-                  swapped: existing.length > 0,
-                  note: 'Turno pessoal',
-                  isManual: true
-                }
-              ];
-              showToast(`Turno pessoal ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
             } else {
               const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
               if (isOffOrAbsence) {
-                const keptCustom = existing.filter((it) => !CORE_SHIFT_KEYS.includes(it.code));
                 updatedList = [
                   {
                     code,
                     swapped: false,
                     note: 'Alteração manual no dia',
                     isManual: true
-                  },
-                  ...keptCustom
+                  }
                 ];
               } else {
                 const baseList = existing.filter(
@@ -938,7 +922,60 @@
       }
     }
 
-    function loadElementIntoAdminForm(el, focusName = true) {
+    function isValidElementEmail(val) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val || '').trim());
+    }
+
+    function buildElementInviteEmailContent(el) {
+      const targetEmail = String((el && el.email) || (document.getElementById('elInputEmail')?.value) || '').trim();
+      const firstName = el && el.name ? getFirstAndLastName(el.name) : '';
+      const greeting = firstName ? `Olá ${firstName},` : 'Olá,';
+      const subject = 'Turnos EP — Convite e instalação da aplicação (Estabelecimento Prisional de Caldas da Rainha)';
+      const body = [
+        greeting,
+        '',
+        'Estás prestes a entrar na aplicação Turnos EP do Estabelecimento Prisional de Caldas da Rainha.',
+        'Aqui podes consultar e gerir a tua escala, trocas, férias e notas/eventos pessoais, bem como efetuar trocas certas e pedir trocas aos teus colegas.',
+        '',
+        '1. Acede e instala a app no teu telemóvel através do link:',
+        'https://turnosepcaldasdarainha-debug.github.io/turnosEP/',
+        '',
+        '2. Caso a instalação não abra automaticamente:',
+        '   • Toca nos três pontos (⋮) no canto superior direito do navegador.',
+        '   • Desce no menu e escolhe "Instalar aplicação" / "Adicionar ao ecrã principal" ("Instale e crie um atalho").',
+        '   • Seleciona a opção "Instalar".',
+        '   • Irá surgir um ícone com o logotipo e o nome "Turnos EP" no telemóvel.',
+        '',
+        '3. Primeiro acesso:',
+        `   • No ecrã de login, introduz o teu email (${targetEmail || 'registado'}) e cria uma palavra-passe pessoal.`,
+        '   • A app pedirá para confirmar a palavra-passe na primeira entrada.',
+        '',
+        'Fica tudo pronto a utilizar.'
+      ].join('\n');
+
+      return {
+        to: targetEmail,
+        subject,
+        body,
+        name: 'Turnos EP',
+        senderName: 'Turnos EP'
+      };
+    }
+
+    function syncElementInviteEmailButtonState() {
+      const btn = document.getElementById('btnSendElementInviteEmail');
+      const emailInp = document.getElementById('elInputEmail');
+      if (!btn || !emailInp) return;
+      const valid = isValidElementEmail(emailInp.value);
+      btn.disabled = !valid;
+      btn.classList.toggle('opacity-40', !valid);
+      btn.classList.toggle('cursor-not-allowed', !valid);
+      btn.title = valid
+        ? `Enviar convite por email para ${emailInp.value.trim()}`
+        : 'Disponível apenas após introduzir um email válido no elemento';
+    }
+
+    function loadElementIntoAdminForm(el, focusName = true, skipListRender = false) {
       if (!el || !isAdmin()) return;
       document.getElementById('editElementId').value = String(el.id);
       document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name}`;
@@ -958,11 +995,14 @@
       if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
       if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
       if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
+      syncElementInviteEmailButtonState();
 
       const pickSel = document.getElementById('elQuickPickSelect');
       if (pickSel) pickSel.value = String(el.id);
 
-      renderElementsManagementList();
+      if (!skipListRender) {
+        renderElementsManagementList();
+      }
       if (focusName) focusElementNameInputAtTop();
     }
 
@@ -978,6 +1018,7 @@
       if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
       if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = '2';
       if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = '';
+      syncElementInviteEmailButtonState();
       const pickSel = document.getElementById('elQuickPickSelect');
       if (pickSel) pickSel.value = '';
     }
@@ -3958,42 +3999,24 @@
 
       let removedManualCount = 0;
       const uid = getCurrentUserId();
-      const targetElId = uid || (appState.selectedElement ? Number(appState.selectedElement) : null);
-
-      const userShifts = getUserShifts();
-      delete userShifts[key];
 
       if (appState.manualOverrides && typeof appState.manualOverrides === 'object') {
         Object.keys(appState.manualOverrides).forEach((manualKey) => {
-          if (targetElId && !manualKey.endsWith(`|${targetElId}`)) return;
+          if (uid && !manualKey.endsWith(`|${uid}`)) return;
           const arr = appState.manualOverrides[manualKey];
           if (!Array.isArray(arr)) return;
           const filtered = arr.filter((it) => it && it.code !== key);
           if (filtered.length !== arr.length) {
             removedManualCount += (arr.length - filtered.length);
-            if (filtered.length === 0) {
-              delete appState.manualOverrides[manualKey];
-            } else {
-              appState.manualOverrides[manualKey] = filtered;
-            }
+            appState.manualOverrides[manualKey] = filtered;
           }
         });
       }
 
-      if (appState.notes && typeof appState.notes === 'object') {
-        Object.keys(appState.notes).forEach((noteKey) => {
-          if (noteKey.includes(`|${key}_`)) {
-            delete appState.notes[noteKey];
-          }
-        });
-      }
-
-      if (typeof purgeOrphanedCustomShiftsFromCalendar === 'function') {
-        purgeOrphanedCustomShiftsFromCalendar();
-      }
+      const userShifts = getUserShifts();
+      delete userShifts[key];
 
       saveState();
-      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
       syncControlsUI();
       renderActiveView();
       openCustomizeModal();
@@ -4001,7 +4024,7 @@
       if (removedManualCount > 0) {
         showToast(`Turno personalizado apagado e retirado do seu calendário (${removedManualCount} ocorrência(s)).`);
       } else {
-        showToast('Turno personalizado apagado e limpo do calendário.');
+        showToast('Turno personalizado apagado.');
       }
     }
 
@@ -4164,64 +4187,41 @@
         txtInp.addEventListener('input', syncPreview);
       });
 
-      const addPendingNewShiftIfFilled = (silentIfEmpty = true) => {
-        if (!canCreateCustomShifts()) return { added: false, error: false };
-        const labelInp = document.getElementById('newShiftLabelInput');
-        const hoursInp = document.getElementById('newShiftHoursInput');
-        const codeInp = document.getElementById('newShiftCodeInput');
-        const bgInp = document.getElementById('newShiftBgInput');
-        const textInp = document.getElementById('newShiftTextInput');
-        if (!labelInp || !codeInp) return { added: false, error: false };
-
-        const label = labelInp.value.trim();
-        const hours = hoursInp ? hoursInp.value.trim() : '';
-        const code = codeInp.value.trim().toUpperCase();
-        const bg = bgInp ? bgInp.value : '#6d28d9';
-        const text = textInp ? textInp.value : '#ffffff';
-
-        if (!label && !code) {
-          return { added: false, error: false };
-        }
-        if (!label || !code) {
-          if (!silentIfEmpty) showToast('Preencha o Nome e a Sigla do novo turno.');
-          return { added: false, error: true };
-        }
-
-        const prefs = getCurrentUserPrefs();
-        const userShifts = prefs.shifts;
-        const existingKey = getAllShiftKeys().find(
-          (k) => k.toUpperCase() === code || (userShifts[k] && String(userShifts[k].code || '').toUpperCase() === code)
-        );
-        if (existingKey) {
-          showToast(`Já existe um turno com a sigla "${code}".`);
-          return { added: false, error: true };
-        }
-
-        const customKey = `CUSTOM_${Date.now()}_${code}`;
-        userShifts[customKey] = {
-          code,
-          label,
-          hours,
-          bg,
-          text,
-          isCustom: true
-        };
-        labelInp.value = '';
-        if (hoursInp) hoursInp.value = '';
-        codeInp.value = '';
-        return { added: true, error: false, code, label, key: customKey };
-      };
-
       const btnAdd = document.getElementById('btnAddNewShiftType');
       if (btnAdd) {
         btnAdd.addEventListener('click', () => {
-          const res = addPendingNewShiftIfFilled(false);
-          if (!res.added) return;
+          if (!canCreateCustomShifts()) return;
+          const label = document.getElementById('newShiftLabelInput').value.trim();
+          const hours = document.getElementById('newShiftHoursInput').value.trim();
+          const code = document.getElementById('newShiftCodeInput').value.trim().toUpperCase();
+          const bg = document.getElementById('newShiftBgInput').value;
+          const text = document.getElementById('newShiftTextInput').value;
+
+          if (!label || !code) {
+            showToast('Preencha o Nome e a Sigla do novo turno.');
+            return;
+          }
+
+          const userShifts = getUserShifts();
+          const existingKey = getAllShiftKeys().find(
+            (k) => k.toUpperCase() === code || (userShifts[k] && userShifts[k].code.toUpperCase() === code)
+          );
+          if (existingKey) {
+            showToast(`Já existe um turno com a sigla "${code}".`);
+            return;
+          }
+
+          userShifts[code] = {
+            code,
+            label,
+            hours,
+            bg,
+            text
+          };
           saveState();
-          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
           syncControlsUI();
           openCustomizeModal();
-          showToast(`Turno pessoal "${res.code}" (${res.label}) criado e guardado!`);
+          showToast(`Turno pessoal "${code}" (${label}) criado!`);
         });
       }
 
@@ -4283,43 +4283,7 @@
         if (!prefs.shifts[key]) return;
         prefs.shifts[key].text = inp.value;
       });
-
-      // Se o utilizador preencheu os campos de "+ Criar Novo Turno" e clicou diretamente em "Guardar Alterações"
-      if (canCreateCustomShifts()) {
-        const newLabelInp = document.getElementById('newShiftLabelInput');
-        const newHoursInp = document.getElementById('newShiftHoursInput');
-        const newCodeInp = document.getElementById('newShiftCodeInput');
-        const newBgInp = document.getElementById('newShiftBgInput');
-        const newTextInp = document.getElementById('newShiftTextInput');
-        const nLabel = newLabelInp ? newLabelInp.value.trim() : '';
-        const nHours = newHoursInp ? newHoursInp.value.trim() : '';
-        const nCode = newCodeInp ? newCodeInp.value.trim().toUpperCase() : '';
-        if (nLabel || nCode) {
-          if (!nLabel || !nCode) {
-            showToast('Preencha o Nome e a Sigla do novo turno antes de guardar.');
-            return;
-          }
-          const dupKey = getAllShiftKeys().find(
-            (k) => k.toUpperCase() === nCode || (prefs.shifts[k] && String(prefs.shifts[k].code || '').toUpperCase() === nCode)
-          );
-          if (dupKey) {
-            showToast(`Já existe um turno com a sigla "${nCode}".`);
-            return;
-          }
-          const customKey = `CUSTOM_${Date.now()}_${nCode}`;
-          prefs.shifts[customKey] = {
-            code: nCode,
-            label: nLabel,
-            hours: nHours,
-            bg: newBgInp ? newBgInp.value : '#6d28d9',
-            text: newTextInp ? newTextInp.value : '#ffffff',
-            isCustom: true
-          };
-        }
-      }
-
       saveState();
-      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
       syncControlsUI();
       renderActiveView();
       closeCustomizeModal();
@@ -4832,8 +4796,57 @@
       document.getElementById('btnCloseElementsPdfModal')?.addEventListener('click', closeElementsPdfPreviewModal);
       document.getElementById('btnDownloadElementsPdfFile')?.addEventListener('click', downloadElementsListPdf);
       document.getElementById('btnShareElementsPdfFile')?.addEventListener('click', shareElementsListPdf);
-      document.getElementById('elSearchInput')?.addEventListener('input', () => {
+      document.getElementById('elSearchInput')?.addEventListener('input', (e) => {
+        const q = String(e.target.value || '').trim();
         renderElementsManagementList();
+        if (q && isAdmin()) {
+          const matches = getFilteredSortedElements();
+          if (matches.length === 1) {
+            loadElementIntoAdminForm(matches[0], false, true);
+          }
+        }
+      });
+
+      document.getElementById('elInputEmail')?.addEventListener('input', () => {
+        syncElementInviteEmailButtonState();
+      });
+
+      document.getElementById('btnSendElementInviteEmail')?.addEventListener('click', async () => {
+        const emailInp = document.getElementById('elInputEmail');
+        const cleanEmail = String(emailInp?.value || '').trim();
+        if (!isValidElementEmail(cleanEmail)) {
+          showToast('Introduza um email válido no elemento antes de enviar.');
+          syncElementInviteEmailButtonState();
+          return;
+        }
+        const editIdVal = document.getElementById('editElementId')?.value;
+        const existingEl = editIdVal ? getElementById(Number(editIdVal)) : null;
+        const draftEl = {
+          id: existingEl ? existingEl.id : null,
+          name: (document.getElementById('elInputName')?.value || existingEl?.name || '').trim(),
+          email: cleanEmail
+        };
+        const payload = buildElementInviteEmailContent(draftEl);
+        if (typeof window.sendSwapEmailViaAppsScript === 'function') {
+          const res = await window.sendSwapEmailViaAppsScript(payload, false);
+          if (res && res.ok) {
+            showToast(`Email enviado para ${cleanEmail}.`);
+          }
+        } else if (typeof window.sendSwapEmailAuto === 'function') {
+          try {
+            await window.sendSwapEmailAuto({
+              to: payload.to,
+              subject: payload.subject,
+              body: payload.body,
+              name: payload.name
+            });
+            showToast(`Email enviado para ${cleanEmail}.`);
+          } catch (err) {
+            showToast(`Erro ao enviar email: ${err && err.message ? err.message : err}`);
+          }
+        } else {
+          showToast('Serviço de envio de email não disponível.');
+        }
       });
       document.getElementById('elQuickPickSelect')?.addEventListener('change', (e) => {
         const val = e.target.value;
@@ -5156,7 +5169,6 @@
         document.getElementById('loginPasswordInput').value = '';
         document.getElementById('loginConfirmPasswordInput').value = '';
         resetLoginFormUI();
-        if (typeof syncLoginInputsEnabledState === 'function') syncLoginInputsEnabledState(true);
         document.getElementById('loginOverlay').classList.remove('hidden');
         setTimeout(() => document.getElementById('loginEmailInput')?.focus(), 50);
       };
@@ -5213,63 +5225,3 @@
       renderActiveView();
       maybeAutoOpenNotificationsOnStartup();
     });
-
-
-    /* ==================== BLOQUEAR AVISO DE GUARDAR PALAVRA-PASSE FORA DO LOGIN ==================== */
-    (function preventBrowserPasswordSaveOutsideLogin() {
-      const LOGIN_ALLOWED_IDS = new Set(['loginEmailInput', 'loginPasswordInput']);
-
-      function markInputNoPasswordPrompt(el) {
-        if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
-        if (LOGIN_ALLOWED_IDS.has(el.id)) return;
-        if (el.closest && el.closest('#loginForm') && LOGIN_ALLOWED_IDS.has(el.id)) return;
-
-        const type = (el.getAttribute('type') || '').toLowerCase();
-        if (type === 'hidden' || type === 'checkbox' || type === 'radio' || type === 'color' || type === 'file' || type === 'button' || type === 'submit') {
-          return;
-        }
-        el.setAttribute('autocomplete', type === 'password' ? 'new-password' : 'off');
-        el.setAttribute('data-lpignore', 'true');
-        el.setAttribute('data-1p-ignore', 'true');
-        el.setAttribute('data-bwignore', 'true');
-        el.setAttribute('data-form-type', 'other');
-      }
-
-      function scanContainer(root) {
-        if (!root || !root.querySelectorAll) return;
-        root.querySelectorAll('input, textarea').forEach(markInputNoPasswordPrompt);
-      }
-
-      document.addEventListener('focusin', (e) => {
-        markInputNoPasswordPrompt(e.target);
-      }, true);
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => scanContainer(document));
-      } else {
-        scanContainer(document);
-      }
-
-      if (typeof MutationObserver !== 'undefined') {
-        const observer = new MutationObserver((mutations) => {
-          for (const m of mutations) {
-            for (const node of m.addedNodes) {
-              if (node && node.nodeType === 1) {
-                markInputNoPasswordPrompt(node);
-                scanContainer(node);
-              }
-            }
-          }
-        });
-        const startObs = () => {
-          if (document.body) {
-            observer.observe(document.body, { childList: true, subtree: true });
-          }
-        };
-        if (document.readyState === 'loading') {
-          document.addEventListener('DOMContentLoaded', startObs);
-        } else {
-          startObs();
-        }
-      }
-    })();
