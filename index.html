@@ -1035,7 +1035,22 @@
         </div>
       </div>
 
-      <div class="p-4 overflow-y-auto space-y-2.5 text-xs sm:text-sm">
+      <div class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm">
+        <div class="bg-slate-800/80 border border-purple-500/40 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="guestSearchInput" class="text-[11px] font-bold text-purple-300 uppercase tracking-wider">Procurar e Selecionar Convidado</label>
+            <span class="text-[10px] text-slate-400">Ao escolher no elevador, abre para editar</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="guestSearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Procurar por Nome, Email, Ref. ou Notas..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-500" />
+            <select id="guestQuickPickSelect" aria-label="Elevador de Convidados"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-purple-500">
+              <option value="">-- Elevador: escolher convidado --</option>
+            </select>
+          </div>
+        </div>
+
         <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
           Total de Convidados (<span id="guestsCountLabel">0</span>)
         </div>
@@ -1201,14 +1216,14 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=8.16.28"></script>
-  <script src="./js/shifts-engine.js?v=8.16.28"></script>
-  <script src="./js/auth-notifications.js?v=8.16.28"></script>
-  <script src="./js/drive-sync.js?v=8.16.28"></script>
-  <script src="./js/pdf-exports.js?v=8.16.28"></script>
-  <script src="./js/calendar-views.js?v=8.16.28"></script>
-  <script src="./js/modals-forms.js?v=8.16.28"></script>
-  <script src="./js/mini-calendars.js?v=8.16.28"></script>
+  <script src="./js/state.js?v=8.16.29"></script>
+  <script src="./js/shifts-engine.js?v=8.16.29"></script>
+  <script src="./js/auth-notifications.js?v=8.16.29"></script>
+  <script src="./js/drive-sync.js?v=8.16.29"></script>
+  <script src="./js/pdf-exports.js?v=8.16.29"></script>
+  <script src="./js/calendar-views.js?v=8.16.29"></script>
+  <script src="./js/modals-forms.js?v=8.16.29"></script>
+  <script src="./js/mini-calendars.js?v=8.16.29"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;

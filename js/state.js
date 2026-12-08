@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_27 */
+/* Turnos EP — v8_16_29 */
 /* ==================== ESTADO GLOBAL, CONSTANTES, DATAS E PERSISTÊNCIA ==================== */
     window.addEventListener('error', function (event) {
       try {
@@ -21,6 +21,7 @@
       T1: { code: 'T1', label: 'Turno 1', hours: '08:00 - 16:00', bg: '#0f766e', text: '#ffffff' },
       T2: { code: 'T2', label: 'Turno 2', hours: '08:00 - 19:00', bg: '#1d4ed8', text: '#ffffff' },
       T3: { code: 'T3', label: 'Turno 3', hours: '16:00 - 00:00', bg: '#1e293b', text: '#facc15' },
+      DIURNO: { code: 'Dia', label: 'Diurno', hours: '08-18; 09-17; 08-19', bg: '#0284c7', text: '#ffffff' },
       F: { code: 'F', label: 'Folga', hours: 'Folga', bg: '#22c55e', text: '#052e16' },
       FER: { code: 'FER', label: 'Férias', hours: '00:00-23:59', bg: '#d97706', text: '#ffffff' },
       FLT: { code: 'FLT', label: 'Falta', hours: '00:00-23:59', bg: '#991b1b', text: '#ffffff' }
@@ -254,7 +255,7 @@
       return { approvals, status, notifiedIds };
     }
 
-    const CORE_SHIFT_KEYS = ['T0', 'T1', 'T2', 'T3', 'F', 'FER', 'FLT'];
+    const CORE_SHIFT_KEYS = ['T0', 'T1', 'T2', 'T3', 'DIURNO', 'F', 'FER', 'FLT'];
 
     function getAllShiftKeys() {
       const userShifts = getUserShifts();
@@ -271,6 +272,16 @@
         bg: '#334155',
         text: '#ffffff'
       };
+    }
+
+    function isPersonalCustomShiftCode(code, elementId = null) {
+      const c = String(code || '').trim().toUpperCase();
+      if (!c || CORE_SHIFT_KEYS.includes(c) || WORK_SHIFT_CODES.includes(c) || c === 'F' || isAbsenceScheduleCode(c)) {
+        return false;
+      }
+      const targetElId = elementId !== null ? elementId : (typeof getCurrentUserId === 'function' ? getCurrentUserId() : null);
+      if (!targetElId) return true;
+      return doesShiftExistForElement(targetElId, c);
     }
 
     const LEGACY_SHIFT_CODE_MAP = { T1: 'T0', T2: 'T1', T3: 'T2', T4: 'T3' };
@@ -379,10 +390,6 @@
         shifts: { ...DEFAULT_SHIFTS, ...(migrated.shifts || {}) },
         userPrefs: (migrated.userPrefs && typeof migrated.userPrefs === 'object') ? migrated.userPrefs : {},
         elements,
-        schedules: Array.isArray(migrated.schedules) ? migrated.schedules : [],
-        swapRules: Array.isArray(migrated.swapRules) ? migrated.swapRules : [],
-        manualOverrides: (migrated.manualOverrides && typeof migrated.manualOverrides === 'object') ? migrated.manualOverrides : {},
-        notes: (migrated.notes && typeof migrated.notes === 'object') ? migrated.notes : {},
         schedules: Array.isArray(migrated.schedules) ? migrated.schedules.map((sch) => {
           if (sch && sch.autoRolling && sch.startDate) {
             const todayISO = formatDateISO(new Date());
@@ -396,6 +403,9 @@
           }
           return sch;
         }) : [],
+        swapRules: Array.isArray(migrated.swapRules) ? migrated.swapRules : [],
+        manualOverrides: (migrated.manualOverrides && typeof migrated.manualOverrides === 'object') ? migrated.manualOverrides : {},
+        notes: (migrated.notes && typeof migrated.notes === 'object') ? migrated.notes : {},
         entryMeta: (migrated.entryMeta && typeof migrated.entryMeta === 'object') ? migrated.entryMeta : {
           manualOverrides: {},
           notes: {},

@@ -1392,6 +1392,7 @@
     }
 
     function canElementCoverShiftOnDate(coverElId, targetShiftCode, dateISO) {
+      if (hasDiurnoShiftOnDate(coverElId, dateISO)) return false;
       const targetList = parseShiftCodesList(targetShiftCode);
       if (targetList.length === 0) return false;
 
@@ -1414,6 +1415,7 @@
     }
 
     function isDayEligibleForQuickNormalSwap(elementId, dateISO) {
+      if (hasDiurnoShiftOnDate(elementId, dateISO)) return false;
       const status = getElementDayStatusForNormalSwap(elementId, dateISO);
       return Boolean(status.valid && !status.isFolga && status.workShifts && status.workShifts.length > 0);
     }
@@ -1572,6 +1574,17 @@
       const setA = CONSECUTIVE_ALLOWED_PAIRS[a];
       const setB = CONSECUTIVE_ALLOWED_PAIRS[b];
       return Boolean((setA && setA.has(b)) || (setB && setB.has(a)));
+    }
+
+    function hasDiurnoShiftOnDate(elementId, dateISO) {
+      const elId = Number(elementId);
+      if (!elId || !dateISO) return false;
+      const manual = getManualItemsForElement(elId, dateISO);
+      if (Array.isArray(manual) && manual.some((it) => String((it && it.code) || '').toUpperCase() === 'DIURNO')) {
+        return true;
+      }
+      const computed = getComputedDayItemsForElement(elId, dateISO);
+      return Array.isArray(computed) && computed.some((it) => String((it && it.code) || '').toUpperCase() === 'DIURNO');
     }
 
     function wouldCauseThreeConsecutiveShifts(elementId, dateISO, candidateCodesList) {

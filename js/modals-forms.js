@@ -213,7 +213,7 @@
               <label class="block text-[11px] font-bold text-sky-300 uppercase tracking-wider">1. Alterar Turnos (Ativar / Retirar)</label>
               <span class="text-[10px] text-slate-400">✓ = turno atual</span>
             </div>
-            <div class="grid grid-cols-6 gap-1.5">
+            <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
               ${toggleShiftButtons}
             </div>
             <p class="text-[11px] text-slate-400">Clicar no mesmo turno (<span class="text-amber-300 font-bold">✓</span>) retira-o; clicar noutro turno acrescenta-o.</p>
@@ -249,9 +249,45 @@
               updatedList = existing.filter((it) => it.code !== code);
               showToast(`Turno ${getShiftConfig(code).code} retirado do dia ${formatDatePT(dateISO)}.`);
             } else {
-              const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
-              if (isOffOrAbsence) {
+              const isDiurnoCode = code === 'DIURNO';
+              const dayAlreadyHasDiurno = existing.some((it) => it.code === 'DIURNO');
+              const isPersonalCustom = typeof isPersonalCustomShiftCode === 'function'
+                ? isPersonalCustomShiftCode(code, elId)
+                : (!CORE_SHIFT_KEYS.includes(code) && !WORK_SHIFT_CODES.includes(code) && code !== 'F' && !isAbsenceScheduleCode(code));
+              const preservedPersonalCustom = existing.filter((it) =>
+                typeof isPersonalCustomShiftCode === 'function'
+                  ? isPersonalCustomShiftCode(it.code, elId)
+                  : (!CORE_SHIFT_KEYS.includes(it.code) && !WORK_SHIFT_CODES.includes(it.code) && it.code !== 'F' && !isAbsenceScheduleCode(it.code))
+              );
+
+              if (isDiurnoCode) {
                 updatedList = [
+                  ...preservedPersonalCustom,
+                  {
+                    code: 'DIURNO',
+                    swapped: false,
+                    note: 'Alteração manual no dia',
+                    isManual: true
+                  }
+                ];
+                showToast(`Turno ${getShiftConfig('DIURNO').code} aplicado.`);
+              } else if (dayAlreadyHasDiurno && !isPersonalCustom) {
+                const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
+                updatedList = isOffOrAbsence
+                  ? [{ code, swapped: false, note: 'Alteração manual no dia', isManual: true }]
+                  : [...preservedPersonalCustom, { code, swapped: false, note: 'Alteração manual no dia', isManual: true }];
+
+                const workCandidateCodes = updatedList
+                  .map((it) => String(it.code || '').trim().toUpperCase())
+                  .filter((c) => WORK_SHIFT_CODES.includes(c));
+                if (!isOffOrAbsence && wouldCauseThreeConsecutiveShifts(elId, dateISO, workCandidateCodes)) {
+                  showToast('Não é permitido fazer 3 turnos seguidos nem combinação incompatível.');
+                  return;
+                }
+                showToast(`Turno ${getShiftConfig(code).code} aplicado (substituiu o Diurno).`);
+              } else if (isPersonalCustom) {
+                updatedList = [
+                  ...existing,
                   {
                     code,
                     swapped: false,
@@ -259,19 +295,33 @@
                     isManual: true
                   }
                 ];
+                showToast(`Turno ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
               } else {
-                const baseList = existing.filter(
-                  (it) => it.code !== 'F' && !isAbsenceScheduleCode(it.code)
-                );
-                updatedList = [
-                  ...baseList,
-                  {
-                    code,
-                    swapped: baseList.length > 0,
-                    note: 'Alteração manual no dia',
-                    isManual: true
-                  }
-                ];
+                const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
+                if (isOffOrAbsence) {
+                  updatedList = [
+                    ...preservedPersonalCustom,
+                    {
+                      code,
+                      swapped: false,
+                      note: 'Alteração manual no dia',
+                      isManual: true
+                    }
+                  ];
+                } else {
+                  const baseList = existing.filter(
+                    (it) => it.code !== 'F' && !isAbsenceScheduleCode(it.code)
+                  );
+                  updatedList = [
+                    ...baseList,
+                    {
+                      code,
+                      swapped: baseList.length > 0,
+                      note: 'Alteração manual no dia',
+                      isManual: true
+                    }
+                  ];
+                }
               }
 
               const workCandidateCodes = updatedList
@@ -1458,13 +1508,53 @@
       }
     }
 
+    function getFilteredGuests() {
+      const baseList = Array.isArray(appState.guests) ? [...appState.guests] : [];
+      const q = String(document.getElementById('guestSearchInput')?.value || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (!q) return baseList;
+      return baseList.filter((g) => {
+        const hostEl = g.hostElementId ? getElementById(g.hostElementId) : null;
+        const prefEl = g.preferredElementId ? getElementById(g.preferredElementId) : null;
+        const hay = `${g.name || ''} ${g.email || ''} ${g.notes || ''} ${hostEl ? formatElementShortLabel(hostEl) : ''} ${prefEl ? formatElementShortLabel(prefEl) : ''}`
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+        return hay.includes(q);
+      });
+    }
+
+    function populateGuestQuickPickSelect(selectedId = '') {
+      const pickSel = document.getElementById('guestQuickPickSelect');
+      if (!pickSel) return;
+      const list = getFilteredGuests();
+      pickSel.innerHTML =
+        `<option value="">-- Elevador: escolher convidado (${list.length}) --</option>` +
+        list.map((g) => {
+          const prefEl = g.preferredElementId ? getElementById(g.preferredElementId) : null;
+          const refTag = prefEl ? ` • ${getFirstAndLastName(prefEl.name)}` : ' • Global';
+          return `<option value="${g.id}">${g.name} (${g.email || 'sem email'}${refTag})</option>`;
+        }).join('');
+      if (selectedId && list.some((g) => String(g.id) === String(selectedId))) {
+        pickSel.value = String(selectedId);
+      } else {
+        pickSel.value = '';
+      }
+    }
+
     function openGuestsModal() {
       if (!isAdmin()) {
         showToast('Acesso reservado ao Administrador (Nível 1).');
         return;
       }
+      const searchInp = document.getElementById('guestSearchInput');
+      if (searchInp) searchInp.value = '';
       renderGuestsManagementList();
       document.getElementById('guestsModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('guestSearchInput')?.focus(), 50);
     }
 
     function closeGuestsModal() {
@@ -1474,8 +1564,10 @@
     function renderGuestsManagementList() {
       const list = document.getElementById('guestsManagementList');
       const countLbl = document.getElementById('guestsCountLabel');
-      const guests = Array.isArray(appState.guests) ? appState.guests : [];
+      const guests = getFilteredGuests();
       countLbl.textContent = guests.length;
+      const curEditGuestId = document.getElementById('editGuestId')?.value || '';
+      populateGuestQuickPickSelect(curEditGuestId);
 
       if (guests.length === 0) {
         list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-4 text-center">Ainda não existem convidados (Nível 3) registados.</p>`;
@@ -4201,8 +4293,8 @@
           const bg = document.getElementById('newShiftBgInput').value;
           const text = document.getElementById('newShiftTextInput').value;
 
-          if (!label || !code) {
-            showToast('Preencha o Nome e a Sigla do novo turno.');
+          if (!label || !code || !hours) {
+            showToast('Preencha o Nome, a Sigla e o Horário do novo turno.');
             return;
           }
 
@@ -4254,6 +4346,20 @@
 
     function saveShiftColors() {
       const body = document.getElementById('customizeModalBody');
+      let missingHoursKey = null;
+      body.querySelectorAll('.shift-hours-input').forEach((inp) => {
+        if (missingHoursKey) return;
+        if (!String(inp.value || '').trim()) {
+          missingHoursKey = inp.dataset.key || 'turno';
+        }
+      });
+      if (missingHoursKey) {
+        const cfgMissing = getShiftConfig(missingHoursKey);
+        showToast(`O campo Horário é obrigatório para o turno "${cfgMissing.label || missingHoursKey}".`);
+        const targetInp = body.querySelector(`.shift-hours-input[data-key="${missingHoursKey}"]`);
+        if (targetInp) targetInp.focus();
+        return;
+      }
       const prefs = getCurrentUserPrefs();
       const appBgInp = document.getElementById('appBgColorInput');
       if (appBgInp && appBgInp.value) {
@@ -5059,6 +5165,17 @@
       document.getElementById('btnCloseDayModal').addEventListener('click', closeDayModal);
       document.getElementById('btnCloseQuickEditModal').addEventListener('click', closeQuickShiftEditModal);
 
+      document.getElementById('guestSearchInput')?.addEventListener('input', () => {
+        renderGuestsManagementList();
+      });
+      document.getElementById('guestQuickPickSelect')?.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (!val) return;
+        const g = getGuestById(Number(val));
+        if (g && isAdmin()) {
+          openGuestFormModal(null, Number(g.id));
+        }
+      });
       document.getElementById('btnCloseGuestFormModal')?.addEventListener('click', closeGuestFormModal);
       document.getElementById('btnSaveGuest')?.addEventListener('click', saveGuestFromForm);
       document.getElementById('btnCloseGuestsModal')?.addEventListener('click', closeGuestsModal);
