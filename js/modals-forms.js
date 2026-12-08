@@ -935,22 +935,20 @@
         greeting,
         '',
         'Estás prestes a entrar na aplicação Turnos EP do Estabelecimento Prisional de Caldas da Rainha.',
-        'Aqui podes consultar e gerir a tua escala, trocas, férias e notas/eventos pessoais, bem como efetuar trocas certas e pedir trocas aos teus colegas.',
+        'Aqui podes consultar e gerir a tua escala, trocas, férias e eventos/notas pessoais, bem como fazer trocas certas e pedir trocas aos teus colegas.',
         '',
-        '1. Acede e instala a app no teu telemóvel através do link:',
-        'https://turnosepcaldasdarainha-debug.github.io/turnosEP/',
+        '1. Aceder à aplicação:',
+        '   Abre este link no navegador do teu telemóvel:',
+        '   https://turnosepcaldasdarainha-debug.github.io/turnosEP/',
         '',
-        '2. Caso a instalação não abra automaticamente:',
-        '   • Toca nos três pontos (⋮) no canto superior direito do navegador.',
-        '   • Desce no menu e escolhe "Instalar aplicação" / "Adicionar ao ecrã principal" ("Instale e crie um atalho").',
-        '   • Seleciona a opção "Instalar".',
-        '   • Irá surgir um ícone com o logotipo e o nome "Turnos EP" no telemóvel.',
+        '2. Instalar no telemóvel:',
+        '   • Android (Chrome / Edge): se não aparecer o pedido automático, toca nos três pontos (⋮) no canto superior direito, desce no menu e escolhe "Instale e crie um atalho" (ou "Instalar aplicação") e depois "Instalar".',
+        '   • iPhone (Safari): toca no botão "Partilhar" (ícone com seta para cima), desce na lista e escolhe "Adicionar ao ecrã principal", depois toca em "Adicionar".',
+        '   • Irá aparecer um ícone com o logotipo e o nome "Turnos EP" no ecrã do telemóvel.',
         '',
         '3. Primeiro acesso:',
-        `   • No ecrã de login, introduz o teu email (${targetEmail || 'registado'}) e cria uma palavra-passe pessoal.`,
-        '   • A app pedirá para confirmar a palavra-passe na primeira entrada.',
-        '',
-        'Fica tudo pronto a utilizar.'
+        `   • No ecrã de login, coloca o teu email (${targetEmail || 'registado'}) e define uma palavra-passe para esta app.`,
+        '   • A aplicação irá pedir para confirmar a palavra-passe. Depois disso, fica tudo pronto a utilizar.'
       ].join('\n');
 
       return {
