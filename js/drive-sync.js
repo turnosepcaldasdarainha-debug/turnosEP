@@ -489,10 +489,6 @@
           ...(normRemote.userPrefs || {}),
           ...(normLocal.userPrefs || {})
         };
-        const myPrefKey = typeof getUserPrefKey === 'function' ? getUserPrefKey() : '';
-        if (myPrefKey && normLocal.userPrefs && normLocal.userPrefs[myPrefKey]) {
-          mergedUserPrefs[myPrefKey] = JSON.parse(JSON.stringify(normLocal.userPrefs[myPrefKey]));
-        }
 
         return {
           ...basePick,
@@ -715,9 +711,6 @@
 
               Object.keys(appState).forEach((k) => { delete appState[k]; });
               Object.assign(appState, normalized);
-              if (typeof purgeOrphanedCustomShiftsFromCalendar === 'function') {
-                purgeOrphanedCustomShiftsFromCalendar();
-              }
               lastStampedSnapshot = captureSimpleStateSnapshot(appState);
 
               if (typeof saveState === 'function') {
@@ -760,8 +753,11 @@
                   if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
                 }
 
+                const loginOverlayEl = document.getElementById('loginOverlay');
+                const isOnLoginScreen = !currentUser || (loginOverlayEl && !loginOverlayEl.classList.contains('hidden'));
+
                 const notifModalEl = document.getElementById('notificationsModal');
-                if (notifModalEl && !notifModalEl.classList.contains('hidden') && !isUserTypingInField()) {
+                if (!isOnLoginScreen && notifModalEl && !notifModalEl.classList.contains('hidden') && !isUserTypingInField()) {
                   if (typeof openNotificationsModal === 'function') openNotificationsModal();
                 }
 
@@ -959,12 +955,8 @@
         });
 
         const mergedUserPrefs = { ...(normRemote.userPrefs || {}) };
-        const prefKeyForPush = typeof getUserPrefKey === 'function' ? getUserPrefKey() : String(uid);
-        if (normLocal.userPrefs && normLocal.userPrefs[prefKeyForPush]) {
-          mergedUserPrefs[prefKeyForPush] = JSON.parse(JSON.stringify(normLocal.userPrefs[prefKeyForPush]));
-        }
         if (normLocal.userPrefs && normLocal.userPrefs[String(uid)]) {
-          mergedUserPrefs[String(uid)] = JSON.parse(JSON.stringify(normLocal.userPrefs[String(uid)]));
+          mergedUserPrefs[String(uid)] = normLocal.userPrefs[String(uid)];
         }
 
         const rMeta = ensureEntryMetaObj(normRemote);

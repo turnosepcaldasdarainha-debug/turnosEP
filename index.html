@@ -58,7 +58,7 @@
 
         <div id="loginConfirmPasswordWrap" class="hidden">
           <label for="loginConfirmPasswordInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe (1.ª Entrada)</label>
-          <input id="loginConfirmPasswordInput" type="password" autocomplete="new-password" data-lpignore="true" placeholder="Repita a palavra-passe"
+          <input id="loginConfirmPasswordInput" type="password" autocomplete="new-password" placeholder="Repita a palavra-passe"
             class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400" />
         </div>
 
@@ -73,17 +73,17 @@
           <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Alterar Palavra-passe Existente</div>
           <div>
             <label for="loginCurrentPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe Atual</label>
-            <input id="loginCurrentPassInput" type="password" autocomplete="off" data-lpignore="true" placeholder="Palavra-passe atual"
+            <input id="loginCurrentPassInput" type="password" autocomplete="current-password" placeholder="Palavra-passe atual"
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
           </div>
           <div>
             <label for="loginNewPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Palavra-passe</label>
-            <input id="loginNewPassInput" type="password" autocomplete="new-password" data-lpignore="true" placeholder="Mínimo 4 caracteres"
+            <input id="loginNewPassInput" type="password" autocomplete="new-password" placeholder="Mínimo 4 caracteres"
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
           </div>
           <div>
             <label for="loginNewPassConfirmInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe</label>
-            <input id="loginNewPassConfirmInput" type="password" autocomplete="new-password" data-lpignore="true" placeholder="Repita a nova palavra-passe"
+            <input id="loginNewPassConfirmInput" type="password" autocomplete="new-password" placeholder="Repita a nova palavra-passe"
               class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
           </div>
         </div>
@@ -1086,9 +1086,6 @@
             <input
               id="scriptSecretInput"
               type="password"
-              autocomplete="off"
-              data-lpignore="true"
-              data-form-type="other"
               value="k9mP2vL8xQ4nR7zT1wY6jH3"
               placeholder="Introduza a APP_SECRET definida nas Script Properties"
               class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
@@ -1156,7 +1153,7 @@
       var overlayEl = document.getElementById('loginOverlay');
       if (overlayEl && typeof MutationObserver !== 'undefined') {
         var obs = new MutationObserver(function () {
-          if (window.__turnosEpLockLogin && overlayEl.classList.contains('hidden')) {
+          if (window.__turnosEpLockLogin && !window.currentUser && overlayEl.classList.contains('hidden')) {
             overlayEl.classList.remove('hidden');
           }
         });
