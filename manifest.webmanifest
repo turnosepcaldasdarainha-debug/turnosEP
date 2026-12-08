@@ -1,10 +1,10 @@
 {
-  "id": "/turnosEP/",
+  "id": "./",
   "name": "Turnos EP — Gestão de Escalas e Trocas",
   "short_name": "Turnos EP",
   "description": "Gestão de escalas, turnos e trocas de serviço — Estabelecimento Prisional de Caldas da Rainha.",
-  "start_url": "/turnosEP/index.html",
-  "scope": "/turnosEP/",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#020617",
@@ -17,10 +17,10 @@
       "purpose": "any"
     },
     {
-      "src": "./1000101809.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
