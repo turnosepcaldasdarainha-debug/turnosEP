@@ -474,7 +474,7 @@
             if (hasAbsence) return false;
             const hasFolgaOrWork = manual.some((it) => {
               const c = String((it && it.code) || '').trim().toUpperCase();
-              return c === 'F' || (typeof WORK_SHIFT_CODES !== 'undefined' && WORK_SHIFT_CODES.includes(c));
+              return c === 'F' || c === 'DIURNO' || (typeof WORK_SHIFT_CODES !== 'undefined' && WORK_SHIFT_CODES.includes(c));
             });
             if (hasFolgaOrWork || manual.length === 0) return true;
           }

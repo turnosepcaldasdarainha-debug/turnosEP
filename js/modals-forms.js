@@ -274,8 +274,14 @@
               } else if (dayAlreadyHasDiurno && !isPersonalCustom) {
                 const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
                 updatedList = isOffOrAbsence
-                  ? [{ code, swapped: false, note: 'Alteração manual no dia', isManual: true }]
-                  : [...preservedPersonalCustom, { code, swapped: false, note: 'Alteração manual no dia', isManual: true }];
+                  ? [
+                      ...preservedPersonalCustom,
+                      { code, swapped: false, note: 'Alteração manual no dia', isManual: true }
+                    ]
+                  : [
+                      ...preservedPersonalCustom,
+                      { code, swapped: false, note: 'Alteração manual no dia', isManual: true }
+                    ];
 
                 const workCandidateCodes = updatedList
                   .map((it) => String(it.code || '').trim().toUpperCase())
@@ -322,23 +328,23 @@
                     }
                   ];
                 }
+
+                const workCandidateCodes = updatedList
+                  .map((it) => String(it.code || '').trim().toUpperCase())
+                  .filter((c) => WORK_SHIFT_CODES.includes(c));
+
+                if (!isOffOrAbsence && wouldCauseThreeConsecutiveShifts(elId, dateISO, workCandidateCodes)) {
+                  showToast('Não é permitido fazer 3 turnos seguidos nem combinação incompatível.');
+                  return;
+                }
+
+                if (!isManualAvulsoCompatibleWithCertas(elId, dateISO, updatedList)) {
+                  showToast(`Turno ${getShiftConfig(code).code} incompatível com as Trocas Certas neste dia (não pode interferir na rotação).`);
+                  return;
+                }
+
+                showToast(`Turno ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
               }
-
-              const workCandidateCodes = updatedList
-                .map((it) => String(it.code || '').trim().toUpperCase())
-                .filter((c) => WORK_SHIFT_CODES.includes(c));
-
-              if (!isOffOrAbsence && wouldCauseThreeConsecutiveShifts(elId, dateISO, workCandidateCodes)) {
-                showToast('Não é permitido fazer 3 turnos seguidos nem combinação incompatível.');
-                return;
-              }
-
-              if (!isManualAvulsoCompatibleWithCertas(elId, dateISO, updatedList)) {
-                showToast(`Turno ${getShiftConfig(code).code} incompatível com as Trocas Certas neste dia (não pode interferir na rotação).`);
-                return;
-              }
-
-              showToast(`Turno ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
             }
 
             const prevSnap = snapshotCalendarDiffState(appState);
@@ -1883,6 +1889,8 @@
     function syncScheduleCycleDropdown(defaultVal = '') {
       const cycleSel = document.getElementById('scheduleStartCycleSelect');
       if (!cycleSel) return;
+      const diurnoCfg = getShiftConfig('DIURNO');
+      const diurnoHours = diurnoCfg.hours ? ` — ${diurnoCfg.hours}` : '';
       const ferCfg = getShiftConfig('FER');
       const ferHours = ferCfg.hours ? ` — ${ferCfg.hours}` : '';
       const fltCfg = getShiftConfig('FLT');
@@ -1895,6 +1903,7 @@
         <option value="3">4.º Dia: ${getShiftConfig('T2').code} — ${getShiftConfig('T2').hours || '08:00 - 19:00'}</option>
         <option value="4">5.º Dia: ${getShiftConfig('T3').code} — ${getShiftConfig('T3').hours || '16:00 - 00:00'}</option>
         <option value="5">6.º Dia: ${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})</option>
+        <option value="DIURNO">${diurnoCfg.label || 'Diurno'} (${diurnoCfg.code})${diurnoHours} • Seg a Sex (Fins-de-semana/Feriados: Folga)</option>
         <option value="FER">${ferCfg.label || 'Férias'} (${ferCfg.code})${ferHours}</option>
         <option value="FLT">${fltCfg.label || 'Falta'} (${fltCfg.code})${fltHours}</option>
       `;
@@ -2026,6 +2035,7 @@
         return;
       }
 
+      const diurnoCfg = getShiftConfig('DIURNO');
       const ferCfg = getShiftConfig('FER');
       const fltCfg = getShiftConfig('FLT');
       const cycleLabels = {
@@ -2035,6 +2045,7 @@
         3: `${getShiftConfig('T2').code} (${getShiftConfig('T2').hours || '08:00-19:00'})`,
         4: `${getShiftConfig('T3').code} (${getShiftConfig('T3').hours || '16:00-00:00'})`,
         5: `${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})`,
+        DIURNO: `${diurnoCfg.label || 'Diurno'} (${diurnoCfg.code}${diurnoCfg.hours ? ` • ${diurnoCfg.hours}` : ''}) — Seg a Sex`,
         FER: `${ferCfg.label || 'Férias'} (${ferCfg.code}${ferCfg.hours ? ` • ${ferCfg.hours}` : ''})`,
         FLT: `${fltCfg.label || 'Falta'} (${fltCfg.code}${fltCfg.hours ? ` • ${fltCfg.hours}` : ''})`
       };
@@ -2050,10 +2061,10 @@
         const el = getElementById(sch.elementId);
         const elLabel = el ? `${getFirstAndLastName(el.name)}${el.scaleNum ? ` [${el.scaleNum}]` : ''}` : 'Elemento';
         const codeStr = String(sch.startCycleIndex).toUpperCase();
-        const isAbs = isAbsenceScheduleCode(codeStr);
+        const isAbs = isAbsenceScheduleCode(codeStr) || codeStr === 'DIURNO';
         const startLabel = cycleLabels[sch.startCycleIndex] || cycleLabels[0];
         const isBeingEdited = editingId && Number(editingId) === Number(sch.id);
-        const badgeColorClass = codeStr === 'FLT' ? 'text-rose-300' : (codeStr === 'FER' ? 'text-amber-300' : 'text-indigo-300');
+        const badgeColorClass = codeStr === 'FLT' ? 'text-rose-300' : (codeStr === 'FER' ? 'text-amber-300' : (codeStr === 'DIURNO' ? 'text-sky-300' : 'text-indigo-300'));
         return `
           <div data-id="${sch.id}" class="schedule-item-card cursor-pointer bg-slate-800/80 hover:bg-slate-700/80 border ${isBeingEdited ? 'border-emerald-400 ring-1 ring-emerald-400/50' : 'border-slate-700 hover:border-indigo-400/60'} rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
             <div class="min-w-0 flex-1">
@@ -2087,7 +2098,7 @@
           const el = getElementById(sch.elementId);
           const elLabel = el ? formatElementShortLabel(el) : 'Elemento';
           const codeStr = String(sch.startCycleIndex).toUpperCase();
-          const isAbs = isAbsenceScheduleCode(codeStr);
+          const isAbs = isAbsenceScheduleCode(codeStr) || codeStr === 'DIURNO';
           const startLabel = cycleLabels[sch.startCycleIndex] || cycleLabels[0];
 
           const confirmMsg =
@@ -2131,8 +2142,14 @@
               addDaysISO(sch.endDate, 1) >= finalStart &&
               addDaysISO(finalEnd, 1) >= sch.startDate;
 
-            const existingAbs = isAbsenceScheduleCode(sch.startCycleIndex) ? String(sch.startCycleIndex).toUpperCase() : 'CYCLE';
-            const newAbs = isAbsenceScheduleCode(finalCycleIdx) ? String(finalCycleIdx).toUpperCase() : 'CYCLE';
+            const getScheduleKind = (cIdx) => {
+              const up = String(cIdx ?? '').toUpperCase();
+              if (isAbsenceScheduleCode(up)) return up;
+              if (up === 'DIURNO') return 'DIURNO';
+              return 'CYCLE';
+            };
+            const existingAbs = getScheduleKind(sch.startCycleIndex);
+            const newAbs = getScheduleKind(finalCycleIdx);
 
             if (isTouchingOrOverlapping && existingAbs === newAbs) {
               if (sch.startDate < finalStart) {
@@ -2190,7 +2207,8 @@
       const rollingBaseISO = startDate > todayISO ? startDate : todayISO;
       const endDate = rawEndDate || getThreeYearsAheadISO(rollingBaseISO);
       const rawCycleVal = document.getElementById('scheduleStartCycleSelect').value;
-      const startCycleIndex = isAbsenceScheduleCode(rawCycleVal) ? String(rawCycleVal).toUpperCase() : Number(rawCycleVal);
+      const upperCycleVal = String(rawCycleVal).toUpperCase();
+      const startCycleIndex = (isAbsenceScheduleCode(upperCycleVal) || upperCycleVal === 'DIURNO') ? upperCycleVal : Number(rawCycleVal);
 
       if (!elementId || !startDate || rawCycleVal === '') {
         showToast('Preencha o Elemento, Data Inicial e Turno na Data Inicial.');
@@ -2253,7 +2271,7 @@
                       ...sch,
                       id: sch.id + 2,
                       startDate: newStart,
-                      startCycleIndex: isAbsenceScheduleCode(sch.startCycleIndex) ? String(sch.startCycleIndex).toUpperCase() : mod(Number(sch.startCycleIndex) + shiftOffset, 6)
+                      startCycleIndex: (isAbsenceScheduleCode(sch.startCycleIndex) || String(sch.startCycleIndex).toUpperCase() === 'DIURNO') ? String(sch.startCycleIndex).toUpperCase() : mod(Number(sch.startCycleIndex) + shiftOffset, 6)
                     });
                   }
                 });
@@ -2327,6 +2345,9 @@
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
         if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
+          if (typeof resolveScheduleEntryShiftCode === 'function') {
+            return resolveScheduleEntryShiftCode(sch, dateISO);
+          }
           if (isAbsenceScheduleCode(sch.startCycleIndex)) return String(sch.startCycleIndex).toUpperCase();
           const d = diffDays(sch.startDate, dateISO);
           const idx = mod(Number(sch.startCycleIndex) + d, 6);
@@ -4161,9 +4182,9 @@
                   class="shift-label-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${isCore ? 'text-slate-400 opacity-70 cursor-not-allowed' : 'text-white'}" />
               </div>
               <div>
-                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário ${isCore ? '(Fixo)' : ''}</label>
-                <input ${freeTextAttrs} data-key="${key}" value="${safeHours}" ${isCore ? 'readonly disabled' : ''} placeholder="Ex.: 08:00 - 16:00"
-                  class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${isCore ? 'text-slate-400 opacity-70 cursor-not-allowed' : 'text-white'}" />
+                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário ${isCore && key !== 'DIURNO' ? '(Fixo)' : (key === 'DIURNO' ? '(Obrigatório / Editável)' : '')}</label>
+                <input ${freeTextAttrs} data-key="${key}" value="${safeHours}" ${isCore && key !== 'DIURNO' ? 'readonly disabled' : ''} placeholder="Ex.: 08-18; 09-17; 08-19"
+                  class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${isCore && key !== 'DIURNO' ? 'text-slate-400 opacity-70 cursor-not-allowed' : 'text-white'}" />
               </div>
             </div>
 
@@ -4349,8 +4370,10 @@
       let missingHoursKey = null;
       body.querySelectorAll('.shift-hours-input').forEach((inp) => {
         if (missingHoursKey) return;
-        if (!String(inp.value || '').trim()) {
-          missingHoursKey = inp.dataset.key || 'turno';
+        const k = inp.dataset.key || '';
+        const isEditableShift = !CORE_SHIFT_KEYS.includes(k) || k === 'DIURNO';
+        if (isEditableShift && !String(inp.value || '').trim()) {
+          missingHoursKey = k || 'turno';
         }
       });
       if (missingHoursKey) {
@@ -4380,7 +4403,7 @@
       });
       body.querySelectorAll('.shift-hours-input').forEach((inp) => {
         const key = inp.dataset.key;
-        if (CORE_SHIFT_KEYS.includes(key) || !prefs.shifts[key]) return;
+        if ((CORE_SHIFT_KEYS.includes(key) && key !== 'DIURNO') || !prefs.shifts[key]) return;
         prefs.shifts[key].hours = inp.value.trim();
       });
       body.querySelectorAll('.shift-bg-input').forEach((inp) => {

@@ -88,6 +88,28 @@
       return getAbsenceScheduleOnDate(elementId, dateISO) !== null;
     }
 
+    function isWeekendOrHolidayDate(dateISO) {
+      if (!dateISO) return false;
+      const dObj = parseDateISO(dateISO);
+      const dayOfWeek = dObj.getDay(); // 0 = Dom, 6 = Sáb
+      if (dayOfWeek === 0 || dayOfWeek === 6) return true;
+      return Boolean(typeof getHolidayName === 'function' && getHolidayName(dateISO));
+    }
+
+    function resolveScheduleEntryShiftCode(sch, dateISO) {
+      if (!sch || !dateISO) return null;
+      const rawCycle = String(sch.startCycleIndex ?? '').toUpperCase();
+      if (isAbsenceScheduleCode(rawCycle)) {
+        return rawCycle;
+      }
+      if (rawCycle === 'DIURNO') {
+        return isWeekendOrHolidayDate(dateISO) ? 'F' : 'DIURNO';
+      }
+      const d = diffDays(sch.startDate, dateISO);
+      const idx = mod(Number(sch.startCycleIndex) + d, 6);
+      return CYCLE_SEQUENCE[idx];
+    }
+
     function getExplicitBaseShift(elementId, dateISO) {
       const absence = getAbsenceScheduleOnDate(elementId, dateISO);
       if (absence) return absence.code;
@@ -98,12 +120,7 @@
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
         if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
-          if (isAbsenceScheduleCode(sch.startCycleIndex)) {
-            return String(sch.startCycleIndex).toUpperCase();
-          }
-          const d = diffDays(sch.startDate, dateISO);
-          const idx = mod(Number(sch.startCycleIndex) + d, 6);
-          return CYCLE_SEQUENCE[idx];
+          return resolveScheduleEntryShiftCode(sch, dateISO);
         }
       }
       return null;
