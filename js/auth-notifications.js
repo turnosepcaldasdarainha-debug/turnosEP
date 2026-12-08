@@ -664,7 +664,7 @@
         await pushToAppsScript('saveAll', true);
       }
 
-      const appUrl = 'https://bet0silva.github.io/turnosEP/';
+      const appUrl = 'https://turnosepcaldasdarainha-debug.github.io/turnosEP/';
       const isAccepted = eventType === 'accepted';
       const isApproved = !isAccepted && (rule.status === 'approved' || eventType === 'approved');
       const isCancellationReq = eventType === 'cancellation_request';
