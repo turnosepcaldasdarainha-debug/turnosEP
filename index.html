@@ -490,7 +490,13 @@
             </div>
             <div class="sm:col-span-2">
               <label for="elInputPassword" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (deixe vazio para o utilizador definir na 1.ª entrada)</label>
-              <input id="elInputPassword" type="text" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+              <div class="flex gap-1.5">
+                <input id="elInputPassword" type="password" autocomplete="new-password" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+                <button type="button"
+                  onclick="var i=document.getElementById('elInputPassword');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
+                  class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
+                  title="Mostrar/ocultar palavra-passe">👁️</button>
+              </div>
             </div>
           </div>
 
