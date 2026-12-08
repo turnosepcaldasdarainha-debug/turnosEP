@@ -788,9 +788,10 @@
           shiftedT0ReplacementFolga = { ...removedT0Item.t0Minus1Folga };
         }
         items = computedToday
-          .filter((it) => it.code !== 'T0')
+          .filter((it) => !(it.code === 'T0' && !it.isCededNormalCard))
+          .filter((it) => !(it.isCededNormalCard && parseShiftCodesList(it.cededShiftCode || it.code || '').includes('T0')))
           .map((it) => {
-            if (it.swapFolga && String(it.swappedShiftCode || '').toUpperCase() === 'T0') {
+            if (it.swapFolga && parseShiftCodesList(it.swappedShiftCode || '').includes('T0')) {
               return { code: 'F', swapped: false, note: '' };
             }
             return { ...it };
@@ -804,10 +805,17 @@
       const manualNext = getManualItemsForElement(elementId, nextDateISO);
       const nextUseComputed = manualNext === null || hasSwapOverrideOnDate(elementId, nextDateISO);
       const computedNextItems = !nextUseComputed ? [] : getComputedDayItemsForElement(elementId, nextDateISO);
-      const nextAutoT1Items = computedNextItems.filter((it) => it.code === 'T0');
-      const nextShiftedT0SwapFolgaItems = computedNextItems.filter(
-        (it) => it.swapFolga && String(it.swappedShiftCode || '').toUpperCase() === 'T0'
-      );
+      const nextAutoT1Items = computedNextItems.filter((it) => it.code === 'T0' && !it.isCededNormalCard);
+      const nextShiftedT0CededCards = computedNextItems.filter((it) => {
+        if (!it.isCededNormalCard) return false;
+        const cededCodes = parseShiftCodesList(it.cededShiftCode || it.code || '');
+        return cededCodes.includes('T0');
+      });
+      const nextShiftedT0SwapFolgaItems = computedNextItems.filter((it) => {
+        if (!it.swapFolga) return false;
+        const swappedCodes = parseShiftCodesList(it.swappedShiftCode || '');
+        return swappedCodes.includes('T0');
+      });
 
       if (nextAutoT1Items.length > 0) {
         if (useComputedToday) {
@@ -822,17 +830,46 @@
             note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
           });
         });
-      } else if (nextShiftedT0SwapFolgaItems.length > 0 && useComputedToday) {
-        const hasWorkToday = items.some((it) => WORK_SHIFT_CODES.includes(it.code));
-        if (!hasWorkToday) {
-          const sf = nextShiftedT0SwapFolgaItems[0];
-          const baseNote = sf.note ? `${sf.note} • ` : '';
+      }
+
+      if (nextShiftedT0CededCards.length > 0 && useComputedToday) {
+        items = items.filter((it) => it.code !== 'F' || Boolean(it.swapFolga));
+        nextShiftedT0CededCards.forEach((cCard) => {
+          const baseNote = cCard.note ? `${cCard.note} • ` : '';
           const t0Sig = getCustomShiftSigla('T0');
+          items.push({
+            ...cCard,
+            isShiftedT1: true,
+            note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
+          });
+        });
+      } else if (nextShiftedT0SwapFolgaItems.length > 0 && useComputedToday) {
+        const sf = nextShiftedT0SwapFolgaItems[0];
+        const baseNote = sf.note ? `${sf.note} • ` : '';
+        const t0Sig = getCustomShiftSigla('T0');
+        const hasWorkToday = items.some((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard);
+        if (!hasWorkToday) {
           items = [{
             ...sf,
             isShiftedT1Folga: true,
             note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
           }];
+        } else {
+          items = items.filter((it) => it.code !== 'F' || Boolean(it.swapFolga));
+          items.push({
+            code: 'T0',
+            swapped: false,
+            swapFolga: false,
+            isNormalSwap: true,
+            isCededNormalCard: true,
+            cededShiftCode: 'T0',
+            cededSigla: t0Sig,
+            doerEl: sf.doerEl,
+            ownerEl: sf.ownerEl,
+            pending: Boolean(sf.pending),
+            isShiftedT1: true,
+            note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
+          });
         }
       } else if (hadAutoT1RemovedToday && items.length === 0) {
         if (shiftedT0ReplacementFolga) {
@@ -1243,8 +1280,8 @@
         return { valid: false, reason: 'absence' };
       }
 
-      const workShifts = items.filter((it) => WORK_SHIFT_CODES.includes(it.code));
-      const isFolga = workShifts.length === 0 && items.some((it) => String(it.code || '').toUpperCase() === 'F');
+      const workShifts = items.filter((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard);
+      const isFolga = workShifts.length === 0 && items.some((it) => String(it.code || '').toUpperCase() === 'F' || Boolean(it.swapFolga));
 
       return {
         valid: true,
@@ -1256,7 +1293,7 @@
     function hasT0ShiftOnDate(elementId, dateISO) {
       const st = getElementDayStatusForNormalSwap(elementId, dateISO);
       if (!st.valid || !st.workShifts) return false;
-      return st.workShifts.some((w) => String(w.code || '').trim().toUpperCase() === 'T0');
+      return st.workShifts.some((w) => !w.isCededNormalCard && String(w.code || '').trim().toUpperCase() === 'T0');
     }
 
     function getShiftCodesSignature(workShifts) {

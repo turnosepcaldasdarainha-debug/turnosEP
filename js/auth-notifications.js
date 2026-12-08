@@ -2751,7 +2751,7 @@
             const hasValidPaybackSelection = Boolean(
               chosenDestroca &&
               chosenShift2 &&
-              canRequesterPayBackSwapOnDate(rule.el1, uid, rule.startDate, chosenDestroca, rule.shiftCode1 || rule.shiftCode || '')
+              canRequesterPayBackSwapOnDate(rule.el1, uid, rule.startDate, rawChosenVisualDestroca, rule.shiftCode1 || rule.shiftCode || '')
             );
 
             if (!hasValidPaybackSelection && !canElementCoverShiftOnDate(uid, rule.shiftCode1, rule.startDate)) {
@@ -2764,7 +2764,7 @@
               showToast('Selecione um turno compatível na Data de Destroca ou deixe a data vazia.');
               return;
             }
-            if (chosenDestroca && chosenShift2) {
+            if (chosenDestroca && chosenShift2 && !hasValidPaybackSelection) {
               const cleanShift2 = String(chosenShift2).split('|')[0].trim().toUpperCase();
               if (!canElementCoverShiftOnDate(rule.el1, cleanShift2, chosenDestroca)) {
                 showToast(`O elemento que pediu a troca não cumpre os critérios na Data da Destroca (${formatDatePT(chosenDestroca)}).`);
