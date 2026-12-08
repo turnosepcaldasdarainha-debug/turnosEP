@@ -5156,6 +5156,7 @@
         document.getElementById('loginPasswordInput').value = '';
         document.getElementById('loginConfirmPasswordInput').value = '';
         resetLoginFormUI();
+        if (typeof syncLoginInputsEnabledState === 'function') syncLoginInputsEnabledState(true);
         document.getElementById('loginOverlay').classList.remove('hidden');
         setTimeout(() => document.getElementById('loginEmailInput')?.focus(), 50);
       };
@@ -5212,3 +5213,63 @@
       renderActiveView();
       maybeAutoOpenNotificationsOnStartup();
     });
+
+
+    /* ==================== BLOQUEAR AVISO DE GUARDAR PALAVRA-PASSE FORA DO LOGIN ==================== */
+    (function preventBrowserPasswordSaveOutsideLogin() {
+      const LOGIN_ALLOWED_IDS = new Set(['loginEmailInput', 'loginPasswordInput']);
+
+      function markInputNoPasswordPrompt(el) {
+        if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+        if (LOGIN_ALLOWED_IDS.has(el.id)) return;
+        if (el.closest && el.closest('#loginForm') && LOGIN_ALLOWED_IDS.has(el.id)) return;
+
+        const type = (el.getAttribute('type') || '').toLowerCase();
+        if (type === 'hidden' || type === 'checkbox' || type === 'radio' || type === 'color' || type === 'file' || type === 'button' || type === 'submit') {
+          return;
+        }
+        el.setAttribute('autocomplete', type === 'password' ? 'new-password' : 'off');
+        el.setAttribute('data-lpignore', 'true');
+        el.setAttribute('data-1p-ignore', 'true');
+        el.setAttribute('data-bwignore', 'true');
+        el.setAttribute('data-form-type', 'other');
+      }
+
+      function scanContainer(root) {
+        if (!root || !root.querySelectorAll) return;
+        root.querySelectorAll('input, textarea').forEach(markInputNoPasswordPrompt);
+      }
+
+      document.addEventListener('focusin', (e) => {
+        markInputNoPasswordPrompt(e.target);
+      }, true);
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => scanContainer(document));
+      } else {
+        scanContainer(document);
+      }
+
+      if (typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver((mutations) => {
+          for (const m of mutations) {
+            for (const node of m.addedNodes) {
+              if (node && node.nodeType === 1) {
+                markInputNoPasswordPrompt(node);
+                scanContainer(node);
+              }
+            }
+          }
+        });
+        const startObs = () => {
+          if (document.body) {
+            observer.observe(document.body, { childList: true, subtree: true });
+          }
+        };
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', startObs);
+        } else {
+          startObs();
+        }
+      }
+    })();

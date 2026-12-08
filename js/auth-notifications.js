@@ -1243,6 +1243,13 @@
 
     let isChangePassModeInLogin = false;
 
+    function syncLoginInputsEnabledState(isLoginVisible) {
+      const emailInp = document.getElementById('loginEmailInput');
+      const passInp = document.getElementById('loginPasswordInput');
+      if (emailInp) emailInp.disabled = !isLoginVisible;
+      if (passInp) passInp.disabled = !isLoginVisible;
+    }
+
     function resetLoginFormUI() {
       pendingFirstLoginTarget = null;
       isChangePassModeInLogin = false;
@@ -1361,7 +1368,7 @@
       const overlay = document.getElementById('loginOverlay');
       if (!hasSavedAppSecret()) {
         currentUser = null;
-        if (overlay) overlay.classList.remove('hidden');
+        if (overlay) { syncLoginInputsEnabledState(true); overlay.classList.remove('hidden'); }
         if (typeof openScriptSyncModal === 'function') {
           openScriptSyncModal();
         }
@@ -1388,11 +1395,11 @@
           resetLoginFormUI();
           const sub = document.getElementById('loginSubtitle');
           if (sub) sub.textContent = 'A carregar dados sincronizados do Drive...';
-          if (overlay) overlay.classList.remove('hidden');
+          if (overlay) { syncLoginInputsEnabledState(true); overlay.classList.remove('hidden'); }
           return;
         }
         currentUser = { id: 0, email: 'admin@local', level: 1, isGuest: false };
-        if (overlay) overlay.classList.add('hidden');
+        if (overlay) { overlay.classList.add('hidden'); syncLoginInputsEnabledState(false); }
         applyRoleRestrictionsUI(true);
         return;
       }
@@ -1403,14 +1410,14 @@
         resetLoginFormUI();
         const sub = document.getElementById('loginSubtitle');
         if (sub) sub.textContent = 'A sincronizar escalas do Drive...';
-        if (overlay) overlay.classList.remove('hidden');
+        if (overlay) { syncLoginInputsEnabledState(true); overlay.classList.remove('hidden'); }
         return;
       }
 
       const saved = forceReauthForLinkUpdate ? null : loadSession();
       if (saved) {
         currentUser = saved;
-        if (overlay) overlay.classList.add('hidden');
+        if (overlay) { overlay.classList.add('hidden'); syncLoginInputsEnabledState(false); }
         applyRoleRestrictionsUI(true);
         if (typeof syncControlsUI === 'function') syncControlsUI();
         if (typeof renderActiveView === 'function') renderActiveView();
@@ -1418,7 +1425,7 @@
         currentUser = null;
         resetLoginFormUI();
         restoreDefaultLoginSubtitleIfIdle();
-        if (overlay) overlay.classList.remove('hidden');
+        if (overlay) { syncLoginInputsEnabledState(true); overlay.classList.remove('hidden'); }
       }
       restoreDefaultLoginSubtitleIfIdle();
     }
@@ -1515,6 +1522,7 @@
       appState.viewMode = 'month';
       appState.focusedDate = formatDateISO(new Date());
       document.getElementById('loginOverlay').classList.add('hidden');
+      syncLoginInputsEnabledState(false);
       resetLoginFormUI();
       applyRoleRestrictionsUI(true);
       syncControlsUI();
