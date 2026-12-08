@@ -720,6 +720,11 @@
 
     function buildElementNotesHTML(dateISO, el, items, modePrefix = 'modal') {
       const firstName = getFirstAndLastName(el.name);
+      const safeNameAttr = `turnos_obs_${modePrefix}_${el.id}_${String(dateISO).replace(/-/g, '')}`;
+      const nonCredentialAttrs =
+        `type="text" name="${safeNameAttr}" autocomplete="off" autocorrect="off" ` +
+        `autocapitalize="sentences" spellcheck="true" data-lpignore="true" data-form-type="other"`;
+
       if (items.length > 1) {
         const legacyNote = getNote(dateISO, el.id, '');
         return items.map((it, idx) => {
@@ -730,7 +735,7 @@
             <div class="flex items-center gap-2">
               <span class="inline-flex items-center justify-center font-extrabold rounded-md text-[10px] px-2 py-1 shrink-0 min-w-[38px]"
                 style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}</span>
-              <input type="text" data-el="${el.id}" data-shift-key="${shiftKey}" value="${existingShiftNote.replace(/"/g, '&quot;')}"
+              <input ${nonCredentialAttrs} data-el="${el.id}" data-shift-key="${shiftKey}" value="${existingShiftNote.replace(/"/g, '&quot;')}"
                 placeholder="Nota para ${cfg.code}${cfg.hours ? ` (${cfg.hours})` : ''}..."
                 class="${modePrefix}-note-input flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
               <button type="button" data-el="${el.id}" data-shift-key="${shiftKey}"
@@ -745,7 +750,7 @@
       const shiftHint = items.length === 1 ? ` (${getShiftConfig(items[0].code).code})` : '';
       return `
         <div class="flex gap-2">
-          <input type="text" data-el="${el.id}" data-shift-key="${singleShiftKey}" value="${userNote.replace(/"/g, '&quot;')}"
+          <input ${nonCredentialAttrs} data-el="${el.id}" data-shift-key="${singleShiftKey}" value="${userNote.replace(/"/g, '&quot;')}"
             placeholder="Nota para ${firstName}${shiftHint}..."
             class="${modePrefix}-note-input flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
           <button type="button" data-el="${el.id}" data-shift-key="${singleShiftKey}"
@@ -4031,6 +4036,7 @@
       const allKeys = getAllShiftKeys();
       const canCreate = canCreateCustomShifts();
 
+      const freeTextAttrs = 'type="text" autocomplete="off" data-lpignore="true" data-form-type="other"';
       const existingRowsHtml = allKeys.map((key) => {
         const cfg = getShiftConfig(key);
         const isCore = CORE_SHIFT_KEYS.includes(key);
@@ -4059,12 +4065,12 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label class="block text-[10px] font-semibold text-slate-400 mb-1">Nome do Turno ${isCore ? '(Fixo)' : ''}</label>
-                <input type="text" data-key="${key}" value="${safeLabel}" ${isCore ? 'readonly disabled' : ''} placeholder="Ex.: Reforço"
+                <input ${freeTextAttrs} data-key="${key}" value="${safeLabel}" ${isCore ? 'readonly disabled' : ''} placeholder="Ex.: Reforço"
                   class="shift-label-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${isCore ? 'text-slate-400 opacity-70 cursor-not-allowed' : 'text-white'}" />
               </div>
               <div>
                 <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário ${isCore ? '(Fixo)' : ''}</label>
-                <input type="text" data-key="${key}" value="${safeHours}" ${isCore ? 'readonly disabled' : ''} placeholder="Ex.: 08:00 - 16:00"
+                <input ${freeTextAttrs} data-key="${key}" value="${safeHours}" ${isCore ? 'readonly disabled' : ''} placeholder="Ex.: 08:00 - 16:00"
                   class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${isCore ? 'text-slate-400 opacity-70 cursor-not-allowed' : 'text-white'}" />
               </div>
             </div>
@@ -4072,7 +4078,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <label class="flex items-center gap-1.5 text-xs text-slate-300">
                 <span>Sigla:</span>
-                <input type="text" maxlength="6" data-key="${key}" value="${safeCode}"
+                <input ${freeTextAttrs} maxlength="6" data-key="${key}" value="${safeCode}"
                   class="shift-code-input w-16 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 text-center font-extrabold text-white" />
               </label>
 
@@ -4101,17 +4107,17 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Turno *</label>
-              <input id="newShiftLabelInput" type="text" placeholder="Ex.: Reforço / Diligência" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />
+              <input id="newShiftLabelInput" ${freeTextAttrs} placeholder="Ex.: Reforço / Diligência" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Horário (opcional)</label>
-              <input id="newShiftHoursInput" type="text" placeholder="Ex.: 09:00 - 17:00" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />
+              <input id="newShiftHoursInput" ${freeTextAttrs} placeholder="Ex.: 09:00 - 17:00" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <label class="flex items-center gap-1.5 text-xs text-slate-300">
               <span>Sigla *:</span>
-              <input id="newShiftCodeInput" type="text" maxlength="6" placeholder="Ex.: REF" class="w-20 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 text-center font-extrabold text-white uppercase" />
+              <input id="newShiftCodeInput" ${freeTextAttrs} maxlength="6" placeholder="Ex.: REF" class="w-20 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 text-center font-extrabold text-white uppercase" />
             </label>
             <div class="flex items-center gap-3">
               <label class="flex items-center gap-1 text-xs text-slate-300">

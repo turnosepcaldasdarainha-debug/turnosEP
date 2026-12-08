@@ -158,7 +158,7 @@
           </select>
         </div>
         <div class="relative">
-          <input id="notifHistorySearchInput" type="text" placeholder="🔎 Pesquisar por nome, nr. escala, data, turno, horário ou estado..."
+          <input id="notifHistorySearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="🔎 Pesquisar por nome, nr. escala, data, turno, horário ou estado..."
             class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 pr-8 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-400" />
           <button id="btnClearNotifHistorySearch" type="button" title="Limpar pesquisa"
             class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
@@ -418,7 +418,7 @@
             <span class="text-[10px] text-slate-400">Ao clicar no elevador, foca em Nome</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input id="elSearchInput" type="text" placeholder="Procurar por Nome, Nr. Escala ou SRH..."
+            <input id="elSearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Procurar por Nome, Nr. Escala ou SRH..."
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
             <select id="elQuickPickSelect" aria-label="Elevador de Elementos"
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500">
@@ -452,7 +452,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label for="elInputName" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome *</label>
-              <input id="elInputName" type="text" placeholder="Ex.: João Carlos Silva" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-emerald-500" />
+              <input id="elInputName" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: João Carlos Silva" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-emerald-500" />
             </div>
             <div>
               <label for="elInputCategory" class="block text-[11px] font-semibold text-slate-300 mb-1">Categoria</label>
@@ -467,15 +467,15 @@
             </div>
             <div>
               <label for="elInputScaleNum" class="block text-[11px] font-semibold text-slate-300 mb-1">Nr. Escala *</label>
-              <input id="elInputScaleNum" type="text" placeholder="Ex.: 1042" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+              <input id="elInputScaleNum" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: 1042" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
               <label for="elInputScaleName" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome Escala</label>
-              <input id="elInputScaleName" type="text" placeholder="Ex.: Roque" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+              <input id="elInputScaleName" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: Roque" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div class="sm:col-span-2">
               <label for="elInputSRH" class="block text-[11px] font-semibold text-slate-300 mb-1">SRH</label>
-              <input id="elInputSRH" type="text" placeholder="Ex.: 123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+              <input id="elInputSRH" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: 123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
               <label for="elInputEmail" class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
@@ -553,7 +553,7 @@
         </div>
         <div class="space-y-1.5 bg-slate-800/70 border border-slate-700 rounded-xl p-1.5">
           <div class="relative">
-            <input id="scheduleElementSearchInput" type="text" placeholder="🔎 Procurar elemento por nome, nr. escala ou categoria..."
+            <input id="scheduleElementSearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="🔎 Procurar elemento por nome, nr. escala ou categoria..."
               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 pr-7 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400" />
             <button id="btnClearScheduleElementSearch" type="button" title="Limpar pesquisa"
               class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
@@ -781,7 +781,7 @@
                 ✓ Selecionar Todos
               </button>
             </div>
-            <input id="normalTargetSearchInput" type="text" placeholder="🔎 Procurar elemento por nome ou nr. escala..."
+            <input id="normalTargetSearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="🔎 Procurar elemento por nome ou nr. escala..."
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400" />
             <div id="normalTargetChecklist" class="max-h-44 overflow-y-auto space-y-1 pr-1"></div>
           </div>
@@ -972,7 +972,7 @@
 
         <div>
           <label for="guestInputName" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Convidado *</label>
-          <input id="guestInputName" type="text" placeholder="Ex.: Maria Silva"
+          <input id="guestInputName" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: Maria Silva"
             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
         </div>
 
@@ -984,7 +984,7 @@
 
         <div>
           <label for="guestInputNotes" class="block text-[11px] font-semibold text-slate-300 mb-1">Observações</label>
-          <textarea id="guestInputNotes" rows="2" placeholder="Ex.: Familiar, contacto, autorização..."
+          <textarea id="guestInputNotes" rows="2" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: Familiar, contacto, autorização..."
             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 resize-y"></textarea>
         </div>
 
@@ -1201,14 +1201,14 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=7.15.26"></script>
-  <script src="./js/shifts-engine.js?v=7.15.26"></script>
-  <script src="./js/auth-notifications.js?v=7.15.26"></script>
-  <script src="./js/drive-sync.js?v=7.15.26"></script>
-  <script src="./js/pdf-exports.js?v=7.15.26"></script>
-  <script src="./js/calendar-views.js?v=7.15.26"></script>
-  <script src="./js/modals-forms.js?v=7.15.26"></script>
-  <script src="./js/mini-calendars.js?v=7.15.26"></script>
+  <script src="./js/state.js?v=8.16.28"></script>
+  <script src="./js/shifts-engine.js?v=8.16.28"></script>
+  <script src="./js/auth-notifications.js?v=8.16.28"></script>
+  <script src="./js/drive-sync.js?v=8.16.28"></script>
+  <script src="./js/pdf-exports.js?v=8.16.28"></script>
+  <script src="./js/calendar-views.js?v=8.16.28"></script>
+  <script src="./js/modals-forms.js?v=8.16.28"></script>
+  <script src="./js/mini-calendars.js?v=8.16.28"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;
