@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_30 */
+/* Turnos EP — v8_16_31 */
 /* ==================== EXPORTAÇÃO PDF (LISTAGEM DE ELEMENTOS E FOLHAS DE TROCAS) ==================== */
 
     /* ==================== PDF: LISTAGEM DE ELEMENTOS ==================== */
@@ -843,10 +843,10 @@
         : clean.split('+').map((c) => c.trim().toUpperCase()).filter(Boolean);
       const mapNormalLabel = (c) => {
         const up = String(c || '').toUpperCase();
-        if (up === 'T0' || up === '00-08') return '0ºT';
-        if (up === 'T1' || up === '08-16') return '1ºT';
-        if (up === 'T2' || up === '08-19') return '2ºT';
-        if (up === 'T3' || up === '16-00') return '3ºT';
+        if (up === 'T0' || up === '00-08') return 'T0(00-08)';
+        if (up === 'T1' || up === '08-16') return 'T1(08-16)';
+        if (up === 'T2' || up === '08-19') return 'T2(08-19)';
+        if (up === 'T3' || up === '16-00') return 'T3(16-00)';
         return typeof getShiftConfig === 'function' ? (getShiftConfig(up).code || up) : up;
       };
       if (codes.length === 0) return mapNormalLabel(clean);
@@ -931,7 +931,7 @@
               <span style="display:inline-block;min-width:110px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.trocaDatePT)}</span>
             </div>
             <div style="padding-right:22px;">
-              <span style="display:inline-block;min-width:92px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.trocaTurno)}</span>
+              <span style="display:inline-block;min-width:116px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;white-space:nowrap;">${esc(d.trocaTurno)}</span>
             </div>
           </div>
 
@@ -973,7 +973,7 @@
               <span style="display:inline-block;min-width:110px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.destrocaDatePT)}</span>
             </div>
             <div style="padding-right:22px;">
-              <span style="display:inline-block;min-width:92px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.destrocaTurno)}</span>
+              <span style="display:inline-block;min-width:116px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;white-space:nowrap;">${esc(d.destrocaTurno)}</span>
             </div>
           </div>
 
@@ -1096,8 +1096,12 @@
       drawGrayUnderline(52.5, 88.6, 82.1);
       if (d.trocaDatePT) doc.text(d.trocaDatePT, 67.3, 87.6, { align: 'center' });
 
-      drawGrayUnderline(161.6, 88.6, 187.0);
-      if (d.trocaTurno) doc.text(d.trocaTurno, 174.3, 87.6, { align: 'center' });
+      drawGrayUnderline(159.0, 88.6, 192.0);
+      if (d.trocaTurno) {
+        doc.setFontSize(d.trocaTurno.length > 12 ? 8.5 : 11);
+        doc.text(d.trocaTurno, 175.5, 87.6, { align: 'center' });
+        doc.setFontSize(11);
+      }
 
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(10);
@@ -1132,8 +1136,12 @@
       drawGrayUnderline(57.6, 162.6, 87.2);
       if (d.destrocaDatePT) doc.text(d.destrocaDatePT, 72.4, 161.6, { align: 'center' });
 
-      drawGrayUnderline(161.6, 162.6, 187.0);
-      if (d.destrocaTurno) doc.text(d.destrocaTurno, 174.3, 161.6, { align: 'center' });
+      drawGrayUnderline(159.0, 162.6, 192.0);
+      if (d.destrocaTurno) {
+        doc.setFontSize(d.destrocaTurno.length > 12 ? 8.5 : 11);
+        doc.text(d.destrocaTurno, 175.5, 161.6, { align: 'center' });
+        doc.setFontSize(11);
+      }
 
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(10);
