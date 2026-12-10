@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v8.16.31)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v8.16.32)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -547,7 +547,7 @@
         <div class="flex items-center justify-between">
           <div>
             <h3 class="font-extrabold text-base text-white">Menu Escala</h3>
-            <p class="text-xs text-slate-400">Defina a escala de cada elemento entre Data Inicial e Data Final</p>
+            <p class="text-xs text-slate-400">Escolha o elemento no elevador acima para criar ou editar a respetiva escala</p>
           </div>
           <button id="btnCloseScheduleModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
         </div>
@@ -575,15 +575,11 @@
             <button id="btnCancelEditSchedule" type="button" class="text-xs text-slate-300 hover:text-white underline font-semibold">Cancelar edição</button>
           </div>
           <input type="hidden" id="editScheduleId" value="" />
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1">1. Selecionar Elemento</label>
-            <select id="scheduleElementSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold"></select>
-          </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <div class="flex items-center justify-between gap-1 mb-1">
-                <label class="block text-[11px] font-semibold text-slate-300">2. Data Inicial</label>
+                <label class="block text-[11px] font-semibold text-slate-300">1. Data Inicial</label>
                 <button id="btnToggleScheduleStartMiniCal" type="button" title="Escolher Data Inicial num Mini-Calendário"
                   class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300 transition">
                   📅 Mini-Calendário
@@ -593,7 +589,7 @@
             </div>
             <div>
               <div class="flex items-center justify-between gap-1 mb-1">
-                <label class="block text-[11px] font-semibold text-slate-300">3. Data Final <span class="text-slate-400 font-normal">(opcional / 3 anos)</span></label>
+                <label class="block text-[11px] font-semibold text-slate-300">2. Data Final <span class="text-slate-400 font-normal">(opcional / 3 anos)</span></label>
                 <div class="flex items-center gap-1">
                   <button id="btnToggleScheduleEndMiniCal" type="button" title="Escolher Data Final opcional num Mini-Calendário"
                     class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-sky-300 transition">
@@ -614,7 +610,7 @@
           <!-- Elevador de Turnos para a Data Inicial -->
           <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3 space-y-2">
             <div class="flex items-center justify-between">
-              <label class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">4. Elevador — Turno na Data Inicial</label>
+              <label class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">3. Elevador — Turno na Data Inicial</label>
               <span class="text-[11px] text-slate-400">Rotação automática de 6 dias até à Data Final</span>
             </div>
 
@@ -1217,14 +1213,14 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=8.16.31"></script>
-  <script src="./js/shifts-engine.js?v=8.16.31"></script>
-  <script src="./js/auth-notifications.js?v=8.16.31"></script>
-  <script src="./js/drive-sync.js?v=8.16.31"></script>
-  <script src="./js/pdf-exports.js?v=8.16.31"></script>
-  <script src="./js/calendar-views.js?v=8.16.31"></script>
-  <script src="./js/modals-forms.js?v=8.16.31"></script>
-  <script src="./js/mini-calendars.js?v=8.16.31"></script>
+  <script src="./js/state.js?v=8.16.32"></script>
+  <script src="./js/shifts-engine.js?v=8.16.32"></script>
+  <script src="./js/auth-notifications.js?v=8.16.32"></script>
+  <script src="./js/drive-sync.js?v=8.16.32"></script>
+  <script src="./js/pdf-exports.js?v=8.16.32"></script>
+  <script src="./js/calendar-views.js?v=8.16.32"></script>
+  <script src="./js/modals-forms.js?v=8.16.32"></script>
+  <script src="./js/mini-calendars.js?v=8.16.32"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;

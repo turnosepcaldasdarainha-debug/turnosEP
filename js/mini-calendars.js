@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_27 */
+/* Turnos EP — v8_16_32 */
 /* ==================== EXTENSÕES: MAIÚSCULAS E MINI-CALENDÁRIOS ==================== */
 
 /* ==================== MAIÚSCULAS EM ELEMENTOS E CONVIDADOS (EXCETO EMAIL E PALAVRA-PASSE) ==================== */
@@ -84,7 +84,7 @@
         const container = document.getElementById(isStart ? 'scheduleStartMiniCalContainer' : 'scheduleEndMiniCalContainer');
         const dateInp = document.getElementById(isStart ? 'scheduleStartDate' : 'scheduleEndDate');
         const otherStartInp = document.getElementById('scheduleStartDate');
-        const elSel = document.getElementById('scheduleElementSelect');
+        const elSel = document.getElementById('scheduleFilterElementSelect');
         if (!container || !dateInp || container.classList.contains('hidden')) return;
 
         if (isStart) ensureStartCalMonth();
@@ -267,7 +267,7 @@
         renderScheduleMiniCal('end');
       });
 
-      document.getElementById('scheduleElementSelect')?.addEventListener('change', () => {
+      document.getElementById('scheduleFilterElementSelect')?.addEventListener('change', () => {
         renderScheduleMiniCal('start');
         renderScheduleMiniCal('end');
       });
@@ -296,7 +296,6 @@
         const searchInp = document.getElementById('scheduleElementSearchInput');
         const clearBtn = document.getElementById('btnClearScheduleElementSearch');
         const filterSel = document.getElementById('scheduleFilterElementSelect');
-        const formSel = document.getElementById('scheduleElementSelect');
         if (!searchInp) return;
 
         const q = normalizeSearchText(searchInp.value);
@@ -308,49 +307,26 @@
           return hay.includes(q);
         };
 
-        if (filterSel) {
-          const orderedHeader = getHeaderOrderedElements();
-          const filteredHeader = orderedHeader.filter(matchesQuery);
+        if (filterSel && isAdmin()) {
+          const orderedAll = getAllOrderedElements();
+          const filteredList = orderedAll.filter(matchesQuery);
           const prevFilterVal = filterSel.value;
-          if (filteredHeader.length === 0) {
+          if (filteredList.length === 0) {
             filterSel.innerHTML = `<option value="">Nenhum elemento encontrado</option>`;
             filterSel.disabled = true;
+            scheduleFilterElementId = null;
           } else {
             filterSel.disabled = false;
-            filterSel.innerHTML = filteredHeader.map((el) =>
-              `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+            filterSel.innerHTML = filteredList.map((el) =>
+              `<option value="${el.id}">${formatElementShortLabel(el)}${el.category ? ` — ${el.category}` : ''}</option>`
             ).join('');
-            const chosen = filteredHeader.some((e) => String(e.id) === prevFilterVal)
+            const chosen = filteredList.some((e) => String(e.id) === prevFilterVal)
               ? prevFilterVal
-              : String(filteredHeader[0].id);
+              : String(filteredList[0].id);
             filterSel.value = chosen;
             scheduleFilterElementId = Number(chosen);
           }
           renderAssignedSchedulesList();
-        }
-
-        if (formSel && !formSel.disabled) {
-          const allOrdered = getAllOrderedElements();
-          const filteredAll = allOrdered.filter(matchesQuery);
-          const prevFormVal = formSel.value;
-          if (filteredAll.length === 0) {
-            formSel.innerHTML = `<option value="">-- Nenhum elemento corresponde à pesquisa --</option>`;
-            formSel.value = '';
-          } else {
-            formSel.innerHTML =
-              (filteredAll.length === 1 && q ? '' : `<option value="">-- Selecione o Elemento (${filteredAll.length}) --</option>`) +
-              filteredAll.map((el) =>
-                `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
-              ).join('');
-            if (filteredAll.some((e) => String(e.id) === prevFormVal)) {
-              formSel.value = prevFormVal;
-            } else if (filteredAll.length === 1 && q) {
-              formSel.value = String(filteredAll[0].id);
-              formSel.dispatchEvent(new Event('change', { bubbles: true }));
-            } else {
-              formSel.value = '';
-            }
-          }
           updateScheduleApplyButtonState();
         }
       }
@@ -373,17 +349,17 @@
           const clearBtn = document.getElementById('btnClearScheduleElementSearch');
           if (searchInp) searchInp.value = '';
           if (clearBtn) clearBtn.classList.add('hidden');
-          if (isAdmin()) {
-            const sel = document.getElementById('scheduleElementSelect');
-            if (sel) sel.disabled = false;
-            updateScheduleApplyButtonState();
-          }
+          updateScheduleApplyButtonState();
           return res;
         };
       }
 
       /* --- 2. Mini-Calendário das Trocas Certas (dias verdes elegíveis) --- */
       function getPreferredElementForCertas() {
+        if (isAdmin() && typeof swapsFilterElementId !== 'undefined' && swapsFilterElementId) {
+          const selectedAdminEl = getElementById(Number(swapsFilterElementId));
+          if (selectedAdminEl) return selectedAdminEl;
+        }
         const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : getCurrentUserId();
         if (prefId) {
           const prefEl = getElementById(prefId);
@@ -1285,5 +1261,12 @@
           renderCertasStartMiniCalendar();
           renderCertasEndMiniCalendar();
         });
+      });
+
+      document.getElementById('swapsFilterElementSelect')?.addEventListener('change', () => {
+        if (isAdmin() && isCertasPanelActive()) {
+          renderCertasStartMiniCalendar();
+          renderCertasEndMiniCalendar();
+        }
       });
     })();

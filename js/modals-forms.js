@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_29 */
+/* Turnos EP — v8_16_32 */
 /* ==================== MODAIS, FORMULÁRIOS, BACKUPS, EXTENSÕES E EVENTOS ==================== */
     let confirmCallback = null;
     let activeSwapCategory = 'normal'; // 'normal' | 'certas'
@@ -1898,15 +1898,20 @@
 
     /* ==================== MENU 2: ESCALA (SOBREPOSIÇÃO, FUSÃO E ORDEM DECRESCENTE) ==================== */
 
+    function getSelectedScheduleElementId() {
+      if (!isAdmin() && getCurrentUserId()) return Number(getCurrentUserId());
+      const filterSel = document.getElementById('scheduleFilterElementSelect');
+      return filterSel && filterSel.value ? Number(filterSel.value) : Number(scheduleFilterElementId || 0);
+    }
+
     function updateScheduleApplyButtonState() {
-      const elSel = document.getElementById('scheduleElementSelect');
+      const elVal = getSelectedScheduleElementId();
       const startInp = document.getElementById('scheduleStartDate');
       const endInp = document.getElementById('scheduleEndDate');
       const cycleSel = document.getElementById('scheduleStartCycleSelect');
       const applyBtn = document.getElementById('btnApplyElementSchedule');
-      if (!elSel || !startInp || !endInp || !cycleSel || !applyBtn) return;
+      if (!startInp || !endInp || !cycleSel || !applyBtn) return;
 
-      const elVal = String(elSel.value || '').trim();
       const startVal = String(startInp.value || '').trim();
       const endVal = String(endInp.value || '').trim();
       const cycleVal = String(cycleSel.value ?? '').trim();
@@ -1917,16 +1922,24 @@
     }
 
     function syncScheduleFilterBarUI() {
-      const ordered = getHeaderOrderedElements();
+      const ordered = isAdmin() ? getAllOrderedElements() : getHeaderOrderedElements();
       const filterSel = document.getElementById('scheduleFilterElementSelect');
       if (filterSel) {
-        if (ordered.length === 0) {
+        if (!isAdmin() && getCurrentUserId()) {
+          const ownEl = getElementById(getCurrentUserId());
+          filterSel.innerHTML = ownEl
+            ? `<option value="${ownEl.id}">${formatElementShortLabel(ownEl)}</option>`
+            : `<option value="">Sem elemento</option>`;
+          filterSel.value = ownEl ? String(ownEl.id) : '';
+          filterSel.disabled = true;
+          scheduleFilterElementId = ownEl ? Number(ownEl.id) : null;
+        } else if (ordered.length === 0) {
           filterSel.innerHTML = `<option value="">Sem elementos</option>`;
           filterSel.disabled = true;
         } else {
           filterSel.disabled = false;
           filterSel.innerHTML = ordered.map((el) =>
-            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+            `<option value="${el.id}">${formatElementShortLabel(el)}${el.category ? ` — ${el.category}` : ''}</option>`
           ).join('');
           if (!scheduleFilterElementId || !getElementById(scheduleFilterElementId)) {
             scheduleFilterElementId = Number(ordered[0].id);
@@ -1941,6 +1954,7 @@
       const inactiveCls = 'px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
       if (btnInd) btnInd.className = scheduleFilterMode === 'individual' ? activeCls : inactiveCls;
       if (btnAll) btnAll.className = scheduleFilterMode === 'all' ? activeCls : inactiveCls;
+      updateScheduleApplyButtonState();
     }
 
     function syncScheduleCycleDropdown(defaultVal = '') {
@@ -1968,16 +1982,6 @@
     }
 
     function clearScheduleFormInputs() {
-      const sel = document.getElementById('scheduleElementSelect');
-      if (sel) {
-        if (!isAdmin() && getCurrentUserId()) {
-          sel.value = String(getCurrentUserId());
-          sel.disabled = true;
-        } else {
-          sel.value = '';
-          sel.disabled = false;
-        }
-      }
       const startInp = document.getElementById('scheduleStartDate');
       if (startInp) startInp.value = '';
       const endInp = document.getElementById('scheduleEndDate');
@@ -2011,9 +2015,10 @@
       }
 
       document.getElementById('editScheduleId').value = String(sch.id);
-      const sel = document.getElementById('scheduleElementSelect');
-      if (Array.from(sel.options).some((o) => Number(o.value) === Number(sch.elementId))) {
-        sel.value = String(sch.elementId);
+      const filterSel = document.getElementById('scheduleFilterElementSelect');
+      if (filterSel && Array.from(filterSel.options).some((o) => Number(o.value) === Number(sch.elementId))) {
+        filterSel.value = String(sch.elementId);
+        scheduleFilterElementId = Number(sch.elementId);
       }
       document.getElementById('scheduleStartDate').value = sch.startDate;
       document.getElementById('scheduleEndDate').value = sch.autoRolling ? '' : sch.endDate;
@@ -2046,30 +2051,15 @@
         return;
       }
 
-      const ordered = getHeaderOrderedElements();
-      scheduleFilterElementId = ordered[0] ? Number(ordered[0].id) : null;
+      const ordered = isAdmin() ? getAllOrderedElements() : getHeaderOrderedElements();
+      scheduleFilterElementId = (!isAdmin() && getCurrentUserId())
+        ? Number(getCurrentUserId())
+        : (ordered[0] ? Number(ordered[0].id) : null);
       scheduleFilterMode = 'individual';
       syncScheduleFilterBarUI();
-
       syncScheduleCycleDropdown('');
-      const sel = document.getElementById('scheduleElementSelect');
-      sel.innerHTML = `<option value="">-- Selecione o Elemento --</option>` + getAllOrderedElements().map((el) =>
-        `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
-      ).join('');
-      sel.disabled = false;
-      sel.value = '';
-
       resetScheduleForm();
-      if (!isAdmin() && getCurrentUserId()) {
-        const uid = getCurrentUserId();
-        sel.value = String(uid);
-        sel.disabled = true;
-        scheduleFilterElementId = uid;
-        scheduleFilterMode = 'individual';
-        syncScheduleFilterBarUI();
-        renderAssignedSchedulesList();
-        updateScheduleApplyButtonState();
-      }
+      renderAssignedSchedulesList();
       document.getElementById('scheduleModal').classList.remove('hidden');
     }
 
@@ -2256,7 +2246,7 @@
     function applyElementSchedule() {
       const editScheduleId = document.getElementById('editScheduleId') ? document.getElementById('editScheduleId').value : '';
       const isEditing = Boolean(editScheduleId);
-      const elementId = Number(document.getElementById('scheduleElementSelect').value);
+      const elementId = getSelectedScheduleElementId();
       const startDate = document.getElementById('scheduleStartDate').value;
       const rawEndDate = document.getElementById('scheduleEndDate').value;
       const autoRollingEnd = !rawEndDate;
@@ -2610,9 +2600,17 @@
     let menuDestrocaCalYear = new Date().getFullYear();
     let menuDestrocaCalMonth = new Date().getMonth();
 
+    function getActingSwapElementId() {
+      if (isAdmin() && swapsFilterElementId && Number(swapsFilterElementId) > 0) {
+        return Number(swapsFilterElementId);
+      }
+      return Number(getCurrentUserId() || appState.preferredElementId || appState.selectedElement || 0);
+    }
+
     function getMenuNormalTargetRequesterId() {
       const selVal = Number(document.getElementById('normalEl1')?.value || 0);
       if (selVal > 0) return selVal;
+      if (isAdmin() && swapsFilterElementId) return Number(swapsFilterElementId);
       if (!isAdmin() && getCurrentUserId()) return getCurrentUserId();
       return Number(appState.preferredElementId || appState.selectedElement || 0);
     }
@@ -3011,7 +3009,10 @@
           el1Sel.innerHTML = `<option value="">-- Selecione o Elemento 1 --</option>` + eligibleEl1.map((el) =>
             `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
           ).join('');
-          el1Sel.value = eligibleEl1.some((el) => String(el.id) === prevEl1) ? prevEl1 : '';
+          const preferredAdminEl1 = (isAdmin() && swapsFilterElementId) ? String(swapsFilterElementId) : '';
+          el1Sel.value = eligibleEl1.some((el) => String(el.id) === prevEl1)
+            ? prevEl1
+            : (preferredAdminEl1 && eligibleEl1.some((el) => String(el.id) === preferredAdminEl1) ? preferredAdminEl1 : '');
           updateNormalEl1ShiftsDropdown(prevShift1);
           refreshNormalEl2Dropdown(prevEl2, prevShift2);
         }
@@ -3852,11 +3853,12 @@
           showToast('Selecione pelo menos 1 elemento elegível para enviar notificação.');
           return;
         }
+        const actingRequesterId = isAdmin() ? el1 : (getCurrentUserId() || el1);
         const {
           approvals,
           status: bStatus,
           notifiedIds
-        } = buildSwapApprovalsAndStatus([el1, ...targetIds], getCurrentUserId() || el1);
+        } = buildSwapApprovalsAndStatus([el1, ...targetIds], actingRequesterId);
         const singleNoEmailApproved = targetIds.length === 1 && bStatus === 'approved';
 
         const createdRule = {
@@ -3873,7 +3875,7 @@
           shiftCode2: '',
           shiftCode: shiftCode1,
           status: singleNoEmailApproved ? 'approved' : 'pending',
-          requestedBy: getCurrentUserId() || el1,
+          requestedBy: actingRequesterId,
           approvals,
           noEmailAutoApproved: notifiedIds.length === 0
         };
@@ -3955,11 +3957,12 @@
         }
       }
 
+      const actingRequesterId = isAdmin() ? el1 : (getCurrentUserId() || el1);
       const {
         approvals: normApprovals,
         status: normStatus,
         notifiedIds: normNotifiedIds
-      } = buildSwapApprovalsAndStatus([el1, el2], getCurrentUserId() || el1);
+      } = buildSwapApprovalsAndStatus([el1, el2], actingRequesterId);
 
       const createdRule = {
         id: Date.now() + Math.floor(Math.random() * 1000),
@@ -3972,7 +3975,7 @@
         shiftCode2,
         shiftCode: shiftCode1,
         status: normStatus,
-        requestedBy: getCurrentUserId(),
+        requestedBy: actingRequesterId,
         approvals: normApprovals,
         noEmailAutoApproved: normNotifiedIds.length === 0
       };
@@ -4107,11 +4110,16 @@
         return;
       }
 
+      const actingId = getActingSwapElementId();
+      const actingRequesterId = (isAdmin() && [elA, elB, elC].includes(actingId))
+        ? actingId
+        : (getCurrentUserId() || elA);
+
       const {
         approvals: certasApprovals,
         status: certasStatus,
         notifiedIds: certasNotifiedIds
-      } = buildSwapApprovalsAndStatus([elA, elB, elC], getCurrentUserId());
+      } = buildSwapApprovalsAndStatus([elA, elB, elC], actingRequesterId);
 
       const createdCertasRule = {
         id: Date.now() + Math.floor(Math.random() * 1000),
@@ -4124,7 +4132,7 @@
         elB,
         elC,
         status: certasStatus,
-        requestedBy: getCurrentUserId(),
+        requestedBy: actingRequesterId,
         approvals: certasApprovals,
         certasAcceptances: [],
         certasShiftsSummary: typeof buildCertasShiftsSummaryList === 'function'
@@ -5065,14 +5073,7 @@
       document.getElementById('btnCancelEditSchedule').addEventListener('click', resetScheduleForm);
       document.getElementById('btnApplyElementSchedule').addEventListener('click', applyElementSchedule);
 
-      document.getElementById('scheduleElementSelect').addEventListener('change', (e) => {
-        const startInp = document.getElementById('scheduleStartDate');
-        if (e.target.value && startInp && !startInp.value) {
-          startInp.value = appState.focusedDate || formatDateISO(new Date());
-          startInp.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-        updateScheduleApplyButtonState();
-      });
+
       document.getElementById('scheduleStartDate').addEventListener('change', updateScheduleApplyButtonState);
       document.getElementById('scheduleStartDate').addEventListener('input', updateScheduleApplyButtonState);
       document.getElementById('scheduleEndDate').addEventListener('change', updateScheduleApplyButtonState);
@@ -5090,6 +5091,7 @@
       document.getElementById('scheduleFilterElementSelect').addEventListener('change', (e) => {
         scheduleFilterElementId = Number(e.target.value);
         renderAssignedSchedulesList();
+        updateScheduleApplyButtonState();
       });
       document.getElementById('btnScheduleFilterIndividual').addEventListener('click', () => {
         scheduleFilterMode = 'individual';
@@ -5128,6 +5130,15 @@
       document.getElementById('swapsFilterElementSelect').addEventListener('change', (e) => {
         swapsFilterElementId = Number(e.target.value);
         selectedNormalSwapId = null;
+        if (isAdmin()) {
+          if (activeSwapCategory === 'normal') {
+            refreshNormalSwapSelectors();
+            renderMenuTrocaMiniCal();
+            renderMenuDestrocaMiniCal();
+          } else {
+            refreshCertasElementSelectors();
+          }
+        }
         renderActiveSwapsList();
       });
       document.getElementById('btnSwapsFilterIndividual').addEventListener('click', () => {
