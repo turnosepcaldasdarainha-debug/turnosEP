@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_27 */
+/* Turnos EP — v8_16_29 */
 /* ==================== MODAIS, FORMULÁRIOS, BACKUPS, EXTENSÕES E EVENTOS ==================== */
     let confirmCallback = null;
     let activeSwapCategory = 'normal'; // 'normal' | 'certas'
@@ -1364,28 +1364,85 @@
           btn.addEventListener('click', () => {
             const el = getElementById(btn.dataset.id);
             if (!el) return;
+            const targetId = Number(el.id);
+
             openConfirmDialog(
               'Remover Elemento',
-              `Deseja remover "${el.name}" e as respetivas escalas atribuídas?`,
+              `Deseja remover "${el.name}", as respetivas escalas e reverter todas as trocas em que participa?`,
               () => {
-                appState.elements = appState.elements.filter((item) => Number(item.id) !== Number(el.id));
+                // 1. Registar eliminação do elemento para a sincronização Drive não o repor
+                if (typeof window.recordDeletedEntity === 'function') {
+                  window.recordDeletedEntity('element', targetId);
+                }
+                appState.elements = appState.elements.filter((item) => Number(item.id) !== targetId);
+
+                // 2. Remover escalas do elemento
                 appState.schedules.forEach((s) => {
-                  if (Number(s.elementId) === Number(el.id) && typeof window.recordDeletedEntity === 'function') {
+                  if (Number(s.elementId) === targetId && typeof window.recordDeletedEntity === 'function') {
                     window.recordDeletedEntity('schedule', s.id);
                   }
                 });
-                appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== Number(el.id));
-                if (Number(appState.preferredElementId) === Number(el.id)) {
+                appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== targetId);
+
+                // 3. Reverter / eliminar trocas envolvendo o elemento (reverte a escala dos outros)
+                const remainingSwaps = [];
+                (appState.swapRules || []).forEach((r) => {
+                  if (!r) return;
+                  const isMainParticipant = r.category === 'certas'
+                    ? [Number(r.elA), Number(r.elB), Number(r.elC)].includes(targetId)
+                    : (Number(r.el1) === targetId || Number(r.el2) === targetId);
+
+                  if (isMainParticipant) {
+                    if (typeof window.recordDeletedEntity === 'function') {
+                      window.recordDeletedEntity('swap', r.id);
+                    }
+                    return;
+                  }
+
+                  // Limpar referências em pedidos pendentes enviados a vários elementos (broadcast)
+                  if (r.category === 'normal') {
+                    if (Array.isArray(r.targetIds)) {
+                      r.targetIds = r.targetIds.map(Number).filter((tid) => tid !== targetId);
+                    }
+                    if (Array.isArray(r.acceptedBy)) {
+                      r.acceptedBy = r.acceptedBy.filter((a) => Number(a && a.elementId) !== targetId);
+                    }
+                    if (Array.isArray(r.rejectedBy)) {
+                      r.rejectedBy = r.rejectedBy.map(Number).filter((rid) => rid !== targetId);
+                    }
+                    if (r.approvals && typeof r.approvals === 'object') {
+                      delete r.approvals[targetId];
+                    }
+                    if (r.status === 'pending' && !r.el2 && Array.isArray(r.targetIds) && r.targetIds.length === 0) {
+                      if (typeof window.recordDeletedEntity === 'function') {
+                        window.recordDeletedEntity('swap', r.id);
+                      }
+                      return;
+                    }
+                  }
+
+                  remainingSwaps.push(r);
+                });
+                appState.swapRules = remainingSwaps;
+
+                if (Number(appState.preferredElementId) === targetId) {
                   appState.preferredElementId = null;
                 }
-                if (Number(appState.selectedElement) === Number(el.id)) {
+                if (Number(appState.selectedElement) === targetId) {
                   appState.selectedElement = appState.elements[0] ? appState.elements[0].id : null;
                 }
+
                 saveState();
+                if (typeof flushPendingAppsScriptSync === 'function') {
+                  flushPendingAppsScriptSync();
+                }
+                if (typeof updateNotificationsBadge === 'function') {
+                  updateNotificationsBadge(false);
+                }
                 syncControlsUI();
                 renderElementsManagementList();
                 renderActiveView();
-                showToast('Elemento removido.');
+                showToast('Elemento removido e trocas dos outros elementos revertidas.');
               }
             );
           });

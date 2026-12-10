@@ -409,8 +409,10 @@
         entryMeta: (migrated.entryMeta && typeof migrated.entryMeta === 'object') ? migrated.entryMeta : {
           manualOverrides: {},
           notes: {},
+          elements: {},
           schedules: {},
           swaps: {},
+          deletedElements: {},
           deletedSchedules: {},
           deletedSwaps: {}
         }

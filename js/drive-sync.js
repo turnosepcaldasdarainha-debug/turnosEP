@@ -1,4 +1,4 @@
-/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v8_16_27) ==================== */
+/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v8_16_29) ==================== */
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
@@ -96,8 +96,10 @@
           return {
             manualOverrides: {},
             notes: {},
+            elements: {},
             schedules: {},
             swaps: {},
+            deletedElements: {},
             deletedSchedules: {},
             deletedSwaps: {}
           };
@@ -108,8 +110,10 @@
         const m = stateObj.entryMeta;
         m.manualOverrides = (m.manualOverrides && typeof m.manualOverrides === 'object') ? m.manualOverrides : {};
         m.notes = (m.notes && typeof m.notes === 'object') ? m.notes : {};
+        m.elements = (m.elements && typeof m.elements === 'object') ? m.elements : {};
         m.schedules = (m.schedules && typeof m.schedules === 'object') ? m.schedules : {};
         m.swaps = (m.swaps && typeof m.swaps === 'object') ? m.swaps : {};
+        m.deletedElements = (m.deletedElements && typeof m.deletedElements === 'object') ? m.deletedElements : {};
         m.deletedSchedules = (m.deletedSchedules && typeof m.deletedSchedules === 'object') ? m.deletedSchedules : {};
         m.deletedSwaps = (m.deletedSwaps && typeof m.deletedSwaps === 'object') ? m.deletedSwaps : {};
         return m;
@@ -120,7 +124,7 @@
         const meta = ensureEntryMetaObj(appState);
         const key = String(id);
         const existingItemTs = Number(
-          (kind === 'swap' ? meta.swaps[key] : meta.schedules[key]) || 0
+          (kind === 'swap' ? meta.swaps[key] : (kind === 'element' ? meta.elements[key] : meta.schedules[key])) || 0
         );
         const stamp = Math.max(Number(ts) || Date.now(), existingItemTs + 1000, touchStateUpdatedAt(appState) + 1000);
         if (kind === 'swap') {
@@ -129,6 +133,9 @@
         } else if (kind === 'schedule') {
           meta.deletedSchedules[key] = stamp;
           delete meta.schedules[key];
+        } else if (kind === 'element') {
+          meta.deletedElements[key] = stamp;
+          delete meta.elements[key];
         }
         lastStampedSnapshot = captureSimpleStateSnapshot(appState);
       }
@@ -287,6 +294,10 @@
             entryMeta: {
               ...extraMeta,
               ...innerMeta,
+              deletedElements: {
+                ...(extraMeta.deletedElements || {}),
+                ...(innerMeta.deletedElements || {})
+              },
               deletedSchedules: {
                 ...(extraMeta.deletedSchedules || {}),
                 ...(innerMeta.deletedSchedules || {})
@@ -483,6 +494,7 @@
 
         const effectiveUpdatedAt = Math.max(0, ...allTs);
 
+        const mergedDeletedElements = mergeDeletedRecords(lMeta.deletedElements, rMeta.deletedElements);
         const preferRemoteMeta = remoteFallbackTs >= localFallbackTs;
         const basePick = preferRemoteMeta ? normRemote : normLocal;
         const mergedUserPrefs = {
@@ -518,7 +530,10 @@
                 password: (el.password && String(el.password).trim()) ? el.password : (prev.password || '')
               } : { ...el });
             });
-            return Array.from(byId.values());
+            return Array.from(byId.values()).filter((el) => {
+              const delTs = Number(mergedDeletedElements[String(el.id)] || 0) || 0;
+              return !(delTs > 0);
+            });
           })(),
           guests: Array.isArray(normRemote.guests) && normRemote.guests.length > 0 && preferRemoteMeta
             ? normRemote.guests
@@ -530,8 +545,10 @@
           entryMeta: {
             manualOverrides: manualMerged.mergedTs,
             notes: notesMerged.mergedTs,
+            elements: { ...(rMeta.elements || {}), ...(lMeta.elements || {}) },
             schedules: schedulesMerged.mergedTs,
             swaps: swapsMerged.mergedTs,
+            deletedElements: mergedDeletedElements,
             deletedSchedules: schedulesMerged.mergedDeleted,
             deletedSwaps: swapsMerged.mergedDeleted
           },
@@ -690,6 +707,7 @@
                 swapRules: appState.swapRules || [],
                 manualOverrides: appState.manualOverrides || {},
                 notes: appState.notes || {},
+                deletedElements: (appState.entryMeta && appState.entryMeta.deletedElements) || {},
                 deletedSchedules: (appState.entryMeta && appState.entryMeta.deletedSchedules) || {},
                 deletedSwaps: (appState.entryMeta && appState.entryMeta.deletedSwaps) || {}
               });
@@ -701,6 +719,7 @@
                 swapRules: normalized.swapRules || [],
                 manualOverrides: normalized.manualOverrides || {},
                 notes: normalized.notes || {},
+                deletedElements: (normalized.entryMeta && normalized.entryMeta.deletedElements) || {},
                 deletedSchedules: (normalized.entryMeta && normalized.entryMeta.deletedSchedules) || {},
                 deletedSwaps: (normalized.entryMeta && normalized.entryMeta.deletedSwaps) || {}
               });
@@ -961,6 +980,7 @@
 
         const rMeta = ensureEntryMetaObj(normRemote);
         const lMeta = ensureEntryMetaObj(normLocal);
+        const mergedDelElements = mergeDeletedRecords(lMeta.deletedElements, rMeta.deletedElements);
         const mergedDelSchedules = mergeDeletedRecords(lMeta.deletedSchedules, rMeta.deletedSchedules);
         const mergedDelSwaps = mergeDeletedRecords(lMeta.deletedSwaps, rMeta.deletedSwaps);
 
@@ -970,12 +990,13 @@
           return !(delTs > 0);
         });
 
+        const finalElements = filterNotDeleted(mergedElements, mergedDelElements);
         const finalSchedules = filterNotDeleted([...otherSchedules, ...mySchedules], mergedDelSchedules);
         const finalSwaps = filterNotDeleted([...otherSwaps, ...mySwaps], mergedDelSwaps);
 
         return {
           ...normRemote,
-          elements: mergedElements,
+          elements: finalElements,
           guests: [...otherGuests, ...myGuests],
           schedules: finalSchedules,
           swapRules: finalSwaps,
@@ -985,8 +1006,10 @@
           entryMeta: {
             manualOverrides: { ...rMeta.manualOverrides, ...lMeta.manualOverrides },
             notes: { ...rMeta.notes, ...lMeta.notes },
+            elements: { ...rMeta.elements, ...lMeta.elements },
             schedules: { ...rMeta.schedules, ...lMeta.schedules },
             swaps: { ...rMeta.swaps, ...lMeta.swaps },
+            deletedElements: mergedDelElements,
             deletedSchedules: mergedDelSchedules,
             deletedSwaps: mergedDelSwaps
           },

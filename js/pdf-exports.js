@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_27 */
+/* Turnos EP — v8_16_29 */
 /* ==================== EXPORTAÇÃO PDF (LISTAGEM DE ELEMENTOS E FOLHAS DE TROCAS) ==================== */
 
     /* ==================== PDF: LISTAGEM DE ELEMENTOS ==================== */
@@ -601,76 +601,76 @@
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
-      doc.text('Registo de Trocas de Serviço', pageW / 2, 12, { align: 'center' });
+      doc.text('Registo de Trocas de Serviço', pageW / 2, 10, { align: 'center' });
       doc.setFontSize(7.5);
-      doc.text('anexo circular 1-GDG-2026', pageW / 2, 16, { align: 'center' });
+      doc.text('anexo circular 1-GDG-2026', pageW / 2, 13.5, { align: 'center' });
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
-      doc.text('Mês', 132, 22.5, { align: 'right' });
+      doc.setFontSize(10.5);
+      doc.text('Mês', 132, 19, { align: 'right' });
       doc.setFont('helvetica', 'bold');
-      doc.text(monthLabel, 152, 22.5, { align: 'center' });
+      doc.text(monthLabel, 152, 19, { align: 'center' });
       doc.setLineWidth(0.25);
-      doc.line(135, 23.5, 170, 23.5);
+      doc.line(135, 20, 170, 20);
 
-      const yRow5 = 27;
-      const hRow5 = 6.5;
+      const yRow5 = 23;
+      const hRow5 = 6;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5);
-      doc.text('N.º escala', marginL + 9, yRow5 + 4.5, { align: 'center' });
+      doc.text('N.º escala', marginL + 9, yRow5 + 4.2, { align: 'center' });
 
       let curX = marginL + 20;
       for (let i = 0; i < 4; i++) {
         doc.rect(curX, yRow5, 6.5, hRow5);
         if (scaleDigits[i]) {
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(10.5);
-          doc.text(scaleDigits[i], curX + 3.25, yRow5 + 4.7, { align: 'center' });
+          doc.setFontSize(10);
+          doc.text(scaleDigits[i], curX + 3.25, yRow5 + 4.3, { align: 'center' });
         }
         curX += 6.5;
       }
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5);
-      doc.text('Nome escala', curX + 13, yRow5 + 4.5, { align: 'center' });
+      doc.text('Nome escala', curX + 13, yRow5 + 4.2, { align: 'center' });
       curX += 26;
       doc.rect(curX, yRow5, 42, hRow5);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text(nomeEscala, curX + 21, yRow5 + 4.8, { align: 'center' });
+      doc.setFontSize(10.5);
+      doc.text(nomeEscala, curX + 21, yRow5 + 4.4, { align: 'center' });
       curX += 42;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5);
-      doc.text('SRH', curX + 12, yRow5 + 4.5, { align: 'center' });
+      doc.text('SRH', curX + 12, yRow5 + 4.2, { align: 'center' });
       curX += 22;
       for (let i = 0; i < 6; i++) {
         doc.rect(curX, yRow5, 6.5, hRow5);
         if (srhDigits[i]) {
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(10.5);
-          doc.text(srhDigits[i], curX + 3.25, yRow5 + 4.7, { align: 'center' });
+          doc.setFontSize(10);
+          doc.text(srhDigits[i], curX + 3.25, yRow5 + 4.3, { align: 'center' });
         }
         curX += 6.5;
       }
 
-      const yRow7 = 36;
-      const hRow7 = 7;
+      const yRow7 = 31;
+      const hRow7 = 6.5;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5);
-      doc.text('Categoria', marginL + 9, yRow7 + 4.8, { align: 'center' });
+      doc.text('Categoria', marginL + 9, yRow7 + 4.5, { align: 'center' });
       doc.rect(marginL + 20, yRow7, 74, hRow7);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10.5);
-      doc.text(categoria, marginL + 57, yRow7 + 5, { align: 'center' });
+      doc.setFontSize(10);
+      doc.text(categoria, marginL + 57, yRow7 + 4.6, { align: 'center' });
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5);
-      doc.text('Nome', marginL + 104, yRow7 + 4.8, { align: 'center' });
+      doc.text('Nome', marginL + 104, yRow7 + 4.5, { align: 'center' });
       doc.rect(marginL + 114, yRow7, 163, hRow7);
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text(nomeCompleto, marginL + 195.5, yRow7 + 5, { align: 'center' });
+      doc.setFontSize(10.5);
+      doc.text(nomeCompleto, marginL + 195.5, yRow7 + 4.6, { align: 'center' });
 
       const colWidths = [20, 6.5, 6.5, 6.5, 6.5, 17, 4.5, 4.5, 4.5, 4.5, 22, 17, 10];
       const blockW = colWidths.reduce((a, b) => a + b, 0);
@@ -678,14 +678,14 @@
       const leftBlockX = marginL;
       const rightBlockX = marginL + blockW + gapW;
 
-      const drawBlockHeaders = (startX, mainTitle, subRightTitle) => {
-        const yH1 = 47;
-        const hH1 = 5.5;
-        const yH2 = yH1 + hH1;
-        const hH2 = 5.5;
-        const yH3 = yH2 + hH2;
-        const hH3 = 10.5;
+      const yH1 = 40.5;
+      const hH1 = 5;
+      const yH2 = yH1 + hH1;
+      const hH2 = 5;
+      const yH3 = yH2 + hH2;
+      const hH3 = 9.5;
 
+      const drawBlockHeaders = (startX, mainTitle, subRightTitle) => {
         const wMain = blockW - colWidths[12];
         const wChefia = colWidths[12];
         const wLeftSub = colWidths.slice(0, 6).reduce((a, b) => a + b, 0);
@@ -699,9 +699,9 @@
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9);
-        doc.text(mainTitle, startX + wMain / 2, yH1 + 3.9, { align: 'center' });
-        doc.text('Serviço/Turno', startX + wLeftSub / 2, yH2 + 3.9, { align: 'center' });
-        doc.text(subRightTitle, startX + wLeftSub + wRightSub / 2, yH2 + 3.9, { align: 'center' });
+        doc.text(mainTitle, startX + wMain / 2, yH1 + 3.5, { align: 'center' });
+        doc.text('Serviço/Turno', startX + wLeftSub / 2, yH2 + 3.5, { align: 'center' });
+        doc.text(subRightTitle, startX + wLeftSub + wRightSub / 2, yH2 + 3.5, { align: 'center' });
 
         doc.setFontSize(8.5);
         doc.text('Chefia', startX + wMain + wChefia / 2 + 1, yH1 + (hH1 + hH2 + hH3) / 2 + 4, { angle: 90 });
@@ -728,7 +728,7 @@
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(7.5);
           if (hObj.rot) {
-            doc.text(hObj.label, cx + wSpan / 2 + 1, yH3 + hH3 - 1.5, { angle: 90 });
+            doc.text(hObj.label, cx + wSpan / 2 + 1, yH3 + hH3 - 1.2, { angle: 90 });
           } else {
             doc.text(hObj.label, cx + wSpan / 2, yH3 + hH3 / 2 + 1, { align: 'center' });
           }
@@ -743,9 +743,13 @@
       drawBlockHeaders(leftBlockX, 'Serviços a trocar', 'Quem faz');
       drawBlockHeaders(rightBlockX, 'Serviços a fazer', 'A quem pertence');
 
+      // Ajusta automaticamente a altura das linhas para caber numa única página A4 horizontal (210 mm)
       const dataRows = Math.max(20, slotData.trocar.length, slotData.fazer.length);
-      const yDataStart = 68.5;
-      const rowH = 5.3;
+      const yDataStart = yH3 + hH3; // 60 mm
+      const maxTableHeight = 117; // 60 + 117 + 3 (folga) + 24.5 (rodapé) = 204.5 mm (< 210 mm)
+      const rowH = Math.min(5.2, maxTableHeight / dataRows);
+      const textYOffset = rowH * 0.72;
+      const fontScale = rowH < 4.5 ? Math.max(0.7, rowH / 4.8) : 1;
 
       const drawDataRow = (startX, yPos, entry, isLast) => {
         const digits = splitDigits(entry ? entry.partnerScaleNum : '', 4);
@@ -758,26 +762,26 @@
 
           doc.setFont('helvetica', 'bold');
           if (c === 0 && entry) {
-            doc.setFontSize(8);
-            doc.text(entry.datePT, cx + w / 2, yPos + 3.7, { align: 'center' });
+            doc.setFontSize(8 * fontScale);
+            doc.text(entry.datePT, cx + w / 2, yPos + textYOffset, { align: 'center' });
           } else if (c === 1 && entry && entry.turno === '08-16') {
-            doc.setFontSize(9.5);
-            doc.text('X', cx + w / 2, yPos + 3.9, { align: 'center' });
+            doc.setFontSize(9.2 * fontScale);
+            doc.text('X', cx + w / 2, yPos + textYOffset, { align: 'center' });
           } else if (c === 2 && entry && entry.turno === '08-19') {
-            doc.setFontSize(9.5);
-            doc.text('X', cx + w / 2, yPos + 3.9, { align: 'center' });
+            doc.setFontSize(9.2 * fontScale);
+            doc.text('X', cx + w / 2, yPos + textYOffset, { align: 'center' });
           } else if (c === 3 && entry && entry.turno === '16-00') {
-            doc.setFontSize(9.5);
-            doc.text('X', cx + w / 2, yPos + 3.9, { align: 'center' });
+            doc.setFontSize(9.2 * fontScale);
+            doc.text('X', cx + w / 2, yPos + textYOffset, { align: 'center' });
           } else if (c === 4 && entry && entry.turno === '00-08') {
-            doc.setFontSize(9.5);
-            doc.text('X', cx + w / 2, yPos + 3.9, { align: 'center' });
+            doc.setFontSize(9.2 * fontScale);
+            doc.text('X', cx + w / 2, yPos + textYOffset, { align: 'center' });
           } else if (c >= 6 && c <= 9 && digits[c - 6]) {
-            doc.setFontSize(8.5);
-            doc.text(digits[c - 6], cx + w / 2, yPos + 3.8, { align: 'center' });
+            doc.setFontSize(8.2 * fontScale);
+            doc.text(digits[c - 6], cx + w / 2, yPos + textYOffset, { align: 'center' });
           } else if (c === 10 && entry && entry.partnerScaleName) {
-            doc.setFontSize(8);
-            doc.text(entry.partnerScaleName, cx + w / 2, yPos + 3.7, { align: 'center' });
+            doc.setFontSize(7.8 * fontScale);
+            doc.text(entry.partnerScaleName, cx + w / 2, yPos + textYOffset, { align: 'center' });
           }
 
           cx += w;
@@ -802,33 +806,28 @@
         drawDataRow(rightBlockX, yPos, slotData.fazer[r] || null, isLast);
       }
 
-      let yFooter = yDataStart + dataRows * rowH + 4;
-      if (yFooter + 28 > 202) {
-        doc.addPage('a4', 'landscape');
-        doc.setTextColor(0, 0, 0);
-        doc.setDrawColor(0, 0, 0);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text(`Registo de Trocas de Serviço — ${nomeEscala} (${monthLabel}) [Cont.]`, pageW / 2, 14, { align: 'center' });
-        yFooter = 22;
-      }
+      const yFooter = yDataStart + dataRows * rowH + 3;
       const boxW = 135;
       const rightBoxX = marginL + 277 - boxW;
 
       doc.setLineWidth(0.45);
-      doc.rect(marginL, yFooter, boxW, 5.5);
-      doc.rect(rightBoxX, yFooter, boxW, 5.5);
+      doc.rect(marginL, yFooter, boxW, 5);
+      doc.rect(rightBoxX, yFooter, boxW, 5);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
-      doc.text('Parecer/decisão da Chefia da Corporação', marginL + boxW / 2, yFooter + 3.8, { align: 'center' });
-      doc.text('Decisão do Dirigente (se aplicável)', rightBoxX + boxW / 2, yFooter + 3.8, { align: 'center' });
+      doc.text('Parecer/decisão da Chefia da Corporação', marginL + boxW / 2, yFooter + 3.5, { align: 'center' });
+      doc.text('Decisão do Dirigente (se aplicável)', rightBoxX + boxW / 2, yFooter + 3.5, { align: 'center' });
 
-      doc.rect(marginL, yFooter + 5.5, boxW, 18);
-      doc.rect(rightBoxX, yFooter + 5.5, boxW, 18);
+      doc.rect(marginL, yFooter + 5, boxW, 16);
+      doc.rect(rightBoxX, yFooter + 5, boxW, 16);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.text('Quando o serviço a trocar resulta de uma troca anterior, deve ser assinalado com a letra “T” no turno a trocar.', marginL, yFooter + 27.5);
+      doc.setFontSize(7.8);
+      doc.text(
+        'Quando o serviço a trocar resulta de uma troca anterior, deve ser assinalado com a letra “T” no turno a trocar.',
+        marginL,
+        yFooter + 24.5
+      );
     }
 
     function generateJsPDFForSwap(rule, singleSlotIdx = null) {
