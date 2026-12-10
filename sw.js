@@ -1,19 +1,19 @@
-/* Service Worker — Turnos EP (v8.16.32) */
-const CACHE_NAME = 'turnos-ep-cache-v8-16-32';
+/* Service Worker — Turnos EP (v8.18.37) */
+const CACHE_NAME = 'turnos-ep-cache-v8-18-37';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
-  './js/state.js?v=8.16.29',
-  './js/shifts-engine.js?v=8.16.29',
-  './js/auth-notifications.js?v=8.16.29',
-  './js/drive-sync.js?v=8.16.29',
-  './js/pdf-exports.js?v=8.16.29',
-  './js/calendar-views.js?v=8.16.29',
-  './js/modals-forms.js?v=8.16.29',
-  './js/mini-calendars.js?v=8.16.29',
+  './js/state.js?v=8.18.37',
+  './js/shifts-engine.js?v=8.18.37',
+  './js/auth-notifications.js?v=8.18.37',
+  './js/drive-sync.js?v=8.18.37',
+  './js/pdf-exports.js?v=8.18.37',
+  './js/calendar-views.js?v=8.18.37',
+  './js/modals-forms.js?v=8.18.37',
+  './js/mini-calendars.js?v=8.18.37',
   './1000101809.png'
 ];
 

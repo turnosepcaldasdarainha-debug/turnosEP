@@ -1,9 +1,9 @@
-/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v8_16_29) ==================== */
+/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v8_18_37) ==================== */
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
       const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyhES5vW4NKia7WdY8czF-CadZiViqZSixm0RKBe46JwwqKgPQoWurJjHHX2GfEov4pUA/exec';
-      const POLL_INTERVAL_MS = 3000;
+      const POLL_INTERVAL_MS = 10000;
 
       function loadScriptSyncCfg() {
         try {
@@ -627,7 +627,7 @@
           } else if (configured) {
             statusTxt.textContent = cfg.pendingPush
               ? 'Existem alterações locais por enviar para escalas_drive_data.json.'
-              : 'Sincronização ativa (3 s) com escalas_drive_data.json.';
+              : 'Sincronização ativa (10 s) com escalas_drive_data.json.';
           } else {
             statusTxt.textContent = 'Configure o URL /exec do Apps Script e a APP_SECRET no botão "Sync Drive".';
           }
