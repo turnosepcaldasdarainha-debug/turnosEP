@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_29 */
+/* Turnos EP — v8_16_30 */
 /* ==================== EXPORTAÇÃO PDF (LISTAGEM DE ELEMENTOS E FOLHAS DE TROCAS) ==================== */
 
     /* ==================== PDF: LISTAGEM DE ELEMENTOS ==================== */
@@ -830,12 +830,387 @@
       );
     }
 
+    /* ==================== FOLHA DE TROCAS NORMAIS (ANEXO À CIRCULAR Nº 01/GDG/2016 — A4 VERTICAL) ==================== */
+
+    const NORMAL_SWAP_LOGO_LEFT_B64 = "data:image/jpeg;base64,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";
+    const NORMAL_SWAP_LOGO_RIGHT_B64 = "data:image/jpeg;base64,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";
+
+    function formatShiftForNormalPdf(rawCode) {
+      const clean = String(rawCode || '').split('|')[0].trim();
+      if (!clean || clean === 'AUTO') return '';
+      const codes = typeof parseShiftCodesList === 'function'
+        ? parseShiftCodesList(clean)
+        : clean.split('+').map((c) => c.trim().toUpperCase()).filter(Boolean);
+      const mapNormalLabel = (c) => {
+        const up = String(c || '').toUpperCase();
+        if (up === 'T0' || up === '00-08') return '0ºT';
+        if (up === 'T1' || up === '08-16') return '1ºT';
+        if (up === 'T2' || up === '08-19') return '2ºT';
+        if (up === 'T3' || up === '16-00') return '3ºT';
+        return typeof getShiftConfig === 'function' ? (getShiftConfig(up).code || up) : up;
+      };
+      if (codes.length === 0) return mapNormalLabel(clean);
+      return codes.map(mapNormalLabel).join(' + ');
+    }
+
+    function buildNormalSwapFormData(rule) {
+      const el1 = getElementById(rule.el1) || {};
+      const el2 = rule.el2 ? (getElementById(rule.el2) || {}) : {};
+      const todayPT = formatDatePT(formatDateISO(new Date()));
+
+      const trocaDatePT = rule.startDate ? formatDatePT(rule.startDate) : '';
+      const trocaTurno = formatShiftForNormalPdf(rule.shiftCode1 || rule.shiftCode || '');
+
+      const hasDestroca = Boolean(rule.endDate);
+      const destrocaDatePT = hasDestroca ? formatDatePT(rule.endDate) : '';
+      const destrocaTurno = hasDestroca ? formatShiftForNormalPdf(rule.shiftCode2 || '') : '';
+
+      return {
+        reqSrh: String(el1.srh || '').trim(),
+        reqScaleNum: String(el1.scaleNum || '').trim(),
+        reqName: String(el1.name || '').trim().toUpperCase(),
+        trocaDatePT,
+        trocaTurno,
+        trocaSignDatePT: todayPT,
+        accSrh: String(el2.srh || '').trim(),
+        accScaleNum: String(el2.scaleNum || '').trim(),
+        accName: String(el2.name || '').trim().toUpperCase(),
+        destrocaDatePT,
+        destrocaTurno,
+        destrocaSignDatePT: todayPT,
+        el1,
+        el2
+      };
+    }
+
+    function renderNormalSwapSheetHTMLPreview(rule) {
+      const d = buildNormalSwapFormData(rule);
+      const esc = escapeSheetHtml;
+
+      const declHtml = `
+        <div style="font-size:11px;font-style:italic;line-height:1.45;margin:10px 0 18px 0;">
+          Declaro ter conhecimento de todo o conteúdo da Circular nº 01/GDG/2016, que consta no verso deste<br/>
+          requerimento e cumprir com o disposto no nº 4, alíneas c) e d), e nº 5.
+        </div>
+      `;
+
+      return `
+        <div style="width:740px;margin:0 auto;padding:28px 48px 26px 48px;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;box-sizing:border-box;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+            <img src="${NORMAL_SWAP_LOGO_LEFT_B64}" alt="República Portuguesa - Justiça" style="height:56px;width:auto;object-fit:contain;" />
+            <img src="${NORMAL_SWAP_LOGO_RIGHT_B64}" alt="DGRSP" style="height:52px;width:auto;object-fit:contain;" />
+          </div>
+
+          <div style="text-align:center;margin-bottom:22px;">
+            <div style="font-size:15px;font-weight:700;line-height:1.35;">Trocas/Destrocas</div>
+            <div style="font-size:13px;font-weight:400;line-height:1.35;">Anexo à Circular nº 01/GDG/2016</div>
+          </div>
+
+          <!-- 1 - Troca -->
+          <div style="font-size:13px;font-weight:400;margin-bottom:10px;">1 - Troca</div>
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;font-size:13px;">
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <span>Nº SRH:</span>
+              <span style="display:inline-block;min-width:110px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.reqSrh)}</span>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <span>Nº de escala:</span>
+              <span style="display:inline-block;min-width:92px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.reqScaleNum)}</span>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:flex-end;gap:6px;margin-bottom:14px;font-size:13px;">
+            <span style="white-space:nowrap;">Nome do Requerente:</span>
+            <span style="flex:1;border-bottom:1px solid #999;padding:0 6px 2px 6px;">${esc(d.reqName)}</span>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;font-size:13px;">
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <span>Data da Troca:</span>
+              <span style="display:inline-block;min-width:110px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.trocaDatePT)}</span>
+            </div>
+            <div style="padding-right:22px;">
+              <span style="display:inline-block;min-width:92px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.trocaTurno)}</span>
+            </div>
+          </div>
+
+          ${declHtml}
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:24px;font-size:13px;">
+            <div style="display:flex;align-items:flex-end;gap:6px;flex:1;">
+              <span>Assinatura:</span>
+              <span style="flex:1;border-bottom:1px solid #000;height:16px;"></span>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <span>Data:</span>
+              <span style="display:inline-block;min-width:90px;border-bottom:1px solid #999;text-align:center;padding:0 4px 2px 4px;">${esc(d.trocaSignDatePT)}</span>
+            </div>
+          </div>
+
+          <!-- 2 - Destroca -->
+          <div style="font-size:13px;font-weight:400;margin-bottom:10px;">2 - Destroca</div>
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px;font-size:13px;">
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <span>Nº SRH:</span>
+              <span style="display:inline-block;min-width:110px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.accSrh)}</span>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <span>Nº de escala:</span>
+              <span style="display:inline-block;min-width:92px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.accScaleNum)}</span>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:flex-end;gap:6px;margin-bottom:14px;font-size:13px;">
+            <span style="white-space:nowrap;">Nome do Aceitante:</span>
+            <span style="flex:1;border-bottom:1px solid #999;padding:0 6px 2px 6px;">${esc(d.accName)}</span>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px;font-size:13px;">
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <span>Data da destroca:</span>
+              <span style="display:inline-block;min-width:110px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.destrocaDatePT)}</span>
+            </div>
+            <div style="padding-right:22px;">
+              <span style="display:inline-block;min-width:92px;border-bottom:1px solid #999;text-align:center;padding:0 6px 2px 6px;">${esc(d.destrocaTurno)}</span>
+            </div>
+          </div>
+
+          ${declHtml}
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:24px;font-size:13px;">
+            <div style="display:flex;align-items:flex-end;gap:6px;flex:1;">
+              <span>Assinatura:</span>
+              <span style="flex:1;border-bottom:1px solid #000;height:16px;"></span>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <span>Data:</span>
+              <span style="display:inline-block;min-width:90px;border-bottom:1px solid #999;text-align:center;padding:0 4px 2px 4px;">${esc(d.destrocaSignDatePT)}</span>
+            </div>
+          </div>
+
+          <!-- 3 - Parecer/decisão da chefia da corporação -->
+          <div style="font-size:13px;margin-bottom:4px;">3 - Parecer/decisão da chefia da corporação</div>
+          <div style="border:1px solid #000;height:66px;padding:6px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px;font-size:13px;box-sizing:border-box;">
+            <div style="display:flex;align-items:flex-end;gap:6px;flex:1;">
+              <span>Assinatura:</span>
+              <span style="flex:1;border-bottom:1px solid #000;height:14px;"></span>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:4px;">
+              <span>Data:</span>
+              <span style="display:inline-block;width:28px;border-bottom:1px solid #000;height:14px;"></span>
+              <span style="display:inline-block;width:28px;border-bottom:1px solid #000;height:14px;"></span>
+              <span style="display:inline-block;width:44px;border-bottom:1px solid #000;height:14px;"></span>
+            </div>
+          </div>
+
+          <!-- 4 - Decisão do dirigente (se aplicável) -->
+          <div style="font-size:13px;margin-bottom:4px;">4 - Decisão do dirigente (se aplicável)</div>
+          <div style="border:1px solid #000;height:66px;padding:6px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:26px;font-size:13px;box-sizing:border-box;">
+            <div style="display:flex;align-items:flex-end;gap:6px;flex:1;">
+              <span>Assinatura:</span>
+              <span style="flex:1;border-bottom:1px solid #000;height:14px;"></span>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:4px;">
+              <span>Data:</span>
+              <span style="display:inline-block;width:28px;border-bottom:1px solid #000;height:14px;"></span>
+              <span style="display:inline-block;width:28px;border-bottom:1px solid #000;height:14px;"></span>
+              <span style="display:inline-block;width:44px;border-bottom:1px solid #000;height:14px;"></span>
+            </div>
+          </div>
+
+          <!-- Rodapé institucional -->
+          <div style="border-top:1px solid #000;padding-top:10px;display:flex;font-size:9.5px;line-height:1.4;color:#000;">
+            <div style="flex:1.15;padding-right:14px;">
+              <div>Direção-Geral de Reinserção e Serviços Prisionais</div>
+              <div>Morada 1: Travessa Cruz do Torel, 1 – 1150-122 Lisboa</div>
+              <div>Morada 2: Rua Braamcamp, 90 – 1250-052 Lisboa</div>
+              <div>Tel. (+351) 218 812 200 | Fax (+351) 218 853 653</div>
+              <div>correio.dgrsp@dgrsp.mj.pt &nbsp;|&nbsp; dgrsp.justiça.gov.pt</div>
+            </div>
+            <div style="border-left:1px solid #000;padding-left:14px;flex:1;">
+              <div>Estabelecimento Prisional de Caldas da Rainha</div>
+              <div>Rua Major Pascoal Pires, 2500-232 Caldas da Rainha</div>
+              <div>Tel. (+351) 262 830 240 | Fax (+351) 262 831 500</div>
+              <div>epcaldasrainha@dgrsp.mj.pt</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function drawNormalSwapPageOnJsPDF(doc, rule) {
+      const d = buildNormalSwapFormData(rule);
+
+      doc.setTextColor(0, 0, 0);
+      doc.setDrawColor(0, 0, 0);
+
+      // Logótipos oficiais
+      try {
+        doc.addImage(NORMAL_SWAP_LOGO_LEFT_B64, 'JPEG', 29.1, 10.3, 40.0, 16.2);
+        doc.addImage(NORMAL_SWAP_LOGO_RIGHT_B64, 'JPEG', 151.2, 11.4, 32.4, 15.1);
+      } catch (e) {
+        console.warn('[Turnos EP] Aviso ao desenhar logótipos no PDF:', e);
+      }
+
+      // Cabeçalho
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('Trocas/Destrocas', 105, 41.5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text('Anexo à Circular nº 01/GDG/2016', 105, 47.5, { align: 'center' });
+
+      const drawGrayUnderline = (x1, y, x2) => {
+        doc.setDrawColor(160, 160, 160);
+        doc.setLineWidth(0.35);
+        doc.line(x1, y, x2, y);
+        doc.setDrawColor(0, 0, 0);
+      };
+
+      const drawBlackLine = (x1, y, x2, lw = 0.35) => {
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(lw);
+        doc.line(x1, y, x2, y);
+      };
+
+      // ==================== 1 - TROCA ====================
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text('1 - Troca', 25.1, 56.5);
+
+      doc.text('Nº SRH:', 25.1, 64.5);
+      drawGrayUnderline(40.6, 65.5, 71.0);
+      if (d.reqSrh) doc.text(d.reqSrh, 55.8, 64.5, { align: 'center' });
+
+      doc.text('Nº de escala:', 143.2, 64.5);
+      drawGrayUnderline(167.8, 65.5, 192.9);
+      if (d.reqScaleNum) doc.text(d.reqScaleNum, 180.35, 64.5, { align: 'center' });
+
+      doc.text('Nome do Requerente:', 25.1, 76.7);
+      drawGrayUnderline(64.6, 77.7, 192.1);
+      if (d.reqName) doc.text(d.reqName, 66.0, 76.7);
+
+      doc.text('Data da Troca:', 25.1, 87.6);
+      drawGrayUnderline(52.5, 88.6, 82.1);
+      if (d.trocaDatePT) doc.text(d.trocaDatePT, 67.3, 87.6, { align: 'center' });
+
+      drawGrayUnderline(161.6, 88.6, 187.0);
+      if (d.trocaTurno) doc.text(d.trocaTurno, 174.3, 87.6, { align: 'center' });
+
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(10);
+      doc.text('Declaro ter conhecimento de todo o conteúdo da Circular nº 01/GDG/2016, que consta no verso deste', 25.1, 97.3);
+      doc.text('requerimento e cumprir com o disposto no nº 4, alíneas c) e d), e nº 5.', 25.1, 103.3);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text('Assinatura:', 25.1, 114.4);
+      drawBlackLine(47.9, 115.3, 153.7, 0.35);
+
+      doc.text('Data:', 157.9, 114.4);
+      drawGrayUnderline(168.8, 115.3, 192.9);
+      if (d.trocaSignDatePT) doc.text(d.trocaSignDatePT, 180.85, 114.4, { align: 'center' });
+
+      // ==================== 2 - DESTROCA ====================
+      doc.text('2 - Destroca', 25.1, 126.4);
+
+      doc.text('Nº SRH:', 25.1, 134.5);
+      drawGrayUnderline(40.6, 135.5, 71.0);
+      if (d.accSrh) doc.text(d.accSrh, 55.8, 134.5, { align: 'center' });
+
+      doc.text('Nº de escala:', 142.7, 135.4);
+      drawGrayUnderline(166.5, 136.4, 191.8);
+      if (d.accScaleNum) doc.text(d.accScaleNum, 179.15, 135.4, { align: 'center' });
+
+      doc.text('Nome do Aceitante:', 25.1, 147.6);
+      drawGrayUnderline(61.6, 148.6, 192.0);
+      if (d.accName) doc.text(d.accName, 63.0, 147.6);
+
+      doc.text('Data da destroca:', 24.3, 161.6);
+      drawGrayUnderline(57.6, 162.6, 87.2);
+      if (d.destrocaDatePT) doc.text(d.destrocaDatePT, 72.4, 161.6, { align: 'center' });
+
+      drawGrayUnderline(161.6, 162.6, 187.0);
+      if (d.destrocaTurno) doc.text(d.destrocaTurno, 174.3, 161.6, { align: 'center' });
+
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(10);
+      doc.text('Declaro ter conhecimento de todo o conteúdo da Circular nº 01/GDG/2016, que consta no verso deste', 25.1, 171.2);
+      doc.text('requerimento e cumprir com o disposto no nº 4, alíneas c) e d), e nº 5.', 25.1, 177.2);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text('Assinatura:', 25.1, 188.3);
+      drawBlackLine(47.9, 189.0, 154.0, 0.35);
+
+      doc.text('Data:', 157.9, 188.3);
+      drawGrayUnderline(168.8, 189.0, 193.0);
+      if (d.destrocaSignDatePT) doc.text(d.destrocaSignDatePT, 180.9, 188.3, { align: 'center' });
+
+      // ==================== 3 - PARECER/DECISÃO DA CHEFIA ====================
+      doc.text('3 - Parecer/decisão da chefia da corporação', 24.5, 200.3);
+      doc.setLineWidth(0.3);
+      doc.rect(24.0, 203.2, 169.0, 16.9);
+      doc.text('Assinatura:', 25.2, 217.2);
+      drawBlackLine(48.0, 217.8, 148.0, 0.3);
+      doc.text('Data:', 149.2, 217.2);
+      drawBlackLine(161.9, 217.8, 169.9, 0.3);
+      drawBlackLine(170.9, 217.8, 178.9, 0.3);
+      drawBlackLine(179.9, 217.8, 191.9, 0.3);
+
+      // ==================== 4 - DECISÃO DO DIRIGENTE ====================
+      doc.text('4 - Decisão do dirigente (se aplicável)', 25.1, 226.4);
+      doc.setLineWidth(0.3);
+      doc.rect(24.0, 229.9, 169.0, 16.9);
+      doc.text('Assinatura:', 25.1, 244.0);
+      drawBlackLine(47.9, 244.6, 147.9, 0.3);
+      doc.text('Data:', 149.1, 244.0);
+      drawBlackLine(161.8, 244.6, 169.8, 0.3);
+      drawBlackLine(170.8, 244.6, 178.8, 0.3);
+      drawBlackLine(179.7, 244.6, 191.7, 0.3);
+
+      // ==================== RODAPÉ INSTITUCIONAL ====================
+      drawBlackLine(24.1, 257.0, 193.1, 0.35);
+      doc.setLineWidth(0.35);
+      doc.line(119.7, 261.2, 119.7, 275.7);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text('Direção-Geral de Reinserção e Serviços Prisionais', 25.1, 261.5);
+      doc.text('Morada 1: Travessa Cruz do Torel, 1 – 1150-122 Lisboa', 25.1, 264.8);
+      doc.text('Morada 2: Rua Braamcamp, 90 – 1250-052 Lisboa', 25.1, 268.1);
+      doc.text('Tel. (+351) 218 812 200 | Fax (+351) 218 853 653', 25.1, 271.4);
+      doc.text('correio.dgrsp@dgrsp.mj.pt   |   dgrsp.justiça.gov.pt', 25.1, 274.7);
+
+      doc.text('Estabelecimento Prisional de Caldas da Rainha', 123.3, 264.3);
+      doc.text('Rua Major Pascoal Pires, 2500-232 Caldas da Rainha', 123.3, 267.6);
+      doc.text('Tel. (+351) 262 830 240 | Fax (+351) 262 831 500', 123.3, 270.9);
+      doc.text('epcaldasrainha@dgrsp.mj.pt', 123.3, 274.2);
+    }
+
     function generateJsPDFForSwap(rule, singleSlotIdx = null) {
       if (!window.jspdf || !window.jspdf.jsPDF) {
         showToast('Biblioteca PDF a carregar. Tente novamente dentro de instantes.');
         return null;
       }
       const { jsPDF } = window.jspdf;
+
+      // Folha oficial A4 Vertical (Anexo à Circular nº 01/GDG/2016) exclusiva para Trocas Normais
+      if (rule.category === 'normal') {
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        drawNormalSwapPageOnJsPDF(doc, rule);
+        const el1 = getElementById(rule.el1);
+        const el1Name = getElementScaleNameForSheet(el1) || 'Requerente';
+        const safeName = el1Name.replace(/[^a-zA-Z0-9_-]/g, '_');
+        return {
+          doc,
+          fileName: `Troca_Normal_${safeName}_${rule.startDate || 'sem_data'}.pdf`
+        };
+      }
+
+      // Folha oficial A4 Horizontal (Anexo Circular 1-GDG-2026) para Trocas Certas (1/2 e 2/4)
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
       const { monthLabel, slots } = buildSwapSheetDataForRule(rule);
 
@@ -867,12 +1242,26 @@
       currentPdfSwapRuleId = Number(rule.id);
       currentPdfElementSlotIdx = 0;
 
-      const tipoLabel = rule.category === 'certas'
-        ? (rule.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${rule.elevador || '16-00'})`)
-        : 'Troca Normal';
+      const isNormal = rule.category === 'normal';
+      const tipoLabel = isNormal
+        ? 'Troca Normal'
+        : (rule.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${rule.elevador || '16-00'})`);
 
-      document.getElementById('swapPdfModalTitle').textContent = `Folhas de Trocas — ${tipoLabel}`;
-      document.getElementById('swapPdfModalSubtitle').textContent = `Período: ${formatDatePT(rule.startDate)} a ${formatDatePT(rule.endDate)} • Anexo Circular 1-GDG-2026`;
+      document.getElementById('swapPdfModalTitle').textContent = isNormal
+        ? `Folha de Trocas/Destrocas — ${tipoLabel}`
+        : `Folhas de Trocas — ${tipoLabel}`;
+
+      if (isNormal) {
+        const dateText = rule.endDate
+          ? `Troca: ${formatDatePT(rule.startDate)} • Destroca: ${formatDatePT(rule.endDate)}`
+          : `Troca: ${formatDatePT(rule.startDate)} • Destroca: Por definir`;
+        document.getElementById('swapPdfModalSubtitle').textContent = `${dateText} • Anexo à Circular nº 01/GDG/2016`;
+      } else {
+        document.getElementById('swapPdfModalSubtitle').textContent = `Período: ${formatDatePT(rule.startDate)} a ${formatDatePT(rule.endDate)} • Anexo Circular 1-GDG-2026`;
+      }
+
+      const btnAll = document.getElementById('btnDownloadAllSwapPdfs');
+      if (btnAll) btnAll.classList.toggle('hidden', isNormal);
 
       renderSwapPdfModalContent();
       document.getElementById('swapPdfModal').classList.remove('hidden');
@@ -882,10 +1271,27 @@
       const rule = appState.swapRules.find((r) => Number(r.id) === Number(currentPdfSwapRuleId));
       if (!rule) return;
 
+      const tabsWrap = document.getElementById('swapPdfElementTabs');
+
+      if (rule.category === 'normal') {
+        const el1 = getElementById(rule.el1);
+        const el2 = rule.el2 ? getElementById(rule.el2) : null;
+        const lbl1 = el1 ? `${el1.scaleNum ? `[${el1.scaleNum}] ` : ''}${getElementScaleNameForSheet(el1)}` : 'Não definido';
+        const lbl2 = el2 ? `${el2.scaleNum ? `[${el2.scaleNum}] ` : ''}${getElementScaleNameForSheet(el2)}` : 'Por definir';
+
+        tabsWrap.innerHTML = `
+          <div class="col-span-full p-2.5 rounded-xl border border-amber-400 bg-amber-500/15 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div><span class="font-extrabold">Folha Única (A4 Vertical)</span> • Requerente: <strong class="text-white">${escapeSheetHtml(lbl1)}</strong> ↔ Aceitante: <strong class="text-white">${escapeSheetHtml(lbl2)}</strong></div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400/20 border border-amber-400/40">Circular nº 01/GDG/2016</span>
+          </div>
+        `;
+        document.getElementById('swapPdfSheetPreview').innerHTML = renderNormalSwapSheetHTMLPreview(rule);
+        return;
+      }
+
       const { monthLabel, slots } = buildSwapSheetDataForRule(rule);
       if (currentPdfElementSlotIdx >= slots.length) currentPdfElementSlotIdx = 0;
 
-      const tabsWrap = document.getElementById('swapPdfElementTabs');
       tabsWrap.innerHTML = slots.map((s, idx) => {
         const isActive = idx === currentPdfElementSlotIdx;
         const elLabel = s.element
@@ -934,7 +1340,7 @@
       if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         try {
           await navigator.share({
-            title: 'Registo de Trocas de Serviço',
+            title: rule.category === 'normal' ? 'Trocas/Destrocas — Anexo à Circular nº 01/GDG/2016' : 'Registo de Trocas de Serviço',
             text: `Folha de Trocas de Serviço (${result.fileName})`,
             files: [pdfFile]
           });
