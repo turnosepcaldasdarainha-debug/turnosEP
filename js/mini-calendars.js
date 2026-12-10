@@ -198,6 +198,16 @@
                 endInp.value = '';
                 endInp.dispatchEvent(new Event('change', { bubbles: true }));
               }
+              container.classList.add('hidden');
+              const endContainer = document.getElementById('scheduleEndMiniCalContainer');
+              if (endContainer) {
+                const ref = parseDateISO((endInp && endInp.value && endInp.value >= pickedISO) ? endInp.value : pickedISO);
+                endCalYear = ref.getFullYear();
+                endCalMonth = ref.getMonth();
+                endContainer.classList.remove('hidden');
+                renderScheduleMiniCal('end');
+              }
+              return;
             }
             renderScheduleMiniCal(kind);
             if (!isStart) {
