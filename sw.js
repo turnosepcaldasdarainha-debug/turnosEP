@@ -1,5 +1,5 @@
 /* Service Worker — Turnos EP (v8.18.39) */
-const CACHE_NAME = 'turnos-ep-cache-v8-18-39';
+const CACHE_NAME = 'turnos-ep-cache-v8-18-39-splash';
 
 const CORE_ASSETS = [
   './',
@@ -14,7 +14,9 @@ const CORE_ASSETS = [
   './js/calendar-views.js?v=8.18.39',
   './js/modals-forms.js?v=8.18.39',
   './js/mini-calendars.js?v=8.18.39',
-  './1000101809.png'
+  './1000101809.png',
+  './TurnosEP_LogoTransparente.png',
+  './TurnosEP_Logo2.jpg'
 ];
 
 self.addEventListener('install', (event) => {

@@ -30,87 +30,133 @@
     [id$="Modal"] .grid > div {
       min-width: 0;
     }
+    @keyframes fadeInScale {
+      0% {
+        opacity: 0;
+        transform: scale(0.93);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
 
-  <!-- ==================== ECRÃ DE LOGIN ==================== -->
-  <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
-      <div class="text-center space-y0">
-        <dl>
-          <div class="mx-auto w-24 h-24 rounded-96xl bg-slate-950/70 border border-slate-700/80 p-2 flex items-center justify-center shadow-inner">
-            <img src="./img/cgp_logo.png" alt="Corpo da Guarda Prisional" class="w-full h-full object-contain drop-shadow" />
-            <h1 class="font-extrabold text-[12px] text-white">Caldas da Rainha</h1>
-          </div>
-        </dl>
-        <div class="space-y-0.5">
-          <h1 class="font-extrabold text-xl text-white">Turnos EP</h1>
-          <p id="loginSubtitle" class="text-xs text-slate-400">Introduza o seu email registado pelo Administrador</p>
-        </div>
+  <!-- ==================== ECRÃ DE ARRANQUE (SPLASH) ==================== -->
+  <div id="appSplashOverlay"
+    class="fixed inset-0 z-[100] flex flex-col items-center justify-between p-6 select-none transition-opacity duration-500"
+    style="background: radial-gradient(circle at 50% 38%, #132238 0%, #0a1220 55%, #020617 100%);">
+    <div class="h-6"></div>
+
+    <div class="flex flex-col items-center text-center max-w-xs w-full space-y-6">
+      <div class="w-64 sm:w-72 max-w-[76vw] flex items-center justify-center">
+        <img
+          src="./TurnosEP_LogoTransparente.png"
+          alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
+          class="w-full h-auto object-contain drop-shadow-[0_14px_32px_rgba(0,0,0,0.65)] animate-[fadeInScale_0.6s_ease-out]"
+        />
       </div>
 
-      <form id="loginForm" class="space-y-3" onsubmit="return false;">
-        <div>
-          <label for="loginEmailInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
-          <input id="loginEmailInput" type="email" autocomplete="username" placeholder="exemplo@email.pt"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+      <div class="w-full max-w-[240px] space-y-2.5">
+        <div class="mx-auto w-8 h-8 rounded-full border-[3px] border-sky-400/30 border-t-sky-400 animate-spin"></div>
+        <div class="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden border border-slate-700/60">
+          <div id="splashProgressBar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 rounded-full transition-all duration-500" style="width: 35%;"></div>
+        </div>
+        <p id="splashStatusText" class="text-xs font-medium text-slate-300 tracking-wide">
+          A sincronizar dados do Google Drive...
+        </p>
+      </div>
+    </div>
+
+    <div class="text-center space-y-0.5 text-[11px] text-slate-400">
+      <div class="font-bold text-slate-300">v8.18.39</div>
+      <div>Corpo da Guarda Prisional • Caldas da Rainha</div>
+    </div>
+  </div>
+
+  <!-- ==================== ECRÃ DE LOGIN ==================== -->
+  <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700/90 w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl my-auto">
+      <!-- Cabeçalho com imagem de fundo azul (já contém Caldas da Rainha e Turnos EP) -->
+      <div class="w-full border-b border-slate-800/90 px-4 pt-4 pb-3 flex items-center justify-center" style="background-color: #0d141f;">
+        <img
+          src="./TurnosEP_Logo2.jpg"
+          alt="Corpo da Guarda Prisional — Caldas da Rainha"
+          class="w-full max-h-44 object-contain mx-auto block"
+        />
+      </div>
+
+      <div class="p-5 sm:p-6 pt-4 space-y-3.5">
+        <div class="text-center">
+          <p id="loginSubtitle" class="text-xs text-slate-300">Introduza o seu email registado pelo Administrador</p>
         </div>
 
-        <div id="loginPasswordWrap">
-          <label id="loginPasswordLabel" for="loginPasswordInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe</label>
-          <div class="flex gap-1.5">
-            <input id="loginPasswordInput" type="password" autocomplete="current-password" placeholder="••••••••"
-              class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
-            <button type="button"
-              onclick="var i=document.getElementById('loginPasswordInput');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
-              class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
-              title="Mostrar/ocultar palavra-passe">👁️</button>
-          </div>
-        </div>
-
-        <div id="loginConfirmPasswordWrap" class="hidden">
-          <label for="loginConfirmPasswordInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe (1.ª Entrada)</label>
-          <input id="loginConfirmPasswordInput" type="password" autocomplete="new-password" placeholder="Repita a palavra-passe"
-            class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400" />
-        </div>
-
-        <div id="loginDriveSyncBanner" class="text-xs text-sky-200 bg-sky-950/60 border border-sky-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-          <span id="loginDriveSyncStatus">✅ Dados atualizados. Pode iniciar sessão.</span>
-          <button id="btnRetryLoginDriveSync" type="button" class="hidden text-[11px] font-bold underline text-amber-300 shrink-0">Tentar novamente</button>
-        </div>
-
-        <p id="loginErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
-
-        <div id="loginChangePassSection" class="hidden space-y-2.5 pt-2 border-t border-slate-800">
-          <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Alterar Palavra-passe Existente</div>
+        <form id="loginForm" class="space-y-3" onsubmit="return false;">
           <div>
-            <label for="loginCurrentPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe Atual</label>
-            <input id="loginCurrentPassInput" type="password" autocomplete="current-password" placeholder="Palavra-passe atual"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+            <label for="loginEmailInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
+            <input id="loginEmailInput" type="email" autocomplete="username" placeholder="exemplo@email.pt"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
           </div>
-          <div>
-            <label for="loginNewPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Palavra-passe</label>
-            <input id="loginNewPassInput" type="password" autocomplete="new-password" placeholder="Mínimo 4 caracteres"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+
+          <div id="loginPasswordWrap">
+            <label id="loginPasswordLabel" for="loginPasswordInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe</label>
+            <div class="flex gap-1.5">
+              <input id="loginPasswordInput" type="password" autocomplete="current-password" placeholder="••••••••"
+                class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+              <button type="button"
+                onclick="var i=document.getElementById('loginPasswordInput');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
+                class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
+                title="Mostrar/ocultar palavra-passe">👁️</button>
+            </div>
           </div>
-          <div>
-            <label for="loginNewPassConfirmInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe</label>
-            <input id="loginNewPassConfirmInput" type="password" autocomplete="new-password" placeholder="Repita a nova palavra-passe"
-              class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+
+          <div id="loginConfirmPasswordWrap" class="hidden">
+            <label for="loginConfirmPasswordInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe (1.ª Entrada)</label>
+            <input id="loginConfirmPasswordInput" type="password" autocomplete="new-password" placeholder="Repita a palavra-passe"
+              class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400" />
           </div>
-        </div>
 
-        <button id="btnDoLogin" type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow transition">
-          Entrar
-        </button>
+          <div id="loginDriveSyncBanner" class="text-xs text-sky-200 bg-sky-950/60 border border-sky-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <span id="loginDriveSyncStatus">✅ Dados atualizados. Pode iniciar sessão.</span>
+            <button id="btnRetryLoginDriveSync" type="button" class="hidden text-[11px] font-bold underline text-amber-300 shrink-0">Tentar novamente</button>
+          </div>
 
-        <button id="btnToggleChangePassInLogin" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-700 transition">
-          🔑 Alterar palavra-passe
-        </button>
+          <p id="loginErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
 
+          <div id="loginChangePassSection" class="hidden space-y-2.5 pt-2 border-t border-slate-800">
+            <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Alterar Palavra-passe Existente</div>
+            <div>
+              <label for="loginCurrentPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe Atual</label>
+              <input id="loginCurrentPassInput" type="password" autocomplete="current-password" placeholder="Palavra-passe atual"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+            </div>
+            <div>
+              <label for="loginNewPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Palavra-passe</label>
+              <input id="loginNewPassInput" type="password" autocomplete="new-password" placeholder="Mínimo 4 caracteres"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+            </div>
+            <div>
+              <label for="loginNewPassConfirmInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe</label>
+              <input id="loginNewPassConfirmInput" type="password" autocomplete="new-password" placeholder="Repita a nova palavra-passe"
+                class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
 
-      </form>
+          <button id="btnDoLogin" type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow transition">
+            Entrar
+          </button>
+
+          <button id="btnToggleChangePassInLogin" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-700 transition">
+            🔑 Alterar palavra-passe
+          </button>
+
+          <div class="pt-1 text-center text-[10px] text-slate-500">
+            v8.18.39 • Corpo da Guarda Prisional • Caldas da Rainha
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -1253,7 +1299,49 @@
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;
+      var MIN_SPLASH_MS = 1800;
+      var splashStartedAt = Date.now();
+      var splashDismissed = false;
       var loginUnblockFallbackTimer = null;
+
+      function updateSplashProgress(percent, text) {
+        var bar = document.getElementById('splashProgressBar');
+        var status = document.getElementById('splashStatusText');
+        if (bar && typeof percent === 'number') {
+          bar.style.width = Math.max(0, Math.min(100, percent)) + '%';
+        }
+        if (status && text) {
+          status.textContent = text;
+        }
+      }
+
+      function dismissSplashScreen() {
+        if (splashDismissed) return;
+        splashDismissed = true;
+        var splashEl = document.getElementById('appSplashOverlay');
+        if (!splashEl) return;
+
+        // Se já existir sessão ativa restaurada no arranque, liberta o ecrã de login
+        if (window.currentUser) {
+          window.__turnosEpLockLogin = false;
+          if (window.__turnosEpLoginObserver) {
+            try { window.__turnosEpLoginObserver.disconnect(); } catch (err) {}
+          }
+          var overlayEl = document.getElementById('loginOverlay');
+          if (overlayEl) overlayEl.classList.add('hidden');
+        }
+
+        splashEl.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(function () {
+          splashEl.classList.add('hidden');
+        }, 520);
+      }
+
+      function scheduleSplashDismiss() {
+        var elapsed = Date.now() - splashStartedAt;
+        var remaining = Math.max(0, MIN_SPLASH_MS - elapsed);
+        setTimeout(dismissSplashScreen, remaining);
+      }
 
       function setLoginSyncUI(state, text) {
         var banner = document.getElementById('loginDriveSyncBanner');
@@ -1296,18 +1384,23 @@
         if (pulledData) {
           window.__turnosEpDriveReady = true;
           setLoginSyncUI('ready', '✅ Dados atualizados. Pode iniciar sessão.');
+          updateSplashProgress(100, '✅ Dados atualizados!');
           if (typeof window.checkLoginOnStartup === 'function' && (!window.currentUser)) {
             window.checkLoginOnStartup(true);
           }
+          scheduleSplashDismiss();
         } else if (attemptNum < 2) {
           window.__turnosEpDriveReady = false;
           setLoginSyncUI('loading', '⏳ A ler dados atualizados do Drive...');
+          updateSplashProgress(65, '⏳ A tentar novamente ligação ao Drive...');
           setTimeout(function () {
             runDrivePullAttempt(2);
           }, RETRY_DELAY_MS);
         } else {
           window.__turnosEpDriveReady = true;
           setLoginSyncUI('error', '⚠️ Não foi possível ler do Drive agora. Verifique a ligação ou tente novamente.');
+          updateSplashProgress(100, '⚠️ Modo local pronto.');
+          scheduleSplashDismiss();
         }
       }
 
