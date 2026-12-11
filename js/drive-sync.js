@@ -134,7 +134,8 @@
                 ? meta.manualOverrides[key]
                 : meta.schedules[key]))) || 0
         );
-        const stamp = Math.max(Number(ts) || Date.now(), existingItemTs + 1000, touchStateUpdatedAt(appState) + 1000);
+        const stamp = Math.max(Number(ts) || Date.now(), existingItemTs + 1, touchStateUpdatedAt(appState) + 1);
+        appState._updatedAt = Math.max(Number(appState._updatedAt) || 0, stamp);
         if (kind === 'swap') {
           meta.deletedSwaps[key] = stamp;
           delete meta.swaps[key];
@@ -466,12 +467,19 @@
         );
 
         const mergedDelManual = mergeDeletedRecords(lMeta.deletedManualOverrides, rMeta.deletedManualOverrides);
+        Object.keys(mergedManual).forEach((k) => {
+          if (k.endsWith(suffix)) {
+            delete mergedDelManual[k];
+          }
+        });
         Object.keys(manualMerged.merged).forEach((k) => {
           const delTs = Number(mergedDelManual[k] || 0) || 0;
           const itemTs = Number(manualMerged.mergedTs[k] || 0) || 0;
           if (delTs > 0 && delTs >= itemTs) {
             delete manualMerged.merged[k];
             delete manualMerged.mergedTs[k];
+          } else if (delTs > 0 && itemTs > delTs) {
+            delete mergedDelManual[k];
           }
         });
 
