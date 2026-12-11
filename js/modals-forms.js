@@ -185,6 +185,13 @@
                 <div id="qeTargetChecklist" class="max-h-40 overflow-y-auto space-y-1 pr-1"></div>
               </div>
 
+              ${isAdmin() ? `
+                <label class="flex items-center gap-2 bg-emerald-950/50 border border-emerald-500/40 rounded-xl px-3 py-2 cursor-pointer select-none">
+                  <input id="chkQeAdminNormalSwapNoNotif" type="checkbox" class="w-4 h-4 rounded accent-emerald-400 cursor-pointer shrink-0" />
+                  <span class="text-[11px] font-bold text-emerald-300">Aplicar Troca sem Notificação (Autorizada automaticamente)</span>
+                </label>
+              ` : ''}
+
               <button id="btnQeApplyNormalSwap" type="button" disabled
                 class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-xs transition shadow">
                 Enviar Pedido de Troca
@@ -394,8 +401,11 @@
 
           const updateQeButtonState = () => {
             const hasDestroca = Boolean(qeDateDestrocaInp.value);
+            const skipQeNotif = Boolean(isAdmin() && document.getElementById('chkQeAdminNormalSwapNoNotif')?.checked);
             if (hasDestroca) {
-              qeApplyBtn.textContent = 'Aplicar Troca Normal';
+              qeApplyBtn.textContent = skipQeNotif
+                ? 'Aplicar Troca sem Notificação (Autorizada)'
+                : 'Aplicar Troca Normal';
               qeApplyBtn.disabled = !(
                 qeDateTrocaInp.value &&
                 qeDateDestrocaInp.value &&
@@ -407,15 +417,27 @@
               );
             } else {
               const count = qeSelectedTargetIds.size;
-              qeApplyBtn.textContent = count > 0
-                ? `Enviar Notificação de Troca (${count} selecionado${count > 1 ? 's' : ''})`
-                : 'Selecione pelo menos 1 Elemento';
-              qeApplyBtn.disabled = !(
-                qeDateTrocaInp.value &&
-                qeEl1Sel.value &&
-                qeShift1Sel.value &&
-                count > 0
-              );
+              if (skipQeNotif) {
+                qeApplyBtn.textContent = count === 1
+                  ? 'Aplicar Troca sem Notificação (Autorizada)'
+                  : 'Selecione apenas 1 Elemento (sem notificação)';
+                qeApplyBtn.disabled = !(
+                  qeDateTrocaInp.value &&
+                  qeEl1Sel.value &&
+                  qeShift1Sel.value &&
+                  count === 1
+                );
+              } else {
+                qeApplyBtn.textContent = count > 0
+                  ? `Enviar Notificação de Troca (${count} selecionado${count > 1 ? 's' : ''})`
+                  : 'Selecione pelo menos 1 Elemento';
+                qeApplyBtn.disabled = !(
+                  qeDateTrocaInp.value &&
+                  qeEl1Sel.value &&
+                  qeShift1Sel.value &&
+                  count > 0
+                );
+              }
             }
           };
 
@@ -632,12 +654,15 @@
             updateQeButtonState();
           });
 
+          document.getElementById('chkQeAdminNormalSwapNoNotif')?.addEventListener('change', updateQeButtonState);
+
           qeApplyBtn.addEventListener('click', () => {
             const parsedS1 = parseQeShift1Selection();
             const startDate = parsedS1.realDateISO;
             const endDate = qeDateDestrocaInp.value;
             const el1 = Number(qeEl1Sel.value);
             const shiftCode1 = parsedS1.shiftCode;
+            const skipNotif = Boolean(isAdmin() && document.getElementById('chkQeAdminNormalSwapNoNotif')?.checked);
 
             if (hasPendingSwapRequestOnDate(el1, startDate)) {
               showToast('Já existe um pedido de troca pendente para este dia.');
@@ -649,14 +674,26 @@
                 canElementCoverShiftOnDate(tid, shiftCode1, startDate)
               );
               if (!startDate || !el1 || !shiftCode1 || targetIds.length === 0) {
-                showToast('Selecione pelo menos 1 elemento elegível para enviar notificação.');
+                showToast('Selecione pelo menos 1 elemento elegível.');
                 return;
               }
+              if (skipNotif && targetIds.length !== 1) {
+                showToast('Para aplicar sem notificação sem data de destroca, selecione apenas 1 elemento.');
+                return;
+              }
+              const actingRequesterId = isAdmin() ? el1 : (getCurrentUserId() || el1);
+              const approvalData = skipNotif
+                ? {
+                    approvals: { [el1]: true, [targetIds[0]]: true },
+                    status: 'approved',
+                    notifiedIds: []
+                  }
+                : buildSwapApprovalsAndStatus([el1, ...targetIds], actingRequesterId);
               const {
                 approvals,
                 status: bStatus,
                 notifiedIds
-              } = buildSwapApprovalsAndStatus([el1, ...targetIds], getCurrentUserId() || el1);
+              } = approvalData;
               const singleNoEmailApproved = targetIds.length === 1 && bStatus === 'approved';
 
               const createdRule = {
@@ -673,9 +710,9 @@
                 shiftCode2: '',
                 shiftCode: shiftCode1,
                 status: singleNoEmailApproved ? 'approved' : 'pending',
-                requestedBy: getCurrentUserId() || el1,
+                requestedBy: actingRequesterId,
                 approvals,
-                noEmailAutoApproved: notifiedIds.length === 0
+                noEmailAutoApproved: skipNotif || notifiedIds.length === 0
               };
               appState.swapRules.push(createdRule);
 
@@ -683,10 +720,12 @@
               updateNotificationsBadge(false);
               renderActiveView();
               closeQuickShiftEditModal();
-              showToast(singleNoEmailApproved
-                ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
-                : `Notificação de troca enviada para ${notifiedIds.length} elemento(s) elegível(eis)!`);
-              if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+              showToast(skipNotif
+                ? 'Troca Normal aplicada e autorizada automaticamente (sem notificação)!'
+                : (singleNoEmailApproved
+                  ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
+                  : `Notificação de troca enviada para ${notifiedIds.length} elemento(s) elegível(eis)!`));
+              if (!skipNotif && typeof dispatchImmediateSwapEmailNotification === 'function') {
                 dispatchImmediateSwapEmailNotification(createdRule);
               }
               return;
@@ -711,11 +750,19 @@
               return;
             }
 
+            const actingRequesterId = isAdmin() ? el1 : (getCurrentUserId() || el1);
+            const normApprovalData = skipNotif
+              ? {
+                  approvals: { [el1]: true, [el2]: true },
+                  status: 'approved',
+                  notifiedIds: []
+                }
+              : buildSwapApprovalsAndStatus([el1, el2], actingRequesterId);
             const {
               approvals: normApprovals,
               status: normStatus,
               notifiedIds: normNotifiedIds
-            } = buildSwapApprovalsAndStatus([el1, el2], getCurrentUserId() || el1);
+            } = normApprovalData;
 
             const createdRule = {
               id: Date.now() + Math.floor(Math.random() * 1000),
@@ -728,9 +775,9 @@
               shiftCode2,
               shiftCode: shiftCode1,
               status: normStatus,
-              requestedBy: getCurrentUserId() || el1,
+              requestedBy: actingRequesterId,
               approvals: normApprovals,
-              noEmailAutoApproved: normNotifiedIds.length === 0
+              noEmailAutoApproved: skipNotif || normNotifiedIds.length === 0
             };
             appState.swapRules.push(createdRule);
 
@@ -738,12 +785,14 @@
             updateNotificationsBadge(false);
             renderActiveView();
             closeQuickShiftEditModal();
-            showToast(normStatus === 'pending'
-              ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
-              : (!elementHasEmail(el2) && !isAdmin()
-                ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
-                : 'Troca Normal aplicada no calendário!'));
-            if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+            showToast(skipNotif
+              ? 'Troca Normal aplicada e autorizada automaticamente (sem notificação)!'
+              : (normStatus === 'pending'
+                ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
+                : (!elementHasEmail(el2) && !isAdmin()
+                  ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
+                  : 'Troca Normal aplicada no calendário!')));
+            if (!skipNotif && typeof dispatchImmediateSwapEmailNotification === 'function') {
               dispatchImmediateSwapEmailNotification(createdRule);
             }
           });
@@ -2548,18 +2597,29 @@
           return;
         }
 
+        const skipNormalNotif = Boolean(isAdmin() && document.getElementById('chkAdminNormalSwapNoNotif')?.checked);
+
         if (!dataDestroca) {
           if (withDestrocaWrap) withDestrocaWrap.classList.add('hidden');
           if (broadcastWrap) broadcastWrap.classList.remove('hidden');
           const count = menuNormalSelectedTargets.size;
-          applyBtn.textContent = count > 0
-            ? `Enviar Notificação de Troca (${count} selecionado${count > 1 ? 's' : ''})`
-            : 'Selecione pelo menos 1 Elemento';
-          applyBtn.disabled = !(dataTroca && el1 && shift1 && count > 0);
+          if (skipNormalNotif) {
+            applyBtn.textContent = count === 1
+              ? 'Aplicar Troca sem Notificação (Autorizada)'
+              : 'Selecione apenas 1 Elemento (sem notificação)';
+            applyBtn.disabled = !(dataTroca && el1 && shift1 && count === 1);
+          } else {
+            applyBtn.textContent = count > 0
+              ? `Enviar Notificação de Troca (${count} selecionado${count > 1 ? 's' : ''})`
+              : 'Selecione pelo menos 1 Elemento';
+            applyBtn.disabled = !(dataTroca && el1 && shift1 && count > 0);
+          }
         } else {
           if (withDestrocaWrap) withDestrocaWrap.classList.remove('hidden');
           if (broadcastWrap) broadcastWrap.classList.add('hidden');
-          applyBtn.textContent = 'Aplicar Troca Normal no Calendário';
+          applyBtn.textContent = skipNormalNotif
+            ? 'Aplicar Troca sem Notificação (Autorizada)'
+            : 'Aplicar Troca Normal no Calendário';
           const el2 = document.getElementById('normalEl2').value;
           const shift2 = document.getElementById('normalShiftCode2').value;
           const isReady = Boolean(
@@ -2591,7 +2651,14 @@
           new Set([elA, elB, elC]).size === 3 &&
           hasElev
         );
-        document.getElementById('btnApplyCertasSwap').disabled = !isReady;
+        const skipCertasNotif = Boolean(isAdmin() && document.getElementById('chkAdminCertasSwapNoNotif')?.checked);
+        const applyCertasBtn = document.getElementById('btnApplyCertasSwap');
+        if (applyCertasBtn) {
+          applyCertasBtn.textContent = skipCertasNotif
+            ? 'Aplicar Troca Certa sem Notificação (Autorizada)'
+            : 'Gerar Rotação no Calendário';
+          applyCertasBtn.disabled = !isReady;
+        }
       }
     }
 
@@ -2827,6 +2894,11 @@
 
       const elevSel = document.getElementById('swap24Elevador');
       if (elevSel) elevSel.value = '';
+
+      const chkNormNoNotif = document.getElementById('chkAdminNormalSwapNoNotif');
+      if (chkNormNoNotif) chkNormNoNotif.checked = false;
+      const chkCertNoNotif = document.getElementById('chkAdminCertasSwapNoNotif');
+      if (chkCertNoNotif) chkCertNoNotif.checked = false;
 
       updateSwapButtonsDisabledState();
     }
@@ -3176,6 +3248,8 @@
 
       const btnClearAll = document.getElementById('btnClearAllSwaps');
       if (btnClearAll) btnClearAll.classList.toggle('hidden', !isAdmin());
+      document.getElementById('adminNormalSwapNoNotifWrap')?.classList.toggle('hidden', !isAdmin());
+      document.getElementById('adminCertasSwapNoNotifWrap')?.classList.toggle('hidden', !isAdmin());
       updateSwapCategoryUI();
       document.getElementById('swapsModal').classList.remove('hidden');
     }
@@ -3845,20 +3919,33 @@
         return;
       }
 
+      const skipNotif = Boolean(isAdmin() && document.getElementById('chkAdminNormalSwapNoNotif')?.checked);
+
       if (!endDate) {
         const targetIds = Array.from(menuNormalSelectedTargets).filter((tid) =>
           canElementCoverShiftOnDate(tid, shiftCode1, startDate)
         );
         if (targetIds.length === 0) {
-          showToast('Selecione pelo menos 1 elemento elegível para enviar notificação.');
+          showToast('Selecione pelo menos 1 elemento elegível.');
+          return;
+        }
+        if (skipNotif && targetIds.length !== 1) {
+          showToast('Para aplicar sem notificação sem data de destroca, selecione apenas 1 elemento.');
           return;
         }
         const actingRequesterId = isAdmin() ? el1 : (getCurrentUserId() || el1);
+        const approvalData = skipNotif
+          ? {
+              approvals: { [el1]: true, [targetIds[0]]: true },
+              status: 'approved',
+              notifiedIds: []
+            }
+          : buildSwapApprovalsAndStatus([el1, ...targetIds], actingRequesterId);
         const {
           approvals,
           status: bStatus,
           notifiedIds
-        } = buildSwapApprovalsAndStatus([el1, ...targetIds], actingRequesterId);
+        } = approvalData;
         const singleNoEmailApproved = targetIds.length === 1 && bStatus === 'approved';
 
         const createdRule = {
@@ -3877,7 +3964,7 @@
           status: singleNoEmailApproved ? 'approved' : 'pending',
           requestedBy: actingRequesterId,
           approvals,
-          noEmailAutoApproved: notifiedIds.length === 0
+          noEmailAutoApproved: skipNotif || notifiedIds.length === 0
         };
         appState.swapRules.push(createdRule);
 
@@ -3886,10 +3973,12 @@
         renderActiveSwapsList();
         renderActiveView();
         clearAllSwapFormFields();
-        showToast(singleNoEmailApproved
-          ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
-          : `Notificação de troca enviada para ${notifiedIds.length} elemento(s) elegível(eis)!`);
-        if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+        showToast(skipNotif
+          ? 'Troca Normal aplicada e autorizada automaticamente (sem notificação)!'
+          : (singleNoEmailApproved
+            ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
+            : `Notificação de troca enviada para ${notifiedIds.length} elemento(s) elegível(eis)!`));
+        if (!skipNotif && typeof dispatchImmediateSwapEmailNotification === 'function') {
           dispatchImmediateSwapEmailNotification(createdRule);
         }
         return;
@@ -3958,11 +4047,18 @@
       }
 
       const actingRequesterId = isAdmin() ? el1 : (getCurrentUserId() || el1);
+      const normApprovalData = skipNotif
+        ? {
+            approvals: { [el1]: true, [el2]: true },
+            status: 'approved',
+            notifiedIds: []
+          }
+        : buildSwapApprovalsAndStatus([el1, el2], actingRequesterId);
       const {
         approvals: normApprovals,
         status: normStatus,
         notifiedIds: normNotifiedIds
-      } = buildSwapApprovalsAndStatus([el1, el2], actingRequesterId);
+      } = normApprovalData;
 
       const createdRule = {
         id: Date.now() + Math.floor(Math.random() * 1000),
@@ -3977,7 +4073,7 @@
         status: normStatus,
         requestedBy: actingRequesterId,
         approvals: normApprovals,
-        noEmailAutoApproved: normNotifiedIds.length === 0
+        noEmailAutoApproved: skipNotif || normNotifiedIds.length === 0
       };
       appState.swapRules.push(createdRule);
 
@@ -3986,12 +4082,14 @@
       renderActiveSwapsList();
       renderActiveView();
       clearAllSwapFormFields();
-      showToast(normStatus === 'pending'
-        ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
-        : (!elementHasEmail(el2) && !isAdmin()
-          ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
-          : 'Troca Normal aplicada (prioritária sobre escala e trocas certas)!'));
-      if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+      showToast(skipNotif
+        ? 'Troca Normal aplicada e autorizada automaticamente (sem notificação)!'
+        : (normStatus === 'pending'
+          ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
+          : (!elementHasEmail(el2) && !isAdmin()
+            ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
+            : 'Troca Normal aplicada (prioritária sobre escala e trocas certas)!')));
+      if (!skipNotif && typeof dispatchImmediateSwapEmailNotification === 'function') {
         dispatchImmediateSwapEmailNotification(createdRule);
       }
     }
@@ -4119,11 +4217,21 @@
         ? actingId
         : (getCurrentUserId() || elA);
 
+      const skipNotif = Boolean(isAdmin() && document.getElementById('chkAdminCertasSwapNoNotif')?.checked);
+
+      const certasApprovalData = skipNotif
+        ? {
+            approvals: { [elA]: true, [elB]: true, [elC]: true },
+            status: 'approved',
+            notifiedIds: []
+          }
+        : buildSwapApprovalsAndStatus([elA, elB, elC], actingRequesterId);
+
       const {
         approvals: certasApprovals,
         status: certasStatus,
         notifiedIds: certasNotifiedIds
-      } = buildSwapApprovalsAndStatus([elA, elB, elC], actingRequesterId);
+      } = certasApprovalData;
 
       const createdCertasRule = {
         id: Date.now() + Math.floor(Math.random() * 1000),
@@ -4142,10 +4250,10 @@
         certasShiftsSummary: typeof buildCertasShiftsSummaryList === 'function'
           ? buildCertasShiftsSummaryList({ category: 'certas', subType: activeCertasSubType, elevador, elA, elB, elC })
           : [],
-        certasFinalNotifications: (certasStatus === 'approved' && certasNotifiedIds.length > 0)
+        certasFinalNotifications: (!skipNotif && certasStatus === 'approved' && certasNotifiedIds.length > 0)
           ? [elA, elB, elC].filter((pid) => elementHasEmail(pid)).map((pid) => ({ recipientId: Number(pid), createdAt: new Date().toISOString(), dismissed: false }))
           : [],
-        noEmailAutoApproved: certasNotifiedIds.length === 0
+        noEmailAutoApproved: skipNotif || certasNotifiedIds.length === 0
       };
       appState.swapRules.push(createdCertasRule);
 
@@ -4154,15 +4262,17 @@
       renderActiveSwapsList();
       renderActiveView();
       clearAllSwapFormFields();
-      if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+      if (!skipNotif && typeof dispatchImmediateSwapEmailNotification === 'function') {
         dispatchImmediateSwapEmailNotification(createdCertasRule);
       }
       const tipoCertasLbl = activeCertasSubType === '1_2' ? '1/2' : '2/4';
-      const baseMsg = certasStatus === 'pending'
-        ? (certasNotifiedIds.length === 1
-          ? `Pedido de Trocas ${tipoCertasLbl} enviado apenas para ${getFirstAndLastName(getElementById(certasNotifiedIds[0])?.name || '')}!`
-          : `Pedido de Trocas ${tipoCertasLbl} enviado! Aguarda confirmação dos restantes elementos.`)
-        : `Rotação Trocas ${tipoCertasLbl} autorizada e aplicada ao calendário!`;
+      const baseMsg = skipNotif
+        ? `Troca Certa ${tipoCertasLbl} aplicada e autorizada automaticamente (sem notificação)!`
+        : (certasStatus === 'pending'
+          ? (certasNotifiedIds.length === 1
+            ? `Pedido de Trocas ${tipoCertasLbl} enviado apenas para ${getFirstAndLastName(getElementById(certasNotifiedIds[0])?.name || '')}!`
+            : `Pedido de Trocas ${tipoCertasLbl} enviado! Aguarda confirmação dos restantes elementos.`)
+          : `Rotação Trocas ${tipoCertasLbl} autorizada e aplicada ao calendário!`);
 
       if (normalCompatible.length > 0) {
         const avisoNormals = normalCompatible.map((item) =>
@@ -4632,7 +4742,9 @@
           appState.selectedElement = Number(sortedOnStartup[0].id);
           appState.displayMode = 'individual';
         }
-        appState.viewMode = 'month';
+        if (!['month', 'week', 'day'].includes(appState.viewMode)) {
+          appState.viewMode = 'month';
+        }
         appState.focusedDate = formatDateISO(new Date());
       } catch (err) {
         console.error('[Turnos EP] Erro ao preparar estado inicial:', err);
@@ -4789,22 +4901,22 @@
 
       document.getElementById('btnViewMonth').addEventListener('click', () => {
         updateFocusedDateFromScroll();
-        appState.viewMode = 'month';
-        saveState(false, true);
+        setUserViewMode('month');
+        saveState();
         syncControlsUI();
         renderActiveView();
       });
       document.getElementById('btnViewWeek').addEventListener('click', () => {
         updateFocusedDateFromScroll();
-        appState.viewMode = 'week';
-        saveState(false, true);
+        setUserViewMode('week');
+        saveState();
         syncControlsUI();
         renderActiveView();
       });
       document.getElementById('btnViewDay').addEventListener('click', () => {
         updateFocusedDateFromScroll();
-        appState.viewMode = 'day';
-        saveState(false, true);
+        setUserViewMode('day');
+        saveState();
         syncControlsUI();
         renderActiveView();
       });
@@ -5227,6 +5339,8 @@
         updateSwapButtonsDisabledState();
       });
 
+      document.getElementById('chkAdminNormalSwapNoNotif')?.addEventListener('change', updateSwapButtonsDisabledState);
+      document.getElementById('chkAdminCertasSwapNoNotif')?.addEventListener('change', updateSwapButtonsDisabledState);
       document.getElementById('btnApplyNormalSwap').addEventListener('click', applyNormalSwapRule);
       document.getElementById('btnApplyCertasSwap').addEventListener('click', applyCertasSwapRule);
 
@@ -5434,7 +5548,7 @@
           appState.displayMode = 'individual';
         }
       }
-      appState.viewMode = 'month';
+      appState.viewMode = typeof getUserViewMode === 'function' ? getUserViewMode() : (appState.viewMode || 'month');
       appState.focusedDate = formatDateISO(new Date());
       saveState(true);
       syncControlsUI();

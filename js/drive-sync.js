@@ -692,6 +692,12 @@
               ? normalizeAppState(finalStateToApply)
               : finalStateToApply;
 
+            if (forceApply && currentLocal && currentLocal.userPrefs) {
+              normalized.userPrefs = cfg.pendingPush
+                ? { ...(normalized.userPrefs || {}), ...(currentLocal.userPrefs || {}) }
+                : { ...(currentLocal.userPrefs || {}), ...(normalized.userPrefs || {}) };
+            }
+
             const appliedTs = Math.max(remoteUpdatedAt, getStateUpdatedAt(normalized));
             if (appliedTs > 0) {
               normalized._updatedAt = appliedTs;

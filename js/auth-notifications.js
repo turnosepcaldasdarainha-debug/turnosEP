@@ -62,12 +62,16 @@
         appState.userPrefs[key] = {
           appBgColor: '#ffffff',
           t1Minus1: false,
+          viewMode: 'month',
           shifts: JSON.parse(JSON.stringify(DEFAULT_SHIFTS))
         };
       }
       const prefs = appState.userPrefs[key];
       if (prefs.t1Minus1 === undefined) {
         prefs.t1Minus1 = false;
+      }
+      if (!['month', 'week', 'day'].includes(prefs.viewMode)) {
+        prefs.viewMode = 'month';
       }
       if (!Array.isArray(prefs.hiddenNotifKeys)) {
         prefs.hiddenNotifKeys = [];
@@ -100,6 +104,18 @@
 
     function getUserT1Minus1() {
       return Boolean(getCurrentUserPrefs().t1Minus1);
+    }
+
+    function getUserViewMode() {
+      const mode = getCurrentUserPrefs().viewMode;
+      return ['month', 'week', 'day'].includes(mode) ? mode : 'month';
+    }
+
+    function setUserViewMode(mode) {
+      const validMode = ['month', 'week', 'day'].includes(mode) ? mode : 'month';
+      const prefs = getCurrentUserPrefs();
+      prefs.viewMode = validMode;
+      appState.viewMode = validMode;
     }
 
     function isSwapRuleVisibleInCalendar(rule) {
@@ -1184,8 +1200,8 @@
       }
       const el = !guest && currentUser && currentUser.id ? getElementById(currentUser.id) : null;
 
-      // Exclusivos do Administrador (Nível 1): Backup, Convidados (Nível 3) e Sync Drive (Script)
-      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"], [data-nav="script-sync"], #btnOpenScriptSync').forEach((btn) => {
+      // Exclusivos do Administrador (Nível 1): Backup, Convidados (Nível 3), Sync Drive e opções sem notificação
+      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"], [data-nav="script-sync"], #btnOpenScriptSync, #adminNormalSwapNoNotifWrap, #adminCertasSwapNoNotifWrap').forEach((btn) => {
         btn.classList.toggle('hidden', !admin);
       });
 
@@ -1238,6 +1254,7 @@
           : (guest ? 'Nível 3 — Convidado (Leitura)' : 'Nível 2 — Utilizador');
       }
 
+      appState.viewMode = getUserViewMode();
       syncSwapVisibilityFilterUI();
       updateNotificationsBadge(false);
       if (typeof updateScriptSyncUI === 'function') updateScriptSyncUI();
@@ -1514,7 +1531,7 @@
         });
       }
 
-      appState.viewMode = 'month';
+      appState.viewMode = getUserViewMode();
       appState.focusedDate = formatDateISO(new Date());
       document.getElementById('loginOverlay').classList.add('hidden');
       resetLoginFormUI();

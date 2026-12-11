@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v8.18.38)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v8.18.39)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -796,6 +796,14 @@
             <div id="normalTargetChecklist" class="max-h-44 overflow-y-auto space-y-1 pr-1"></div>
           </div>
 
+          <label id="adminNormalSwapNoNotifWrap" class="hidden flex items-center gap-2.5 bg-emerald-950/50 border border-emerald-500/40 rounded-xl px-3 py-2 cursor-pointer select-none">
+            <input id="chkAdminNormalSwapNoNotif" type="checkbox" class="w-4 h-4 rounded accent-emerald-400 cursor-pointer shrink-0" />
+            <div>
+              <div class="text-xs font-bold text-emerald-300">Aplicar Troca sem Notificação</div>
+              <div class="text-[10px] text-slate-300">Autoriza automaticamente no calendário sem enviar notificação nem email aos envolvidos.</div>
+            </div>
+          </label>
+
           <button id="btnApplyNormalSwap" type="button" disabled class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold transition shadow">
             Aplicar Troca Normal no Calendário
           </button>
@@ -821,6 +829,14 @@
           </div>
 
           <div id="swapCertasExplanation" class="bg-slate-900/90 border border-slate-700 rounded-xl p-3 text-[11px] text-slate-300 leading-relaxed"></div>
+
+          <label id="adminCertasSwapNoNotifWrap" class="hidden flex items-center gap-2.5 bg-emerald-950/50 border border-emerald-500/40 rounded-xl px-3 py-2 cursor-pointer select-none">
+            <input id="chkAdminCertasSwapNoNotif" type="checkbox" class="w-4 h-4 rounded accent-emerald-400 cursor-pointer shrink-0" />
+            <div>
+              <div class="text-xs font-bold text-emerald-300">Aplicar Troca sem Notificação</div>
+              <div class="text-[10px] text-slate-300">Autoriza automaticamente no calendário sem enviar notificação nem email aos 3 elementos.</div>
+            </div>
+          </label>
 
           <button id="btnApplyCertasSwap" type="button" disabled class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold transition shadow">
             Gerar Rotação no Calendário
