@@ -101,7 +101,8 @@
             swaps: {},
             deletedElements: {},
             deletedSchedules: {},
-            deletedSwaps: {}
+            deletedSwaps: {},
+            deletedManualOverrides: {}
           };
         }
         if (!stateObj.entryMeta || typeof stateObj.entryMeta !== 'object') {
@@ -116,6 +117,7 @@
         m.deletedElements = (m.deletedElements && typeof m.deletedElements === 'object') ? m.deletedElements : {};
         m.deletedSchedules = (m.deletedSchedules && typeof m.deletedSchedules === 'object') ? m.deletedSchedules : {};
         m.deletedSwaps = (m.deletedSwaps && typeof m.deletedSwaps === 'object') ? m.deletedSwaps : {};
+        m.deletedManualOverrides = (m.deletedManualOverrides && typeof m.deletedManualOverrides === 'object') ? m.deletedManualOverrides : {};
         return m;
       }
 
@@ -124,7 +126,13 @@
         const meta = ensureEntryMetaObj(appState);
         const key = String(id);
         const existingItemTs = Number(
-          (kind === 'swap' ? meta.swaps[key] : (kind === 'element' ? meta.elements[key] : meta.schedules[key])) || 0
+          (kind === 'swap'
+            ? meta.swaps[key]
+            : (kind === 'element'
+              ? meta.elements[key]
+              : (kind === 'manualOverride'
+                ? meta.manualOverrides[key]
+                : meta.schedules[key]))) || 0
         );
         const stamp = Math.max(Number(ts) || Date.now(), existingItemTs + 1000, touchStateUpdatedAt(appState) + 1000);
         if (kind === 'swap') {
@@ -136,6 +144,9 @@
         } else if (kind === 'element') {
           meta.deletedElements[key] = stamp;
           delete meta.elements[key];
+        } else if (kind === 'manualOverride') {
+          meta.deletedManualOverrides[key] = stamp;
+          delete meta.manualOverrides[key];
         }
         lastStampedSnapshot = captureSimpleStateSnapshot(appState);
       }
@@ -195,7 +206,7 @@
           });
         };
 
-        stampMap(curSnap.manualOverrides, prevSnap.manualOverrides, meta.manualOverrides);
+        stampMap(curSnap.manualOverrides, prevSnap.manualOverrides, meta.manualOverrides, meta.deletedManualOverrides);
         stampMap(curSnap.notes, prevSnap.notes, meta.notes);
         stampMap(curSnap.schedules, prevSnap.schedules, meta.schedules, meta.deletedSchedules);
         stampMap(curSnap.swaps, prevSnap.swaps, meta.swaps, meta.deletedSwaps);
@@ -305,6 +316,10 @@
               deletedSwaps: {
                 ...(extraMeta.deletedSwaps || {}),
                 ...(innerMeta.deletedSwaps || {})
+              },
+              deletedManualOverrides: {
+                ...(extraMeta.deletedManualOverrides || {}),
+                ...(innerMeta.deletedManualOverrides || {})
               }
             },
             _updatedAt: Math.max(topUpdatedAt, extraTs, innerTs)
@@ -450,6 +465,16 @@
           remoteFallbackTs
         );
 
+        const mergedDelManual = mergeDeletedRecords(lMeta.deletedManualOverrides, rMeta.deletedManualOverrides);
+        Object.keys(manualMerged.merged).forEach((k) => {
+          const delTs = Number(mergedDelManual[k] || 0) || 0;
+          const itemTs = Number(manualMerged.mergedTs[k] || 0) || 0;
+          if (delTs > 0 && delTs >= itemTs) {
+            delete manualMerged.merged[k];
+            delete manualMerged.mergedTs[k];
+          }
+        });
+
         const notesMerged = mergeKeyMapsWithMeta(
           normLocal.notes,
           normRemote.notes,
@@ -489,7 +514,8 @@
           ...Object.values(schedulesMerged.mergedTs),
           ...Object.values(swapsMerged.mergedTs),
           ...Object.values(schedulesMerged.mergedDeleted),
-          ...Object.values(swapsMerged.mergedDeleted)
+          ...Object.values(swapsMerged.mergedDeleted),
+          ...Object.values(mergedDelManual)
         ].map((n) => Number(n) || 0);
 
         const effectiveUpdatedAt = Math.max(0, ...allTs);
@@ -550,7 +576,8 @@
             swaps: swapsMerged.mergedTs,
             deletedElements: mergedDeletedElements,
             deletedSchedules: schedulesMerged.mergedDeleted,
-            deletedSwaps: swapsMerged.mergedDeleted
+            deletedSwaps: swapsMerged.mergedDeleted,
+            deletedManualOverrides: mergedDelManual
           },
           _updatedAt: effectiveUpdatedAt
         };
@@ -715,7 +742,8 @@
                 notes: appState.notes || {},
                 deletedElements: (appState.entryMeta && appState.entryMeta.deletedElements) || {},
                 deletedSchedules: (appState.entryMeta && appState.entryMeta.deletedSchedules) || {},
-                deletedSwaps: (appState.entryMeta && appState.entryMeta.deletedSwaps) || {}
+                deletedSwaps: (appState.entryMeta && appState.entryMeta.deletedSwaps) || {},
+                deletedManualOverrides: (appState.entryMeta && appState.entryMeta.deletedManualOverrides) || {}
               });
               const nextDataSig = JSON.stringify({
                 elements: normalized.elements || [],
@@ -727,7 +755,8 @@
                 notes: normalized.notes || {},
                 deletedElements: (normalized.entryMeta && normalized.entryMeta.deletedElements) || {},
                 deletedSchedules: (normalized.entryMeta && normalized.entryMeta.deletedSchedules) || {},
-                deletedSwaps: (normalized.entryMeta && normalized.entryMeta.deletedSwaps) || {}
+                deletedSwaps: (normalized.entryMeta && normalized.entryMeta.deletedSwaps) || {},
+                deletedManualOverrides: (normalized.entryMeta && normalized.entryMeta.deletedManualOverrides) || {}
               });
 
               const prevSnap = typeof snapshotCalendarDiffState === 'function'
@@ -989,6 +1018,7 @@
         const mergedDelElements = mergeDeletedRecords(lMeta.deletedElements, rMeta.deletedElements);
         const mergedDelSchedules = mergeDeletedRecords(lMeta.deletedSchedules, rMeta.deletedSchedules);
         const mergedDelSwaps = mergeDeletedRecords(lMeta.deletedSwaps, rMeta.deletedSwaps);
+        const mergedDelManual = mergeDeletedRecords(lMeta.deletedManualOverrides, rMeta.deletedManualOverrides);
 
         const filterNotDeleted = (arr, delMap) => (Array.isArray(arr) ? arr : []).filter((item) => {
           if (!item || item.id === undefined || item.id === null) return false;
@@ -1017,7 +1047,8 @@
             swaps: { ...rMeta.swaps, ...lMeta.swaps },
             deletedElements: mergedDelElements,
             deletedSchedules: mergedDelSchedules,
-            deletedSwaps: mergedDelSwaps
+            deletedSwaps: mergedDelSwaps,
+            deletedManualOverrides: mergedDelManual
           },
           _updatedAt: Math.max(nowTs, getStateUpdatedAt(normRemote) + 1)
         };

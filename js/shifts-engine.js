@@ -801,14 +801,40 @@
  }
  window.purgeOrphanedCustomShiftsFromCalendar = purgeOrphanedCustomShiftsFromCalendar;
 
- function getManualItemsForElement(elementId, dateISO) {
+ function getManualPersonalCustomItemsForElement(elementId, dateISO) {
  const manualKey = `${dateISO}|${elementId}`;
  if (appState.manualOverrides && Array.isArray(appState.manualOverrides[manualKey])) {
  return appState.manualOverrides[manualKey]
- .filter((it) => it && doesShiftExistForElement(elementId, it.code))
+ .filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code) && doesShiftExistForElement(elementId, it.code))
  .map((it) => ({ ...it, isManual: true }));
  }
+ return [];
+ }
+
+ function hasManualBaseOverrideOnDate(elementId, dateISO) {
+ const manualKey = `${dateISO}|${elementId}`;
+ if (!appState.manualOverrides || !Array.isArray(appState.manualOverrides[manualKey])) {
+ return false;
+ }
+ const raw = appState.manualOverrides[manualKey];
+ if (raw.length === 0) return true;
+ return raw.some((it) => it && (CORE_SHIFT_KEYS.includes(it.code) || Boolean(it.baseOverridden)));
+ }
+
+ function getManualItemsForElement(elementId, dateISO) {
+ const manualKey = `${dateISO}|${elementId}`;
+ if (!appState.manualOverrides || !Array.isArray(appState.manualOverrides[manualKey])) {
  return null;
+ }
+ // Se o dia só tem turnos pessoais avulso (sem alteração dos turnos base),
+ // devolve null para que a escala base, Folga, Férias, Faltas, Trocas e T0-1
+ // continuem a funcionar sem qualquer interferência.
+ if (!hasManualBaseOverrideOnDate(elementId, dateISO)) {
+ return null;
+ }
+ return appState.manualOverrides[manualKey]
+ .filter((it) => it && CORE_SHIFT_KEYS.includes(it.code) && doesShiftExistForElement(elementId, it.code))
+ .map((it) => ({ ...it, isManual: true }));
  }
 
  function getRawDayItemsForElement(elementId, dateISO) {
@@ -830,21 +856,23 @@
  }
 
  function getDayItemsForElement(elementId, dateISO) {
- const manualToday = getManualItemsForElement(elementId, dateISO);
+ const manualBaseToday = getManualItemsForElement(elementId, dateISO);
+ const personalCustomToday = getManualPersonalCustomItemsForElement(elementId, dateISO);
  const computedToday = getComputedDayItemsForElement(elementId, dateISO);
- const useComputedToday = manualToday === null || hasSwapOverrideOnDate(elementId, dateISO);
+ const useComputedToday = manualBaseToday === null || hasSwapOverrideOnDate(elementId, dateISO);
 
- // Turnos pessoais criados pelo elemento não têm regras com outros turnos e mantêm-se sempre no dia
- const personalCustomToday = Array.isArray(manualToday)
- ? manualToday.filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code)).map((it) => ({ ...it }))
- : [];
+ // Turnos pessoais avulso não têm regras com os turnos base nem com trocas
+ // e são anexados exatamente uma vez com o número exato de ocorrências guardadas.
  const mergePersonalCustom = (list) => {
- if (personalCustomToday.length === 0) return list;
- return [...list, ...personalCustomToday];
+ const onlyBase = (Array.isArray(list) ? list : []).filter(
+ (it) => it && CORE_SHIFT_KEYS.includes(it.code)
+ );
+ if (personalCustomToday.length === 0) return onlyBase;
+ return [...onlyBase, ...personalCustomToday];
  };
 
  if (!getUserT1Minus1()) {
- return mergePersonalCustom(useComputedToday ? computedToday : manualToday);
+ return mergePersonalCustom(useComputedToday ? computedToday : manualBaseToday);
  }
 
  let items = [];
@@ -852,7 +880,7 @@
  let shiftedT0ReplacementFolga = null;
 
  if (!useComputedToday) {
- items = manualToday.map((it) => ({ ...it }));
+ items = manualBaseToday.map((it) => ({ ...it }));
  } else {
  const removedT0Item = computedToday.find((it) => it.code === 'T0');
  if (removedT0Item && removedT0Item.t0Minus1Folga) {

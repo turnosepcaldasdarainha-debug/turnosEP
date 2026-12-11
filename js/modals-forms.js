@@ -247,21 +247,53 @@
 
  body.querySelectorAll('.btn-remove-custom-occurrence').forEach((rmBtn) => {
  rmBtn.addEventListener('click', (e) => {
+ e.preventDefault();
  e.stopPropagation();
  const remIdx = Number(rmBtn.dataset.removeIdx);
- const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
- code: it.code,
- swapped: Boolean(it.swapped),
- swapFolga: Boolean(it.swapFolga),
- note: it.note || '',
- isManual: true
- }));
- if (remIdx < 0 || remIdx >= existing.length) return;
- const removedItem = existing[remIdx];
- const updatedList = existing.filter((_, idx) => idx !== remIdx);
+ const currentAll = getDayItemsForElement(elId, dateISO);
+ if (remIdx < 0 || remIdx >= currentAll.length) return;
+
+ const removedItem = currentAll[remIdx];
+ if (!removedItem || CORE_SHIFT_KEYS.includes(removedItem.code)) return;
+
+ let customOccurrenceIdx = -1;
+ for (let i = 0; i <= remIdx; i++) {
+ if (currentAll[i] && !CORE_SHIFT_KEYS.includes(currentAll[i].code)) {
+ customOccurrenceIdx++;
+ }
+ }
+
  const prevSnap = snapshotCalendarDiffState(appState);
- appState.manualOverrides[manualKey] = updatedList;
+ const hasBaseOverride = hasManualBaseOverrideOnDate(elId, dateISO);
+ const existingRaw = Array.isArray(appState.manualOverrides[manualKey])
+ ? appState.manualOverrides[manualKey].map((it) => ({ ...it }))
+ : [];
+
+ if (!hasBaseOverride) {
+ const customOnly = existingRaw.filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code));
+ const updatedCustom = customOnly.filter((_, idx) => idx !== customOccurrenceIdx);
+ if (updatedCustom.length === 0) {
+ if (typeof window.recordDeletedEntity === 'function') {
+ window.recordDeletedEntity('manualOverride', manualKey);
+ }
+ delete appState.manualOverrides[manualKey];
+ } else {
+ appState.manualOverrides[manualKey] = updatedCustom;
+ }
+ } else {
+ let seenCustom = -1;
+ const updatedRaw = existingRaw.filter((it) => {
+ if (!it || CORE_SHIFT_KEYS.includes(it.code)) return true;
+ seenCustom++;
+ return seenCustom !== customOccurrenceIdx;
+ });
+ appState.manualOverrides[manualKey] = updatedRaw;
+ }
+
  saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') {
+ flushPendingAppsScriptSync();
+ }
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  showToast(`Turno ${getShiftConfig(removedItem.code).code} removido do dia ${formatDatePT(dateISO)}.`);
@@ -271,6 +303,40 @@
  body.querySelectorAll('.btn-toggle-shift').forEach((btn) => {
  btn.addEventListener('click', () => {
  const code = btn.dataset.code;
+ const prevSnap = snapshotCalendarDiffState(appState);
+
+ // Turnos criados pelo utilizador acumulam livremente com todos os turnos,
+ // quantas vezes quiser, sem alterar nem congelar a escala ou os turnos base.
+ if (!CORE_SHIFT_KEYS.includes(code)) {
+ const hasBaseOverride = hasManualBaseOverrideOnDate(elId, dateISO);
+ const existingRaw = Array.isArray(appState.manualOverrides[manualKey])
+ ? appState.manualOverrides[manualKey].map((it) => ({ ...it }))
+ : [];
+ const wasBaseCleared = hasBaseOverride && !existingRaw.some((it) => it && CORE_SHIFT_KEYS.includes(it.code));
+ const newCustomItem = {
+ code,
+ swapped: false,
+ note: 'Turno personalizado',
+ isManual: true,
+ ...(wasBaseCleared ? { baseOverridden: true } : {})
+ };
+
+ const updatedList = hasBaseOverride
+ ? [...existingRaw, newCustomItem]
+ : [...existingRaw.filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code)), newCustomItem];
+
+ const totalCustomCount = updatedList.filter((it) => it.code === code).length;
+ appState.manualOverrides[manualKey] = updatedList;
+ saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') {
+ flushPendingAppsScriptSync();
+ }
+ applyCalendarUpdateAfterDiff(prevSnap);
+ renderForm(elId);
+ showToast(`Turno ${getShiftConfig(code).code} acumulado (${totalCustomCount}×) no dia ${formatDatePT(dateISO)}.`);
+ return;
+ }
+
  const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
  code: it.code,
  swapped: Boolean(it.swapped),
@@ -278,103 +344,59 @@
  note: it.note || '',
  isManual: true
  }));
-
- // Turnos criados pelo utilizador acumulam livremente com todos os turnos,
- // quantas vezes quiser, inclusive Folga, Férias e Faltas, sem regras com os turnos base.
- if (!CORE_SHIFT_KEYS.includes(code)) {
- const updatedList = [
- ...existing,
- {
- code,
- swapped: false,
- note: 'Turno personalizado',
- isManual: true
- }
- ];
- const totalCustomCount = updatedList.filter((it) => it.code === code).length;
- const prevSnap = snapshotCalendarDiffState(appState);
- appState.manualOverrides[manualKey] = updatedList;
- saveState();
- applyCalendarUpdateAfterDiff(prevSnap);
- renderForm(elId);
- showToast(`Turno ${getShiftConfig(code).code} acumulado (${totalCustomCount}×) no dia ${formatDatePT(dateISO)}.`);
- return;
- }
-
- const alreadyExists = existing.some((it) => it.code === code);
+ const preservedPersonalCustom = existing.filter((it) => !CORE_SHIFT_KEYS.includes(it.code));
+ const existingBase = existing.filter((it) => CORE_SHIFT_KEYS.includes(it.code));
+ const alreadyExists = existingBase.some((it) => it.code === code);
 
  let updatedList;
  if (alreadyExists) {
- updatedList = existing.filter((it) => it.code !== code);
+ const remainingBase = existingBase.filter((it) => it.code !== code);
+ if (remainingBase.length === 0 && preservedPersonalCustom.length > 0) {
+ updatedList = preservedPersonalCustom.map((it) => ({ ...it, baseOverridden: true }));
+ } else {
+ updatedList = [...remainingBase, ...preservedPersonalCustom];
+ }
  showToast(`Turno ${getShiftConfig(code).code} retirado do dia ${formatDatePT(dateISO)}.`);
  } else {
  const isDiurnoCode = code === 'DIURNO';
- const dayAlreadyHasDiurno = existing.some((it) => it.code === 'DIURNO');
- const isPersonalCustom = typeof isPersonalCustomShiftCode === 'function'
- ? isPersonalCustomShiftCode(code, elId)
- : (!CORE_SHIFT_KEYS.includes(code) && !WORK_SHIFT_CODES.includes(code) && code !== 'F' && !isAbsenceScheduleCode(code));
- const preservedPersonalCustom = existing.filter((it) =>
- typeof isPersonalCustomShiftCode === 'function'
- ? isPersonalCustomShiftCode(it.code, elId)
- : (!CORE_SHIFT_KEYS.includes(it.code) && !WORK_SHIFT_CODES.includes(it.code) && it.code !== 'F' && !isAbsenceScheduleCode(it.code))
- );
+ const dayAlreadyHasDiurno = existingBase.some((it) => it.code === 'DIURNO');
+ const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
 
  if (isDiurnoCode) {
  updatedList = [
- ...preservedPersonalCustom,
  {
  code: 'DIURNO',
  swapped: false,
  note: 'Alteração manual no dia',
  isManual: true
- }
+ },
+ ...preservedPersonalCustom
  ];
  showToast(`Turno ${getShiftConfig('DIURNO').code} aplicado.`);
- } else if (dayAlreadyHasDiurno && !isPersonalCustom) {
- const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
- updatedList = isOffOrAbsence
- ? [
- ...preservedPersonalCustom,
- { code, swapped: false, note: 'Alteração manual no dia', isManual: true }
- ]
- : [
- ...preservedPersonalCustom,
- { code, swapped: false, note: 'Alteração manual no dia', isManual: true }
- ];
-
- const workCandidateCodes = updatedList
+ } else if (dayAlreadyHasDiurno) {
+ const candidateBase = [{ code, swapped: false, note: 'Alteração manual no dia', isManual: true }];
+ const workCandidateCodes = candidateBase
  .map((it) => String(it.code || '').trim().toUpperCase())
  .filter((c) => WORK_SHIFT_CODES.includes(c));
  if (!isOffOrAbsence && wouldCauseThreeConsecutiveShifts(elId, dateISO, workCandidateCodes)) {
  showToast('Não é permitido fazer 3 turnos seguidos nem combinação incompatível.');
  return;
  }
+ updatedList = [...candidateBase, ...preservedPersonalCustom];
  showToast(`Turno ${getShiftConfig(code).code} aplicado (substituiu o Diurno).`);
- } else if (isPersonalCustom) {
- updatedList = [
- ...existing,
- {
- code,
- swapped: false,
- note: 'Alteração manual no dia',
- isManual: true
- }
- ];
- showToast(`Turno ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
  } else {
- const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
  if (isOffOrAbsence) {
  updatedList = [
- ...preservedPersonalCustom,
  {
  code,
  swapped: false,
  note: 'Alteração manual no dia',
  isManual: true
- }
+ },
+ ...preservedPersonalCustom
  ];
  } else {
- const baseList = existing.filter(
+ const baseList = existingBase.filter(
  (it) => it.code !== 'F' && !isAbsenceScheduleCode(it.code)
  );
  updatedList = [
@@ -384,7 +406,8 @@
  swapped: baseList.length > 0,
  note: 'Alteração manual no dia',
  isManual: true
- }
+ },
+ ...preservedPersonalCustom
  ];
  }
 
@@ -406,9 +429,11 @@
  }
  }
 
- const prevSnap = snapshotCalendarDiffState(appState);
  appState.manualOverrides[manualKey] = updatedList;
  saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') {
+ flushPendingAppsScriptSync();
+ }
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  });
@@ -856,8 +881,14 @@
  if (resetBtn) {
  resetBtn.addEventListener('click', () => {
  const prevSnap = snapshotCalendarDiffState(appState);
+ if (typeof window.recordDeletedEntity === 'function') {
+ window.recordDeletedEntity('manualOverride', manualKey);
+ }
  delete appState.manualOverrides[manualKey];
  saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') {
+ flushPendingAppsScriptSync();
+ }
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  showToast('Turno original reposto.');
