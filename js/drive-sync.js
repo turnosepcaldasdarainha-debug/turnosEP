@@ -467,11 +467,6 @@
         );
 
         const mergedDelManual = mergeDeletedRecords(lMeta.deletedManualOverrides, rMeta.deletedManualOverrides);
-        Object.keys(mergedManual).forEach((k) => {
-          if (k.endsWith(suffix)) {
-            delete mergedDelManual[k];
-          }
-        });
         Object.keys(manualMerged.merged).forEach((k) => {
           const delTs = Number(mergedDelManual[k] || 0) || 0;
           const itemTs = Number(manualMerged.mergedTs[k] || 0) || 0;
@@ -1027,6 +1022,11 @@
         const mergedDelSchedules = mergeDeletedRecords(lMeta.deletedSchedules, rMeta.deletedSchedules);
         const mergedDelSwaps = mergeDeletedRecords(lMeta.deletedSwaps, rMeta.deletedSwaps);
         const mergedDelManual = mergeDeletedRecords(lMeta.deletedManualOverrides, rMeta.deletedManualOverrides);
+        Object.keys(mergedManual).forEach((k) => {
+          if (k.endsWith(suffix)) {
+            delete mergedDelManual[k];
+          }
+        });
 
         const filterNotDeleted = (arr, delMap) => (Array.isArray(arr) ? arr : []).filter((item) => {
           if (!item || item.id === undefined || item.id === null) return false;
