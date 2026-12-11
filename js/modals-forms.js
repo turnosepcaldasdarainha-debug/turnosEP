@@ -140,14 +140,14 @@
                 <div>
                   <label for="qeSwapEl1" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento que pede a Troca</label>
                   <select id="qeSwapEl1" ${!isAdmin() ? 'disabled' : ''}
-                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold disabled:opacity-75">
+                    class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold disabled:opacity-75">
                     ${requesterElOptions}
                   </select>
                 </div>
                 <div>
                   <label for="qeSwapShift1" class="block text-[11px] font-semibold text-slate-300 mb-1">Turno do Elemento que pede a Troca</label>
                   <select id="qeSwapShift1"
-                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
+                    class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
                     ${reqShiftOptionsHtml}
                   </select>
                 </div>
@@ -158,7 +158,7 @@
                 <div>
                   <label for="qeSwapEl2" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento que faz o Turno</label>
                   <select id="qeSwapEl2"
-                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
+                    class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
                     <option value="">-- Selecione o Elemento que faz o Turno --</option>
                   </select>
                 </div>
@@ -166,7 +166,7 @@
                 <div>
                   <label for="qeSwapShift2" class="block text-[11px] font-semibold text-slate-300 mb-1">Turno que o elemento faz no dia da destroca</label>
                   <select id="qeSwapShift2"
-                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
+                    class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
                     <option value="">-- Selecione a Data de Destroca e o Elemento --</option>
                   </select>
                 </div>
@@ -196,7 +196,7 @@
         body.innerHTML = `
           <div>
             <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento</label>
-            <select id="quickEditElSelect" ${!isAdmin() ? 'disabled' : ''} class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold disabled:opacity-70">
+            <select id="quickEditElSelect" ${!isAdmin() ? 'disabled' : ''} class="w-full min-w-0 max-w-full truncate bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold disabled:opacity-70">
               ${elOptions}
             </select>
           </div>
@@ -1961,7 +1961,7 @@
       const cycleSel = document.getElementById('scheduleStartCycleSelect');
       if (!cycleSel) return;
       const diurnoCfg = getShiftConfig('DIURNO');
-      const diurnoHours = diurnoCfg.hours ? ` — ${diurnoCfg.hours}` : '';
+      const diurnoHours = diurnoCfg.hours ? ` (${diurnoCfg.hours})` : '';
       const ferCfg = getShiftConfig('FER');
       const ferHours = ferCfg.hours ? ` — ${ferCfg.hours}` : '';
       const fltCfg = getShiftConfig('FLT');
@@ -1974,7 +1974,7 @@
         <option value="3">4.º Dia: ${getShiftConfig('T2').code} — ${getShiftConfig('T2').hours || '08:00 - 19:00'}</option>
         <option value="4">5.º Dia: ${getShiftConfig('T3').code} — ${getShiftConfig('T3').hours || '16:00 - 00:00'}</option>
         <option value="5">6.º Dia: ${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})</option>
-        <option value="DIURNO">${diurnoCfg.label || 'Diurno'} (${diurnoCfg.code})${diurnoHours} • Seg a Sex (Fins-de-semana/Feriados: Folga)</option>
+        <option value="DIURNO">${diurnoCfg.label || 'Diurno'} (${diurnoCfg.code})${diurnoHours} • Seg a Sex (Fim-sem./Fer.: Folga)</option>
         <option value="FER">${ferCfg.label || 'Férias'} (${ferCfg.code})${ferHours}</option>
         <option value="FLT">${fltCfg.label || 'Falta'} (${fltCfg.code})${fltHours}</option>
       `;
@@ -3095,7 +3095,7 @@
         btn12.className = 'p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-left transition';
         btn12.querySelector('div').className = 'font-extrabold text-slate-200 text-xs';
         elevWrap.classList.remove('hidden');
-        expBox.innerHTML = `<strong>Trocas 2/4 (Ciclo de 6 dias + 7.º dia):</strong> Atualiza o calendário substituindo a escala lançada neste intervalo. Bloqueia datas coincidentes com outras Trocas Certas (Trocas Normais podem sobrepor).`;
+        expBox.innerHTML = `<strong>Trocas 2/4 (Ciclo de 6 dias):</strong> Atualiza o calendário substituindo a escala lançada neste intervalo. Os dias a verde indicam o fim dos ciclos de 6 dias, mas pode escolher outro dia posterior válido.`;
       }
       updateSwapButtonsDisabledState();
     }
@@ -4018,7 +4018,11 @@
         return;
       }
       if (!isCertasEndDateEligible(startDate, endDate)) {
-        showToast('Escolha apenas um dia verde elegível no Mini-Calendário para a Data Final.');
+        showToast(
+          activeCertasSubType === '2_4'
+            ? 'Esta Data Final tem conflito (Férias, Falta, Troca sobreposta ou sem escala).'
+            : 'Escolha apenas um dia verde elegível no Mini-Calendário para a Data Final.'
+        );
         return;
       }
       if (!elA || !elB || !elC || new Set([elA, elB, elC]).size < 3) {

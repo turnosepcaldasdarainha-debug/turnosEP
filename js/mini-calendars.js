@@ -584,36 +584,56 @@
         }
       }
 
-      // Verifica se todos os dias no intervalo [startISO, endISO] estão livres de conflitos e com escalas válidas para os 3 elementos
-      function isCertasRangeCleanForTrio(prefId, startISO, endISO) {
-        if (!prefId || !startISO || !endISO || endISO <= startISO) return false;
-        const startCheck = checkCertasEligibilityForPreferredOnDate(prefId, startISO, startISO);
-        if (!startCheck.ok) return false;
-
-        // Identifica os 3 elementos (preferencial + os 2 parceiros do dia inicial, ou os selecionados em A/B/C se válidos)
-        const selA = Number(document.getElementById('swapElA')?.value || 0);
-        const selB = Number(document.getElementById('swapElB')?.value || 0);
-        const selC = Number(document.getElementById('swapElC')?.value || 0);
-        let trioIds = [];
-        if (selA > 0 && selB > 0 && selC > 0 && new Set([selA, selB, selC]).size === 3 && [selA, selB, selC].includes(prefId)) {
-          trioIds = [selA, selB, selC];
-        } else {
-          trioIds = [prefId, ...startCheck.partners.map((p) => Number(p.el.id))];
-        }
-
-        const allowedNormalCodes = getCertasCompatibleNormalCodes(activeCertasSubType);
+      function isMemberRangeCleanForCertas(memberId, startISO, endISO, allowedNormalCodes) {
         const totalDays = diffDays(startISO, endISO);
         for (let offset = 0; offset <= totalDays; offset++) {
           const curISO = addDaysISO(startISO, offset);
-          for (const memberId of trioIds) {
-            if (hasCertaSwapInRangeForElement(memberId, curISO, curISO)) return false;
-            if (hasNormalSwapOnDateOrRangeForElement(memberId, curISO, curISO, allowedNormalCodes)) return false;
-            const abs = getAbsenceScheduleOnDate(memberId, curISO);
-            if (abs && abs.code !== 'F') return false;
-            if (!hasScheduleOrFolgaForCertasOnDate(memberId, curISO)) return false;
-          }
+          if (hasCertaSwapInRangeForElement(memberId, curISO, curISO)) return false;
+          if (hasNormalSwapOnDateOrRangeForElement(memberId, curISO, curISO, allowedNormalCodes)) return false;
+          const abs = getAbsenceScheduleOnDate(memberId, curISO);
+          if (abs && abs.code !== 'F') return false;
+          if (!hasScheduleOrFolgaForCertasOnDate(memberId, curISO)) return false;
         }
         return true;
+      }
+
+      // Verifica se todos os dias no intervalo [startISO, endISO] estão livres de conflitos e com escalas válidas para os 3 elementos
+      function isCertasRangeCleanForTrio(prefId, startISO, endISO) {
+        if (!startISO || !endISO || endISO <= startISO) return false;
+
+        const selA = Number(document.getElementById('swapElA')?.value || 0);
+        const selB = Number(document.getElementById('swapElB')?.value || 0);
+        const selC = Number(document.getElementById('swapElC')?.value || 0);
+        const allowedNormalCodes = getCertasCompatibleNormalCodes(activeCertasSubType);
+
+        if (selA > 0 && selB > 0 && selC > 0 && new Set([selA, selB, selC]).size === 3) {
+          return [selA, selB, selC].every((memberId) =>
+            isMemberRangeCleanForCertas(memberId, startISO, endISO, allowedNormalCodes)
+          );
+        }
+
+        if (!prefId) return false;
+        const startCheck = checkCertasEligibilityForPreferredOnDate(prefId, startISO, startISO);
+        if (!startCheck.ok) return false;
+        if (!isMemberRangeCleanForCertas(prefId, startISO, endISO, allowedNormalCodes)) return false;
+
+        const chosenPartialIds = [selA, selB, selC].filter((id) => id > 0 && id !== prefId);
+        const filterGroupByChosen = (group) => {
+          const matching = group.filter((p) => chosenPartialIds.includes(Number(p.el.id)));
+          return matching.length > 0 ? matching : group;
+        };
+
+        const g1Candidates = filterGroupByChosen(startCheck.allGroup1 || [startCheck.partners[0]]);
+        const g2Candidates = filterGroupByChosen(startCheck.allGroup2 || [startCheck.partners[1]]);
+
+        const hasCleanG1 = g1Candidates.some((p) =>
+          p && isMemberRangeCleanForCertas(Number(p.el.id), startISO, endISO, allowedNormalCodes)
+        );
+        const hasCleanG2 = g2Candidates.some((p) =>
+          p && isMemberRangeCleanForCertas(Number(p.el.id), startISO, endISO, allowedNormalCodes)
+        );
+
+        return hasCleanG1 && hasCleanG2;
       }
 
       function isCertasEndDateEligible(startISO, candidateEndISO, prefId = null) {
@@ -626,19 +646,26 @@
           // Trocas 1/2: blocos de 2 dias (termina no 2.º dia, 4.º dia, 6.º dia, etc.)
           if (totalDays % 2 !== 0) return false;
         } else if (activeCertasSubType === '2_4') {
-          // Trocas 2/4: ciclos de 6 dias (termina sempre no 6.º dia de cada ciclo)
-          if (totalDays % 6 !== 0) return false;
+          // Trocas 2/4: permite os ciclos de 6 dias (a verde) e também qualquer outro dia posterior válido
         } else {
           return false;
         }
 
         const resolvedPrefId = Number(prefId || (getPreferredElementForCertas() && getPreferredElementForCertas().id) || 0);
-        if (!resolvedPrefId) return false;
-
         return isCertasRangeCleanForTrio(resolvedPrefId, startISO, candidateEndISO);
       }
+
+      function isCertasCycleEndGreen(startISO, candidateEndISO, prefId = null) {
+        if (!isCertasEndDateEligible(startISO, candidateEndISO, prefId)) return false;
+        const totalDays = diffDays(startISO, candidateEndISO) + 1;
+        if (activeCertasSubType === '1_2') return totalDays % 2 === 0;
+        if (activeCertasSubType === '2_4') return totalDays % 6 === 0;
+        return false;
+      }
+
       window.isCertasEndDateEligible = isCertasEndDateEligible;
       window.IsCertasEndDataEligible = isCertasEndDateEligible;
+      window.isCertasCycleEndGreen = isCertasCycleEndGreen;
 
       function renderCertasEndMiniCalendar() {
         const container = document.getElementById('menuSwapEndMiniCalContainer');
@@ -674,7 +701,7 @@
         const startOffset = (firstDay.getDay() + 6) % 7;
         const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
 
-        let eligibleEndCount = 0;
+        let cycleGreenCount = 0;
         let cellsHtml = '';
         for (let i = 0; i < startOffset; i++) {
           cellsHtml += `<div class="h-8"></div>`;
@@ -685,35 +712,43 @@
           const isStartDay = Boolean(startISO && dateISO === startISO);
           const isPosterior = Boolean(startISO && dateISO > startISO);
 
-          const isEligibleEnd = isPosterior ? isCertasEndDateEligible(startISO, dateISO, prefId) : false;
-          if (isEligibleEnd) eligibleEndCount++;
+          const canSelectEnd = isPosterior ? isCertasEndDateEligible(startISO, dateISO, prefId) : false;
+          const isCycleGreen = isPosterior ? isCertasCycleEndGreen(startISO, dateISO, prefId) : false;
+          if (isCycleGreen) cycleGreenCount++;
 
-          const isSelected = Boolean(selectedEndISO && dateISO === selectedEndISO && isEligibleEnd);
+          const isSelected = Boolean(selectedEndISO && dateISO === selectedEndISO && canSelectEnd);
 
           let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight transition ';
           if (isSelected) {
             cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow';
           } else if (isStartDay) {
             cls += 'bg-amber-400 text-slate-950 font-extrabold ring-1 ring-amber-200 cursor-not-allowed';
-          } else if (isEligibleEnd) {
+          } else if (isCycleGreen) {
             cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+          } else if (canSelectEnd) {
+            cls += 'bg-slate-900/90 hover:bg-slate-800 text-slate-100 font-bold border border-slate-700 hover:border-sky-400/60 cursor-pointer';
           } else {
             cls += 'bg-slate-900/50 text-slate-600 cursor-not-allowed';
           }
 
+          const totalDaysSpan = isPosterior ? diffDays(startISO, dateISO) + 1 : 0;
           const titleAttr = !startISO
             ? 'Selecione primeiro a Data Inicial (dia verde)'
             : (isStartDay
               ? `Data Inicial (${formatDatePT(startISO)}) — escolha um dia posterior`
-              : (isEligibleEnd
-                ? `Definir Data Final: ${formatDatePT(dateISO)}`
-                : (isPosterior
-                  ? (activeCertasSubType === '1_2'
-                      ? 'Indisponível (Trocas 1/2 terminam a cada 2 dias, sem Férias/Falta/sem escala)'
-                      : 'Indisponível (Trocas 2/4 terminam no 6.º dia de cada ciclo, sem Férias/Falta/sem escala)')
-                  : 'Indisponível (tem de ser posterior à Data Inicial)')));
+              : (isCycleGreen
+                ? (activeCertasSubType === '2_4'
+                    ? `Definir Data Final (fim de ciclo de 6 dias): ${formatDatePT(dateISO)}`
+                    : `Definir Data Final: ${formatDatePT(dateISO)}`)
+                : (canSelectEnd
+                  ? `Definir Data Final (dia fora do ciclo de 6 dias — ${totalDaysSpan} dias): ${formatDatePT(dateISO)}`
+                  : (isPosterior
+                    ? (activeCertasSubType === '1_2'
+                        ? 'Indisponível (Trocas 1/2 terminam a cada 2 dias, sem Férias/Falta/sem escala)'
+                        : 'Indisponível (existem Férias, Falta, Troca sobreposta ou falta de escala até este dia)')
+                    : 'Indisponível (tem de ser posterior à Data Inicial)'))));
 
-          cellsHtml += `<button type="button" data-date="${dateISO}" data-can-end="${isEligibleEnd ? '1' : '0'}" title="${titleAttr.replace(/"/g, '&quot;')}" class="certas-end-mini-day ${cls}">
+          cellsHtml += `<button type="button" data-date="${dateISO}" data-can-end="${canSelectEnd ? '1' : '0'}" title="${titleAttr.replace(/"/g, '&quot;')}" class="certas-end-mini-day ${cls}">
             <span>${d}</span>
             ${isStartDay ? '<span class="text-[7px] font-black uppercase">Início</span>' : ''}
           </button>`;
@@ -730,12 +765,23 @@
               { label: '+2 Ciclos (12d)', iso: addDaysISO(startISO, 11) },
               { label: '+4 Ciclos (24d)', iso: addDaysISO(startISO, 23) }
             ]);
-        const quickChipsHtml = !startISO ? '' : rawChips.filter((q) => isCertasEndDateEligible(startISO, q.iso, prefId)).map((q) => `
+        const quickChipsHtml = !startISO ? '' : rawChips.filter((q) => isCertasCycleEndGreen(startISO, q.iso, prefId)).map((q) => `
           <button type="button" data-quick-end="${q.iso}"
             class="certas-end-quick-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/40 border border-slate-600 hover:border-sky-400 text-[9px] font-bold text-sky-200 transition">
             ${q.label} (${formatDatePT(q.iso).slice(0, 5)})
           </button>
         `).join('');
+
+        const legendHtml = activeCertasSubType === '2_4'
+          ? `<span class="inline-flex items-center flex-wrap gap-1">
+               <span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Início
+               <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block ml-1"></span> Ciclo 6d (${cycleGreenCount})
+               <span class="w-2.5 h-2.5 rounded-xs bg-slate-900 border border-slate-600 inline-block ml-1"></span> Outro dia válido
+             </span>`
+          : `<span class="inline-flex items-center gap-1">
+               <span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Início
+               <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block ml-1.5"></span> Dias finais elegíveis (${cycleGreenCount})
+             </span>`;
 
         container.innerHTML = `
           <div class="bg-slate-950/95 border border-sky-500/45 rounded-xl p-2.5 space-y-1.5">
@@ -754,10 +800,7 @@
               ${cellsHtml}
             </div>
             <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
-              <span class="inline-flex items-center gap-1">
-                <span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Início
-                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block ml-1.5"></span> Dias finais elegíveis (${eligibleEndCount})
-              </span>
+              ${legendHtml}
               <div class="flex items-center gap-1">
                 <button type="button" class="certas-end-cal-back-start px-1.5 py-0.5 rounded bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold">📅 Data Inicial</button>
                 <button type="button" class="certas-end-cal-close px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">Fechar</button>
@@ -1207,7 +1250,11 @@
               showToast('A Data Final deve ser um dia posterior à Data Inicial.');
               e.target.value = '';
             } else if (!isCertasEndDateEligible(startInp.value, e.target.value)) {
-              showToast('A Data Final tem de ser um dia verde elegível no Mini-Calendário.');
+              showToast(
+                activeCertasSubType === '2_4'
+                  ? 'Esta Data Final tem conflito (Férias, Falta, Troca sobreposta ou sem escala).'
+                  : 'A Data Final tem de ser um dia verde elegível no Mini-Calendário.'
+              );
               e.target.value = '';
             }
           }

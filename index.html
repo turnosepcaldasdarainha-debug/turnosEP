@@ -11,13 +11,26 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v8.16.32)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v8.18.38)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/app.css" />
+  <style>
+    /* Impede que seletores e datas dentro de modais ultrapassem a largura do ecrã móvel */
+    [id$="Modal"] select,
+    [id$="Modal"] input[type="date"],
+    [id$="Dialog"] select {
+      min-width: 0;
+      max-width: 100%;
+      text-overflow: ellipsis;
+    }
+    [id$="Modal"] .grid > div {
+      min-width: 0;
+    }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
 
@@ -154,7 +167,7 @@
             </button>
           </div>
           <select id="adminNotifElementSelect" aria-label="Elevador de Elementos nas Notificações"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400">
+            class="w-full min-w-0 max-w-full truncate bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400">
           </select>
         </div>
         <div class="relative">
@@ -164,7 +177,7 @@
             class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
         </div>
       </div>
-      <div id="notificationsHistoryModalBody" class="p-4 overflow-y-auto space-y-2.5 text-xs sm:text-sm"></div>
+      <div id="notificationsHistoryModalBody" class="p-4 overflow-y-auto overflow-x-hidden space-y-2.5 text-xs sm:text-sm"></div>
     </div>
   </div>
 
@@ -410,7 +423,7 @@
         <button id="btnCloseElementsModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
       </div>
 
-      <div id="elementsModalScrollBody" class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
+      <div id="elementsModalScrollBody" class="p-4 overflow-y-auto overflow-x-hidden space-y-4 text-xs sm:text-sm">
         <!-- Secção Exclusiva Nível 1: Procura em cima + Elevador de Elementos -->
         <div id="adminElementsTopSearchSection" class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -421,7 +434,7 @@
             <input id="elSearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Procurar por Nome, Nr. Escala ou SRH..."
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
             <select id="elQuickPickSelect" aria-label="Elevador de Elementos"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500">
+              class="w-full min-w-0 max-w-full truncate bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500">
               <option value="">-- Elevador: escolher elemento --</option>
             </select>
           </div>
@@ -525,9 +538,9 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/80 rounded-xl px-2.5 py-1.5">
+          <div class="flex items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/80 rounded-xl px-2.5 py-1.5 min-w-0">
             <label for="elementsSortSelect" class="text-[11px] font-semibold text-slate-300 shrink-0">Ordenar por:</label>
-            <select id="elementsSortSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-100 focus:outline-none focus:border-emerald-500">
+            <select id="elementsSortSelect" class="flex-1 min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-100 focus:outline-none focus:border-emerald-500">
               <option value="scaleNum">Nr. Escala (Ordem Numérica)</option>
               <option value="alpha">Ordem Alfabética (Nome)</option>
               <option value="category">Categoria (Hierarquia + Nr. Escala)</option>
@@ -559,7 +572,7 @@
               class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <select id="scheduleFilterElementSelect" aria-label="Filtrar Elemento na Escala" class="flex-1 min-w-[130px] bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-500"></select>
+            <select id="scheduleFilterElementSelect" aria-label="Filtrar Elemento na Escala" class="flex-1 min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-500"></select>
             <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-700 shrink-0">
               <button id="btnScheduleFilterIndividual" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Individual</button>
               <button id="btnScheduleFilterAll" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Todos</button>
@@ -568,29 +581,29 @@
         </div>
       </div>
 
-      <div class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
-        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
-          <div id="scheduleEditBanner" class="hidden flex items-center justify-between bg-indigo-500/15 border border-indigo-400/40 rounded-xl px-3 py-1.5">
-            <span id="scheduleEditTitle" class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">A editar escala atribuída</span>
-            <button id="btnCancelEditSchedule" type="button" class="text-xs text-slate-300 hover:text-white underline font-semibold">Cancelar edição</button>
+      <div class="p-4 overflow-y-auto overflow-x-hidden space-y-4 text-xs sm:text-sm">
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3 min-w-0">
+          <div id="scheduleEditBanner" class="hidden flex items-center justify-between gap-2 bg-indigo-500/15 border border-indigo-400/40 rounded-xl px-3 py-1.5">
+            <span id="scheduleEditTitle" class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider truncate">A editar escala atribuída</span>
+            <button id="btnCancelEditSchedule" type="button" class="text-xs text-slate-300 hover:text-white underline font-semibold shrink-0">Cancelar edição</button>
           </div>
           <input type="hidden" id="editScheduleId" value="" />
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
+            <div class="min-w-0">
               <div class="flex items-center justify-between gap-1 mb-1">
                 <label class="block text-[11px] font-semibold text-slate-300">1. Data Inicial</label>
                 <button id="btnToggleScheduleStartMiniCal" type="button" title="Escolher Data Inicial num Mini-Calendário"
-                  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300 transition">
+                  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300 transition shrink-0">
                   📅 Mini-Calendário
                 </button>
               </div>
               <input id="scheduleStartDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div>
+            <div class="min-w-0">
               <div class="flex items-center justify-between gap-1 mb-1">
                 <label class="block text-[11px] font-semibold text-slate-300">2. Data Final <span class="text-slate-400 font-normal">(opcional / 3 anos)</span></label>
-                <div class="flex items-center gap-1">
+                <div class="flex items-center gap-1 shrink-0">
                   <button id="btnToggleScheduleEndMiniCal" type="button" title="Escolher Data Final opcional num Mini-Calendário"
                     class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-sky-300 transition">
                     📅 Mini-Calendário
@@ -608,28 +621,28 @@
           <div id="scheduleEndMiniCalContainer" class="hidden"></div>
 
           <!-- Elevador de Turnos para a Data Inicial -->
-          <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
+          <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3 space-y-2 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-1">
               <label class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">3. Elevador — Turno na Data Inicial</label>
               <span class="text-[11px] text-slate-400">Rotação automática de 6 dias até à Data Final</span>
             </div>
 
-            <div class="flex items-center gap-2">
-              <button id="btnElevatorUp" type="button" aria-label="Turno anterior no ciclo" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-white active:scale-95">
+            <div class="flex items-center gap-2 w-full min-w-0">
+              <button id="btnElevatorUp" type="button" aria-label="Turno anterior no ciclo" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-white active:scale-95 shrink-0">
                 ▲
               </button>
-              <select id="scheduleStartCycleSelect" class="flex-1 bg-slate-950 border border-indigo-500/50 rounded-xl px-3 py-2.5 text-sm font-extrabold text-center text-white">
+              <select id="scheduleStartCycleSelect" class="flex-1 min-w-0 w-full truncate bg-slate-950 border border-indigo-500/50 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm font-extrabold text-center text-white">
                 <option value="0">1.º Dia: T0 — 00:00 - 08:00</option>
                 <option value="1">2.º Dia: Folga (F)</option>
                 <option value="2">3.º Dia: T1 — 08:00 - 16:00</option>
                 <option value="3">4.º Dia: T2 — 08:00 - 19:00</option>
                 <option value="4">5.º Dia: T3 — 16:00 - 00:00</option>
                 <option value="5">6.º Dia: Folga (F)</option>
-                <option value="DIURNO">Diurno (Dia) — Seg a Sex (Sáb, Dom e Feriados: Folga)</option>
+                <option value="DIURNO">Diurno (Dia) — Seg a Sex (Fim-sem./Fer.: Folga)</option>
                 <option value="FER">Férias (FER) — 00:00-23:59</option>
                 <option value="FLT">Falta (FLT) — 00:00-23:59</option>
               </select>
-              <button id="btnElevatorDown" type="button" aria-label="Próximo turno no ciclo" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-white active:scale-95">
+              <button id="btnElevatorDown" type="button" aria-label="Próximo turno no ciclo" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-white active:scale-95 shrink-0">
                 ▼
               </button>
             </div>
@@ -661,7 +674,7 @@
           <button id="btnCloseSwapsModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 bg-slate-800/70 border border-slate-700 rounded-xl p-1.5">
-          <select id="swapsFilterElementSelect" aria-label="Filtrar Elemento nas Trocas" class="flex-1 min-w-[130px] bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-amber-500"></select>
+          <select id="swapsFilterElementSelect" aria-label="Filtrar Elemento nas Trocas" class="flex-1 min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-amber-500"></select>
           <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-700 shrink-0">
             <button id="btnSwapsFilterIndividual" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Individual</button>
             <button id="btnSwapsFilterAll" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Todos</button>
@@ -669,7 +682,7 @@
         </div>
       </div>
 
-      <div class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
+      <div class="p-4 overflow-y-auto overflow-x-hidden space-y-4 text-xs sm:text-sm">
         <!-- Escolha Principal: Trocas Normais vs Trocas Certas -->
         <div class="grid grid-cols-2 gap-2">
           <button id="btnCategoryNormal" type="button" class="p-3 rounded-2xl border-2 border-amber-400 bg-amber-500/15 text-left transition">
@@ -701,7 +714,7 @@
           <!-- Elevador exclusivo para Trocas 2/4 -->
           <div id="elevador24Wrapper" class="hidden">
             <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elevador de Turnos (Trocas 2/4)</label>
-            <select id="swap24Elevador" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold">
+            <select id="swap24Elevador" class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold">
               <option value="16-00">A inicia no Turno 3 (16-00) — Troca T3 e T0</option>
               <option value="08-16">A inicia no Turno 1 (08-16) — Troca T1 e T2</option>
               <option value="00-08">Modo 00-08 (Paralelo e Espelhado 16-00 / 00-08)</option>
@@ -746,11 +759,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento 1 (pede troca de turno)</label>
-              <select id="normalEl1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
+              <select id="normalEl1" class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Turno do Elemento 1</label>
-              <select id="normalShiftCode1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
+              <select id="normalShiftCode1" class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
             </div>
           </div>
 
@@ -762,11 +775,11 @@
           <div id="normalWithDestrocaFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento 2 (Assume o turno do El. 1)</label>
-              <select id="normalEl2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
+              <select id="normalEl2" class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Turno a Trocar</label>
-              <select id="normalShiftCode2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
+              <select id="normalShiftCode2" class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
             </div>
           </div>
 
@@ -795,15 +808,15 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento A</label>
-              <select id="swapElA" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
+              <select id="swapElA" class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento B</label>
-              <select id="swapElB" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
+              <select id="swapElB" class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento C</label>
-              <select id="swapElC" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
+              <select id="swapElC" class="w-full min-w-0 max-w-full truncate bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
             </div>
           </div>
 
@@ -1001,7 +1014,7 @@
 
           <div>
             <label for="guestInputPreferredEl" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento Preferencial</label>
-            <select id="guestInputPreferredEl" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
+            <select id="guestInputPreferredEl" class="w-full min-w-0 max-w-full truncate bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
             </select>
             <p class="text-[10px] text-slate-400 mt-1">
               Se deixar vazio ("Sem Elemento Preferencial"), este convidado poderá visualizar as Escalas e Trocas dos outros Elementos.
@@ -1042,7 +1055,7 @@
             <input id="guestSearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Procurar por Nome, Email, Ref. ou Notas..."
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-purple-500" />
             <select id="guestQuickPickSelect" aria-label="Elevador de Convidados"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-purple-500">
+              class="w-full min-w-0 max-w-full truncate bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-purple-500">
               <option value="">-- Elevador: escolher convidado --</option>
             </select>
           </div>
@@ -1213,14 +1226,14 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=8.16.32"></script>
-  <script src="./js/shifts-engine.js?v=8.16.32"></script>
-  <script src="./js/auth-notifications.js?v=8.16.32"></script>
-  <script src="./js/drive-sync.js?v=8.16.32"></script>
-  <script src="./js/pdf-exports.js?v=8.16.32"></script>
-  <script src="./js/calendar-views.js?v=8.16.32"></script>
-  <script src="./js/modals-forms.js?v=8.16.32"></script>
-  <script src="./js/mini-calendars.js?v=8.16.32"></script>
+  <script src="./js/state.js?v=8.18.38"></script>
+  <script src="./js/shifts-engine.js?v=8.18.38"></script>
+  <script src="./js/auth-notifications.js?v=8.18.38"></script>
+  <script src="./js/drive-sync.js?v=8.18.38"></script>
+  <script src="./js/pdf-exports.js?v=8.18.38"></script>
+  <script src="./js/calendar-views.js?v=8.18.38"></script>
+  <script src="./js/modals-forms.js?v=8.18.38"></script>
+  <script src="./js/mini-calendars.js?v=8.18.38"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;

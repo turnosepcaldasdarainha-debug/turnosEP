@@ -2217,7 +2217,7 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       <input type="date" data-id="${r.id}" class="notif-destroca-date bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
-                      <select data-id="${r.id}" class="notif-destroca-shift bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
+                      <select data-id="${r.id}" class="notif-destroca-shift min-w-0 max-w-full truncate bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
                         <option value="">Sem destroca / definir depois</option>
                       </select>
                     </div>
@@ -2287,7 +2287,7 @@
                     <div class="edit-my-destroca-panel hidden space-y-1.5 pt-1 border-t border-slate-800">
                       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         <input type="date" data-id="${r.id}" value="${visualMyDestrocaDate}" class="edit-destroca-date bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
-                        <select data-id="${r.id}" data-initial-shift="${currentMyDestrocaShift}" class="edit-destroca-shift bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
+                        <select data-id="${r.id}" data-initial-shift="${currentMyDestrocaShift}" class="edit-destroca-shift min-w-0 max-w-full truncate bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
                           <option value="">Sem destroca / definir depois</option>
                         </select>
                       </div>
