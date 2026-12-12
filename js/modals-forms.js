@@ -906,12 +906,29 @@
 
  /* ==================== MODAL DETALHE DO DIA ==================== */
 
+ function autoResizeNoteTextarea(el) {
+ if (!el) return;
+ el.style.height = 'auto';
+ el.style.height = `${el.scrollHeight}px`;
+ }
+ window.autoResizeNoteTextarea = autoResizeNoteTextarea;
+
+ function autoResizeNoteTextareas(root = document) {
+ root.querySelectorAll('textarea.day-note-input, textarea.modal-note-input').forEach(autoResizeNoteTextarea);
+ }
+ window.autoResizeNoteTextareas = autoResizeNoteTextareas;
+
  function buildElementNotesHTML(dateISO, el, items, modePrefix = 'modal') {
  const firstName = getFirstAndLastName(el.name);
  const safeNameAttr = `turnos_obs_${modePrefix}_${el.id}_${String(dateISO).replace(/-/g, '')}`;
+ const escapeTextarea = (str) => String(str || '')
+ .replace(/&/g, '&amp;')
+ .replace(/</g, '&lt;')
+ .replace(/>/g, '&gt;');
  const nonCredentialAttrs =
- `type="text" name="${safeNameAttr}" autocomplete="off" autocorrect="off" ` +
- `autocapitalize="sentences" spellcheck="true" data-lpignore="true" data-form-type="other"`;
+ `rows="1" name="${safeNameAttr}" autocomplete="off" autocorrect="off" ` +
+ `autocapitalize="sentences" spellcheck="true" data-lpignore="true" data-form-type="other" ` +
+ `oninput="if(window.autoResizeNoteTextarea)window.autoResizeNoteTextarea(this);"`;
 
  if (items.length > 1) {
  const legacyNote = getNote(dateISO, el.id, '');
@@ -920,12 +937,12 @@
  const cfg = getShiftConfig(it.code);
  const existingShiftNote = getShiftNoteOnly(dateISO, el.id, shiftKey) || (idx === 0 ? legacyNote : '');
  return `
- <div class="flex items-center gap-2">
- <span class="inline-flex items-center justify-center font-extrabold rounded-md text-[10px] px-2 py-1 shrink-0 min-w-[38px]"
+ <div class="flex items-start gap-2">
+ <span class="inline-flex items-center justify-center font-extrabold rounded-md text-[10px] px-2 py-1.5 shrink-0 min-w-[38px]"
  style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}</span>
- <input ${nonCredentialAttrs} data-el="${el.id}" data-shift-key="${shiftKey}" value="${existingShiftNote.replace(/"/g, '&quot;')}"
+ <textarea ${nonCredentialAttrs} data-el="${el.id}" data-shift-key="${shiftKey}"
  placeholder="Nota para ${cfg.code}${cfg.hours ? ` (${cfg.hours})` : ''}..."
- class="${modePrefix}-note-input flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
+ class="${modePrefix}-note-input flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 leading-snug resize-none overflow-hidden focus:outline-none focus:border-sky-500">${escapeTextarea(existingShiftNote)}</textarea>
  <button type="button" data-el="${el.id}" data-shift-key="${shiftKey}"
  class="btn-${modePrefix}-save-note px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white shrink-0">OK</button>
  </div>
@@ -937,10 +954,10 @@
  const userNote = (singleShiftKey ? getShiftNoteOnly(dateISO, el.id, singleShiftKey) : '') || getNote(dateISO, el.id, '');
  const shiftHint = items.length === 1 ? ` (${getShiftConfig(items[0].code).code})` : '';
  return `
- <div class="flex gap-2">
- <input ${nonCredentialAttrs} data-el="${el.id}" data-shift-key="${singleShiftKey}" value="${userNote.replace(/"/g, '&quot;')}"
+ <div class="flex items-start gap-2">
+ <textarea ${nonCredentialAttrs} data-el="${el.id}" data-shift-key="${singleShiftKey}"
  placeholder="Nota para ${firstName}${shiftHint}..."
- class="${modePrefix}-note-input flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
+ class="${modePrefix}-note-input flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 leading-snug resize-none overflow-hidden focus:outline-none focus:border-sky-500">${escapeTextarea(userNote)}</textarea>
  <button type="button" data-el="${el.id}" data-shift-key="${singleShiftKey}"
  class="btn-${modePrefix}-save-note px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white shrink-0">OK</button>
  </div>
@@ -1069,6 +1086,7 @@
  }
 
  modal.classList.remove('hidden');
+ requestAnimationFrame(() => autoResizeNoteTextareas(body));
  }
 
  function closeDayModal() {

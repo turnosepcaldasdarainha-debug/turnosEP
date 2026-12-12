@@ -497,11 +497,19 @@
             ? 'bg-rose-950/20 border-rose-500/50'
             : 'bg-slate-900 border-slate-800');
 
+        const isWeekendNormal = !isToday && !holidayName && isWeekend;
+
         const headerBandClass = isToday
           ? 'bg-sky-500 text-slate-950 border-b border-sky-400'
           : (holidayName
             ? 'bg-rose-900/65 text-rose-100 border-b border-rose-500/45'
-            : 'bg-slate-800/95 text-slate-100 border-b border-slate-700/90');
+            : (isWeekendNormal
+              ? 'border-b'
+              : 'bg-slate-800/95 text-slate-100 border-b border-slate-700/90'));
+
+        const headerInlineStyle = isWeekendNormal
+          ? 'background-color:#ddd6fe;color:#800020;border-bottom-color:#c4b5fd;'
+          : '';
 
         card.className = `week-day-card border ${cardBgClass} rounded-2xl overflow-hidden cursor-pointer hover:bg-slate-800/70 transition`;
 
@@ -529,7 +537,7 @@
             const notePill = renderShiftNotePillHTML(hasItemNote, true);
             if (isCededCard) {
               const cededLabel = formatCededNormalCardText(it, true);
-              return `<span class="inline-flex items-center justify-between gap-1 font-extrabold text-[10px] px-2 py-0.5 leading-tight ${swapClass}"><span>${cededLabel}</span>${notePill}</span>`;
+              return `<span class="w-full flex items-center justify-between gap-1 text-left font-extrabold text-[10px] px-2 py-1 leading-tight ${swapClass}"><span class="text-left">${cededLabel}</span>${notePill}</span>`;
             }
             const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
             let swapText = '';
@@ -546,8 +554,8 @@
                 swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
               }
             }
-            return `<span class="inline-flex items-center justify-between gap-1 font-extrabold rounded-md text-[10px] px-1.5 py-0.5 leading-tight ${swapClass}"
-              style="background-color:${cfg.bg};color:${cfg.text};"><span>${cfg.code}${swapText}</span>${notePill}</span>`;
+            return `<span class="w-full flex items-center justify-between gap-1 text-left font-extrabold rounded-md text-[10px] px-2 py-1 leading-tight ${swapClass}"
+              style="background-color:${cfg.bg};color:${cfg.text};"><span class="text-left">${cfg.code}${swapText}</span>${notePill}</span>`;
           }).join('');
 
           if (appState.displayMode !== 'individual' && items.length > 0) {
@@ -560,20 +568,28 @@
           }
 
           return `
-            <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 flex-wrap">
-              <span class="text-[11px] font-bold text-slate-300">${getFirstAndLastName(el.name)}:</span>
-              ${items.length === 0 ? '<span class="text-[11px] text-slate-500">Sem escala</span>' : renderWeekShiftChips(items)}
-              ${note ? '<span class="text-amber-400 text-xs" title="Tem nota">📝</span>' : ''}
+            <div class="w-full bg-slate-800/90 border border-slate-700/80 rounded-xl px-2.5 py-2 flex items-center gap-2">
+              <div class="w-1/2 pr-1 min-w-0 flex items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-300 truncate">${getFirstAndLastName(el.name)}</span>
+                ${note ? '<span class="text-amber-400 text-xs shrink-0" title="Tem nota">📝</span>' : ''}
+              </div>
+              <div class="w-1/2 flex flex-col items-stretch gap-1">
+                ${items.length === 0 ? '<span class="text-[11px] text-slate-500">Sem escala</span>' : renderWeekShiftChips(items)}
+              </div>
             </div>
           `;
         }).join('');
 
         const weekdayLabelClass = isToday
           ? 'text-slate-950'
-          : (isWeekend ? 'text-amber-400/90' : '');
+          : (isWeekendNormal ? '' : (isWeekend ? 'text-amber-400/90' : ''));
+
+        const hintClass = isToday
+          ? 'text-slate-900 font-semibold'
+          : (isWeekendNormal ? 'opacity-80 font-semibold' : 'text-slate-400');
 
         card.innerHTML = `
-          <div class="flex items-center justify-between px-3 py-1.5 ${headerBandClass}">
+          <div class="flex items-center justify-between px-3 py-1.5 ${headerBandClass}"${headerInlineStyle ? ` style="${headerInlineStyle}"` : ''}>
             <div class="flex items-center gap-2 min-w-0">
               ${holidayName ? `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${isToday ? 'bg-slate-950/15 text-slate-900' : 'bg-rose-950/60 text-rose-300'}">FER</span>` : ''}
               <span class="font-extrabold text-xs sm:text-sm truncate">
@@ -581,7 +597,7 @@
               </span>
               ${holidayName ? `<span class="text-[10px] font-bold truncate ${isToday ? 'text-slate-900' : 'text-rose-200'}">• ${holidayName}</span>` : ''}
             </div>
-            <span class="text-[11px] shrink-0 ml-2 ${isToday ? 'text-slate-900 font-semibold' : 'text-slate-400'}">Toque p/ notas • Segure p/ turno</span>
+            <span class="text-[11px] shrink-0 ml-2 ${hintClass}"${isWeekendNormal ? ' style="color:#800020;"' : ''}>Toque p/ notas • Segure p/ turno</span>
           </div>
           <div class="p-3 flex flex-wrap gap-1.5">${pillsHtml}</div>
         `;
@@ -662,25 +678,38 @@
       block.dataset.date = dISO;
       if (holidayName) block.title = `Feriado: ${holidayName}`;
 
+      const isWeekendNormal = !isToday && !holidayName && isWeekend;
+
       const headerBandClass = isToday
         ? 'bg-sky-500 text-slate-950 border-b border-sky-400'
         : (holidayName
           ? 'bg-rose-900/65 text-rose-100 border-b border-rose-500/45'
-          : 'bg-slate-800/95 text-slate-100 border-b border-slate-700/90');
+          : (isWeekendNormal
+            ? 'border-b'
+            : 'bg-slate-800/95 text-slate-100 border-b border-slate-700/90'));
+
+      const headerInlineStyle = isWeekendNormal
+        ? 'background-color:#ddd6fe;color:#800020;border-bottom-color:#c4b5fd;'
+        : '';
 
       const weekdayLabelClass = isToday
         ? 'text-slate-950'
-        : (isWeekend ? 'text-amber-400/90' : '');
+        : (isWeekendNormal ? '' : (isWeekend ? 'text-amber-400/90' : ''));
+
+      const hintClass = isToday
+        ? 'text-slate-900 font-semibold'
+        : (isWeekendNormal ? 'opacity-80 font-semibold' : 'text-slate-400');
 
       const header = document.createElement('div');
       header.className = `flex items-center justify-between px-3 py-2 cursor-pointer ${headerBandClass}`;
+      if (headerInlineStyle) header.setAttribute('style', headerInlineStyle);
       header.innerHTML = `
         <div class="flex items-center gap-2 min-w-0">
           ${holidayName ? `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${isToday ? 'bg-slate-950/15 text-slate-900' : 'bg-rose-950/60 text-rose-300'}">FER</span>` : ''}
           <span class="font-extrabold text-sm truncate"><span class="${weekdayLabelClass}">${wdName}</span>, ${formatDatePT(dISO)}</span>
           ${holidayName ? `<span class="text-[10px] font-bold truncate ${isToday ? 'text-slate-900' : 'text-rose-200'}">• ${holidayName}</span>` : ''}
         </div>
-        <span class="text-[11px] shrink-0 ml-2 ${isToday ? 'text-slate-900 font-semibold' : 'text-slate-400'}">Segure para alterar turno</span>
+        <span class="text-[11px] shrink-0 ml-2 ${hintClass}"${isWeekendNormal ? ' style="color:#800020;"' : ''}>Segure para alterar turno</span>
       `;
       attachPressHandlers(
         header,
@@ -726,7 +755,7 @@
             const notePill = renderShiftNotePillHTML(hasItemNote, false);
           if (isCededCard) {
             const cededLabel = formatCededNormalCardText(it, true);
-            return `<span class="inline-flex items-center justify-between gap-1.5 font-extrabold text-xs px-2.5 py-0.5 leading-tight ${swapClass}"><span>${cededLabel}</span>${notePill}</span>`;
+            return `<span class="w-full flex items-center justify-between gap-1.5 text-left font-extrabold text-xs px-2.5 py-1 leading-tight ${swapClass}"><span class="text-left">${cededLabel}</span>${notePill}</span>`;
           }
           const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
           let swapText = '';
@@ -743,8 +772,8 @@
               swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
             }
           }
-          return `<span class="inline-flex items-center justify-between gap-1.5 font-extrabold rounded-md text-xs px-2 py-0.5 leading-tight ${swapClass}"
-            style="background-color:${cfg.bg};color:${cfg.text};"><span>${cfg.code}${swapText}</span>${notePill}</span>`;
+          return `<span class="w-full flex items-center justify-between gap-1.5 text-left font-extrabold rounded-md text-xs px-2.5 py-1 leading-tight ${swapClass}"
+            style="background-color:${cfg.bg};color:${cfg.text};"><span class="text-left">${cfg.code}${swapText}</span>${notePill}</span>`;
         }).join('');
 
         const row = document.createElement('div');
@@ -760,11 +789,11 @@
                   ${el.category ? `Cat.: ${el.category}` : ''}${el.srh ? `${el.category ? ' • ' : ''}SRH: ${el.srh}` : ''}
                 </div>
               </div>
-              <div class="w-1/2 flex items-center justify-start gap-1.5 flex-wrap">
+              <div class="w-1/2 flex flex-col items-stretch gap-1.5">
                 ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : renderDayShiftBadges(items)}
               </div>
             </div>
-            ${swapNotes ? `<div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-2.5 py-1">${swapNotes}</div>` : ''}
+            ${swapNotes ? `<div class="text-[11px] font-medium rounded-xl px-2.5 py-1.5 border" style="background-color:#1e3a8a;color:#ffffff;border-color:#1d4ed8;">${swapNotes}</div>` : ''}
             <div class="space-y-1.5">${notesInputsHtml}</div>
           `;
         } else {
@@ -776,11 +805,11 @@
                   ${el.category ? `Cat.: ${el.category} • ` : ''}Nr. Escala: ${el.scaleNum || '—'}${el.srh ? ` • SRH: ${el.srh}` : ''}
                 </div>
               </div>
-              <div class="w-1/2 flex items-center justify-start gap-1.5 flex-wrap">
+              <div class="w-1/2 flex flex-col items-stretch gap-1.5">
                 ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : renderDayShiftBadges(items)}
               </div>
             </div>
-            ${swapNotes ? `<div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-2.5 py-1">${swapNotes}</div>` : ''}
+            ${swapNotes ? `<div class="text-[11px] font-medium rounded-xl px-2.5 py-1.5 border" style="background-color:#1e3a8a;color:#ffffff;border-color:#1d4ed8;">${swapNotes}</div>` : ''}
             <div class="space-y-1.5">${notesInputsHtml}</div>
           `;
         }
@@ -797,6 +826,9 @@
         });
 
         contentBody.appendChild(row);
+        if (typeof autoResizeNoteTextareas === 'function') {
+          requestAnimationFrame(() => autoResizeNoteTextareas(row));
+        }
       });
 
       block.appendChild(contentBody);
