@@ -793,7 +793,7 @@
                 ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : renderDayShiftBadges(items)}
               </div>
             </div>
-            ${swapNotes ? `<div class="text-[11px] font-medium rounded-xl px-2.5 py-1.5 border" style="background-color:#1e3a8a;color:#ffffff;border-color:#1d4ed8;">${swapNotes}</div>` : ''}
+            ${swapNotes ? `<div class="text-[11px] font-medium rounded-xl px-2.5 py-1.5 border" style="background-color:#fef9c3;color:#000000;border-color:#e5d98a;">${swapNotes}</div>` : ''}
             <div class="space-y-1.5">${notesInputsHtml}</div>
           `;
         } else {
@@ -809,7 +809,7 @@
                 ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : renderDayShiftBadges(items)}
               </div>
             </div>
-            ${swapNotes ? `<div class="text-[11px] font-medium rounded-xl px-2.5 py-1.5 border" style="background-color:#1e3a8a;color:#ffffff;border-color:#1d4ed8;">${swapNotes}</div>` : ''}
+            ${swapNotes ? `<div class="text-[11px] font-medium rounded-xl px-2.5 py-1.5 border" style="background-color:#fef9c3;color:#000000;border-color:#e5d98a;">${swapNotes}</div>` : ''}
             <div class="space-y-1.5">${notesInputsHtml}</div>
           `;
         }

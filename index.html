@@ -40,6 +40,10 @@
         transform: scale(1);
       }
     }
+    .masked-secret-input {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
@@ -550,9 +554,9 @@
             <div class="sm:col-span-2">
               <label for="elInputPassword" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (deixe vazio para o utilizador definir na 1.ª entrada)</label>
               <div class="flex gap-1.5">
-                <input id="elInputPassword" type="password" autocomplete="new-password" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+                <input id="elInputPassword" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="masked-secret-input flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
                 <button type="button"
-                  onclick="var i=document.getElementById('elInputPassword');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
+                  onclick="var i=document.getElementById('elInputPassword');if(i){i.classList.toggle('masked-secret-input');this.textContent=i.classList.contains('masked-secret-input')?'👁️':'🙈';}"
                   class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
                   title="Mostrar/ocultar palavra-passe">👁️</button>
               </div>
@@ -1065,10 +1069,10 @@
           <div>
             <label for="guestInputPassword" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (opcional)</label>
             <div class="flex gap-1.5">
-              <input id="guestInputPassword" type="password" autocomplete="new-password" placeholder="Vazio = definir na 1.ª entrada"
-                class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+              <input id="guestInputPassword" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="Vazio = definir na 1.ª entrada"
+                class="masked-secret-input flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
               <button type="button"
-                onclick="var i=document.getElementById('guestInputPassword');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
+                onclick="var i=document.getElementById('guestInputPassword');if(i){i.classList.toggle('masked-secret-input');this.textContent=i.classList.contains('masked-secret-input')?'👁️':'🙈';}"
                 class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
                 title="Mostrar/ocultar palavra-passe">👁️</button>
             </div>
@@ -1190,14 +1194,22 @@
           <div class="flex gap-1.5">
             <input
               id="scriptSecretInput"
-              type="password"
+              type="text"
+              autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
+              data-form-type="other"
               value="k9mP2vL8xQ4nR7zT1wY6jH3"
               placeholder="Introduza a APP_SECRET definida nas Script Properties"
-              class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+              class="masked-secret-input flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             />
             <button
               type="button"
-              onclick="var i=document.getElementById('scriptSecretInput');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
+              onclick="var i=document.getElementById('scriptSecretInput');if(i){i.classList.toggle('masked-secret-input');this.textContent=i.classList.contains('masked-secret-input')?'👁️':'🙈';}"
               class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
               title="Mostrar/ocultar chave"
             >👁️</button>
@@ -1329,6 +1341,9 @@
           }
           var overlayEl = document.getElementById('loginOverlay');
           if (overlayEl) overlayEl.classList.add('hidden');
+          if (typeof window.setLoginInputsDisabled === 'function') {
+            window.setLoginInputsDisabled(true);
+          }
         }
 
         splashEl.classList.add('opacity-0', 'pointer-events-none');

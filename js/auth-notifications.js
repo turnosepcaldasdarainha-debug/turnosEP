@@ -1277,7 +1277,37 @@
 
     let isChangePassModeInLogin = false;
 
+    function setLoginInputsDisabled(disabled) {
+      const allIds = [
+        'loginEmailInput',
+        'loginPasswordInput',
+        'loginConfirmPasswordInput',
+        'loginCurrentPassInput',
+        'loginNewPassInput',
+        'loginNewPassConfirmInput'
+      ];
+      const passIds = [
+        'loginPasswordInput',
+        'loginConfirmPasswordInput',
+        'loginCurrentPassInput',
+        'loginNewPassInput',
+        'loginNewPassConfirmInput'
+      ];
+      allIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = Boolean(disabled);
+      });
+      if (disabled) {
+        passIds.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = '';
+        });
+      }
+    }
+    window.setLoginInputsDisabled = setLoginInputsDisabled;
+
     function resetLoginFormUI() {
+      setLoginInputsDisabled(false);
       pendingFirstLoginTarget = null;
       isChangePassModeInLogin = false;
       const errEl = document.getElementById('loginErrorText');
@@ -1428,6 +1458,7 @@
           try { window.__turnosEpLoginObserver.disconnect(); } catch (err) {}
         }
         if (overlay) overlay.classList.add('hidden');
+        setLoginInputsDisabled(true);
         applyRoleRestrictionsUI(true);
         return;
       }
@@ -1451,6 +1482,7 @@
           try { window.__turnosEpLoginObserver.disconnect(); } catch (err) {}
         }
         if (overlay) overlay.classList.add('hidden');
+        setLoginInputsDisabled(true);
         applyRoleRestrictionsUI(true);
         appState.focusedDate = formatDateISO(new Date());
         if (typeof syncControlsUI === 'function') syncControlsUI();
@@ -1561,6 +1593,7 @@
       appState.focusedDate = formatDateISO(new Date());
       document.getElementById('loginOverlay').classList.add('hidden');
       resetLoginFormUI();
+      setLoginInputsDisabled(true);
       applyRoleRestrictionsUI(true);
       syncControlsUI();
       renderActiveView();
