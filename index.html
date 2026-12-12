@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Turnos EP" />
-  <link rel="icon" type="image/png" href="./1000101809.png?v=8.18.40" />
-  <link rel="apple-touch-icon" href="./1000101809.png?v=8.18.40" />
-  <link rel="manifest" href="./manifest.webmanifest?v=8.18.40" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v8.18.39)</title>
+  <link rel="icon" type="image/png" href="./1000101809.png?v=8.18.41" />
+  <link rel="apple-touch-icon" href="./1000101809.png?v=8.18.41" />
+  <link rel="manifest" href="./manifest.webmanifest?v=8.18.41" />
+  <title>Turnos EP — Gestão de Escalas e Trocas (v8.18.41)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -65,13 +65,13 @@
           <div id="splashProgressBar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 rounded-full transition-all duration-500" style="width: 35%;"></div>
         </div>
         <p id="splashStatusText" class="text-xs font-medium text-slate-300 tracking-wide">
-          A sincronizar dados do Google Drive...
+          A verificar atualizações e dados do Drive...
         </p>
       </div>
     </div>
 
     <div class="text-center space-y-0.5 text-[11px] text-slate-400">
-      <div class="font-bold text-slate-300">v8.18.39</div>
+      <div class="font-bold text-slate-300">v8.18.41</div>
       <div>Corpo da Guarda Prisional • Caldas da Rainha</div>
     </div>
   </div>
@@ -153,7 +153,7 @@
           </button>
 
           <div class="pt-1 text-center text-[10px] text-slate-500">
-            v8.18.39 • Corpo da Guarda Prisional • Caldas da Rainha
+            v8.18.41 • Corpo da Guarda Prisional • Caldas da Rainha
           </div>
         </form>
       </div>
@@ -1290,7 +1290,7 @@
   </script>
   <script src="./js/state.js?v=8.18.38"></script>
   <script src="./js/shifts-engine.js?v=8.18.38"></script>
-  <script src="./js/auth-notifications.js?v=8.18.38"></script>
+  <script src="./js/auth-notifications.js?v=8.18.41"></script>
   <script src="./js/drive-sync.js?v=8.18.38"></script>
   <script src="./js/pdf-exports.js?v=8.18.38"></script>
   <script src="./js/calendar-views.js?v=8.18.38"></script>
@@ -1385,7 +1385,7 @@
           window.__turnosEpDriveReady = true;
           setLoginSyncUI('ready', '✅ Dados atualizados. Pode iniciar sessão.');
           updateSplashProgress(100, '✅ Dados atualizados!');
-          if (typeof window.checkLoginOnStartup === 'function' && (!window.currentUser)) {
+          if (typeof window.checkLoginOnStartup === 'function') {
             window.checkLoginOnStartup(true);
           }
           scheduleSplashDismiss();
@@ -1400,6 +1400,9 @@
           window.__turnosEpDriveReady = true;
           setLoginSyncUI('error', '⚠️ Não foi possível ler do Drive agora. Verifique a ligação ou tente novamente.');
           updateSplashProgress(100, '⚠️ Modo local pronto.');
+          if (typeof window.checkLoginOnStartup === 'function') {
+            window.checkLoginOnStartup(true);
+          }
           scheduleSplashDismiss();
         }
       }
@@ -1489,7 +1492,22 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js', { scope: './' })
+        var refreshingForUpdate = false;
+
+        // Quando um novo Service Worker assume o controlo, recarrega para aplicar o código novo
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (refreshingForUpdate) return;
+          refreshingForUpdate = true;
+          var statusEl = document.getElementById('splashStatusText');
+          if (statusEl) statusEl.textContent = '🔄 Nova versão detetada! A atualizar...';
+          window.location.reload();
+        });
+
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+          .then(function (reg) {
+            // Verifica imediatamente no arranque se há alterações ao código
+            reg.update().catch(function () {});
+          })
           .catch(function (err) {
             console.warn('[Turnos EP] Falha ao registar Service Worker:', err);
           });
