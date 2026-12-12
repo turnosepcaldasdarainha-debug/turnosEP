@@ -72,11 +72,24 @@
         }
       }
 
-      function getPreviewShiftCodeForDate(elId, dateISO) {
-        if (!elId || !dateISO) return '';
+      function renderPreviewShiftBadgesForDate(elId, dateISO, fallbackCls) {
+        if (!elId || !dateISO) {
+          return `<span class="text-[8px] font-black tracking-tighter ${fallbackCls}">—</span>`;
+        }
         const items = getDayItemsForElement(Number(elId), dateISO);
-        if (!items || items.length === 0) return '';
-        return items.map((it) => getShiftConfig(it.code).code).filter(Boolean).join('+');
+        if (!items || items.length === 0) {
+          return `<span class="text-[8px] font-black tracking-tighter ${fallbackCls}">—</span>`;
+        }
+
+        const isMulti = items.length > 1;
+        const badges = items.map((it) => {
+          const cfg = getShiftConfig(it.code);
+          const padCls = isMulti ? 'px-1' : 'px-1.5';
+          return `<span class="inline-flex items-center justify-center rounded-full ${padCls} py-[1px] text-[7.5px] font-black leading-none shadow-xs truncate max-w-full"
+            style="background-color:${cfg.bg};color:${cfg.text};border:1px solid rgba(255,255,255,0.22);">${cfg.code}</span>`;
+        }).join('');
+
+        return `<span class="inline-flex items-center justify-center gap-0.5 max-w-full overflow-hidden mt-0.5">${badges}</span>`;
       }
 
       function renderScheduleMiniCal(kind) {
@@ -103,7 +116,7 @@
 
         let cellsHtml = '';
         for (let i = 0; i < startOffset; i++) {
-          cellsHtml += `<div class="h-8"></div>`;
+          cellsHtml += `<div class="h-9"></div>`;
         }
 
         for (let d = 1; d <= daysInMonth; d++) {
@@ -111,9 +124,8 @@
           const isBeforeStart = Boolean(!isStart && startBoundaryISO && dateISO < startBoundaryISO);
           const isSelected = Boolean(selectedISO && selectedISO === dateISO);
           const isStartMarker = Boolean(!isStart && startBoundaryISO && dateISO === startBoundaryISO);
-          const shiftCodeTxt = elId ? getPreviewShiftCodeForDate(elId, dateISO) : '';
 
-          let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight transition ';
+          let cls = 'h-9 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
           if (isBeforeStart) {
             cls += 'bg-slate-900/40 text-slate-600 cursor-not-allowed';
           } else if (isSelected) {
@@ -127,10 +139,11 @@
           }
 
           const subCls = (isSelected || isStartMarker) ? 'text-slate-950' : 'text-slate-400';
+          const shiftBadgesHtml = renderPreviewShiftBadgesForDate(elId, dateISO, subCls);
 
           cellsHtml += `<button type="button" data-date="${dateISO}" ${isBeforeStart ? 'disabled' : ''} class="sch-mini-day ${cls}">
-            <span>${d}</span>
-            <span class="text-[8px] font-black tracking-tighter ${subCls}">${shiftCodeTxt || '—'}</span>
+            <span class="leading-none">${d}</span>
+            ${shiftBadgesHtml}
           </button>`;
         }
 

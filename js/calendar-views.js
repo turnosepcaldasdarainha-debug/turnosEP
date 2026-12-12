@@ -106,11 +106,21 @@
     }
 
     function getOrderedElementsForTodos(dateISO) {
+      const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
+      let prefEntry = null;
       const enriched = [];
+
       for (const el of appState.elements) {
         const items = getDayItemsForElement(el.id, dateISO);
         if (!items || items.length === 0) continue;
-        // Não mostrar elementos de folga
+
+        const isPref = Boolean(prefId && Number(el.id) === prefId);
+        if (isPref) {
+          prefEntry = { el, items, rank: -1 };
+          continue;
+        }
+
+        // Não mostrar restantes elementos de folga
         const nonRestItems = items.filter((it) => {
           const c = String(it.code || '').toUpperCase();
           return c !== 'F' && c !== 'FOLGA';
@@ -128,7 +138,7 @@
         return compareScaleNumbers(a.el, b.el);
       });
 
-      return enriched;
+      return prefEntry ? [prefEntry, ...enriched] : enriched;
     }
 
     function formatElementScaleNameOnly(el) {
@@ -514,10 +524,12 @@
         card.className = `week-day-card border ${cardBgClass} rounded-2xl overflow-hidden cursor-pointer hover:bg-slate-800/70 transition`;
 
         const targetElements = getElementsForDateInMode(dISO);
+        const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
         const pillsHtml = targetElements.map((el) => {
           if (!el) return '';
           let items = getDayItemsForElement(el.id, dISO);
-          if (appState.displayMode === 'all') {
+          const isPrefEl = Boolean(prefId && Number(el.id) === prefId);
+          if (appState.displayMode === 'all' && !isPrefEl) {
             items = items.filter((it) => {
               const c = String(it.code || '').toUpperCase();
               return c !== 'F' && c !== 'FOLGA';
@@ -731,10 +743,12 @@
       }
 
       const targetElements = getElementsForDateInMode(dISO);
+      const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
       targetElements.forEach((el) => {
         if (!el) return;
         let items = getDayItemsForElement(el.id, dISO);
-        if (appState.displayMode === 'all') {
+        const isPrefEl = Boolean(prefId && Number(el.id) === prefId);
+        if (appState.displayMode === 'all' && !isPrefEl) {
           items = items.filter((it) => {
             const c = String(it.code || '').toUpperCase();
             return c !== 'F' && c !== 'FOLGA';
