@@ -1,7 +1,7 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v8_18_41) ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9_9_45) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v8.18.41'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.9.45'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1452,6 +1452,7 @@
         }
         if (overlay) overlay.classList.add('hidden');
         applyRoleRestrictionsUI(true);
+        appState.focusedDate = formatDateISO(new Date());
         if (typeof syncControlsUI === 'function') syncControlsUI();
         if (typeof renderActiveView === 'function') renderActiveView();
         maybeAutoOpenNotificationsOnStartup();

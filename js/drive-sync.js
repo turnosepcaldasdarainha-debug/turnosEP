@@ -1,4 +1,4 @@
-/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v8_18_38) ==================== */
+/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v9_9_45) ==================== */
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
@@ -747,10 +747,13 @@
               ? normalizeAppState(finalStateToApply)
               : finalStateToApply;
 
-            if (forceApply && currentLocal && currentLocal.userPrefs) {
-              normalized.userPrefs = cfg.pendingPush
-                ? { ...(normalized.userPrefs || {}), ...(currentLocal.userPrefs || {}) }
-                : { ...(currentLocal.userPrefs || {}), ...(normalized.userPrefs || {}) };
+            if (forceApply && currentLocal) {
+              normalized.focusedDate = currentLocal.focusedDate || formatDateISO(new Date());
+              if (currentLocal.userPrefs) {
+                normalized.userPrefs = cfg.pendingPush
+                  ? { ...(normalized.userPrefs || {}), ...(currentLocal.userPrefs || {}) }
+                  : { ...(currentLocal.userPrefs || {}), ...(normalized.userPrefs || {}) };
+              }
             }
 
             const appliedTs = Math.max(remoteUpdatedAt, getStateUpdatedAt(normalized));
