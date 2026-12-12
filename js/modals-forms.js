@@ -3623,6 +3623,21 @@
  cellsHtml += `<div class="h-9"></div>`;
  }
 
+ const renderCodeListPills = (codesArr, fallbackText, fallbackCls) => {
+ const validCodes = (Array.isArray(codesArr) ? codesArr : []).filter(Boolean);
+ if (validCodes.length === 0) {
+ return `<span class="w-full truncate text-center text-[7.5px] font-black tracking-tight ${fallbackCls}">${fallbackText}</span>`;
+ }
+ const isMulti = validCodes.length > 1;
+ const badges = validCodes.map((c) => {
+ const cfg = getShiftConfig(c);
+ const padCls = isMulti ? 'px-1' : 'px-1.5';
+ return `<span class="inline-flex items-center justify-center rounded-full ${padCls} py-[1px] text-[7.5px] font-black leading-none shadow-xs truncate max-w-full"
+ style="background-color:${cfg.bg};color:${cfg.text};border:1px solid rgba(255,255,255,0.22);">${cfg.code}</span>`;
+ }).join('');
+ return `<span class="inline-flex items-center justify-center gap-0.5 max-w-full overflow-hidden mt-0.5">${badges}</span>`;
+ };
+
  for (let d = 1; d <= daysInMonth; d++) {
  const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
  const isTrocaDay = Boolean(selectedRule && selectedRule.startDate === dateISO);
@@ -3630,33 +3645,38 @@
  const daySwaps = swapsByDate.get(dateISO) || [];
  const hasAnySwapOnDay = daySwaps.length > 0;
 
- const dayItems = contextElId ? getDayItemsForElement(contextElId, dateISO) : [];
- const baseShiftTxt = dayItems.map((it) => getShiftConfig(it.code).code).filter(Boolean).join('+') || '—';
-
  let cls = 'h-9 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
  let subCls = 'text-slate-400';
- let subText = baseShiftTxt;
+ let subHtml = '';
 
  if (isTrocaDay && isDestrocaDay) {
  cls += 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-emerald-400 cursor-pointer shadow';
  subCls = 'text-slate-950';
- subText = 'Troca 6/7';
+ subHtml = `<span class="w-full truncate text-center text-[7.5px] font-black tracking-tight ${subCls}">Troca 6/7</span>`;
  } else if (isTrocaDay) {
- const shifts = getNormalSwapShiftsSummary(selectedRule);
  cls += 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow';
  subCls = 'text-slate-950';
- subText = `Troca ${shifts.s1Sigla}`;
+ const c1Codes = parseShiftCodesList(selectedRule.shiftCode1 || selectedRule.shiftCode || '');
+ subHtml = c1Codes.length > 0
+ ? renderCodeListPills(c1Codes, 'Troca', subCls)
+ : renderSwapMiniCalShiftBadges(contextElId, dateISO, subCls);
  } else if (isDestrocaDay) {
- const shifts = getNormalSwapShiftsSummary(selectedRule);
  cls += 'bg-emerald-500 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow';
  subCls = 'text-emerald-950';
- subText = shifts.s2Sigla ? `Destr. ${shifts.s2Sigla}` : 'Destroca';
+ const rawC2 = String(selectedRule.shiftCode2 || '').split('|')[0].trim();
+ const c2Codes = parseShiftCodesList(rawC2);
+ subHtml = c2Codes.length > 0
+ ? renderCodeListPills(c2Codes, 'Destroca', subCls)
+ : `<span class="w-full truncate text-center text-[7.5px] font-black tracking-tight ${subCls}">Destroca</span>`;
  } else if (hasAnySwapOnDay) {
  cls += 'bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/45 cursor-pointer';
  subCls = 'text-amber-300';
- subText = daySwaps.length > 1 ? `${daySwaps.length} trocas` : 'Troca';
+ subHtml = daySwaps.length > 1
+ ? `<span class="w-full truncate text-center text-[7.5px] font-black tracking-tight ${subCls}">${daySwaps.length} trocas</span>`
+ : renderSwapMiniCalShiftBadges(contextElId, dateISO, subCls);
  } else {
  cls += 'bg-slate-950/65 text-slate-400 border border-slate-800/80 cursor-default';
+ subHtml = renderSwapMiniCalShiftBadges(contextElId, dateISO, subCls);
  }
 
  const clickRuleAttr = hasAnySwapOnDay ? `data-pick-rule-id="${daySwaps[0].id}"` : '';
@@ -3666,8 +3686,8 @@
 
  cellsHtml += `
  <button type="button" ${clickRuleAttr} title="${titleAttr}" class="norm-swap-cal-cell ${cls}">
- <span>${d}</span>
- <span class="w-full truncate text-center text-[7.5px] font-black tracking-tight ${subCls}">${subText}</span>
+ <span class="leading-none">${d}</span>
+ ${subHtml}
  </button>
  `;
  }
