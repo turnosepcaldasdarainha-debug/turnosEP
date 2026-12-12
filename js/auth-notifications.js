@@ -1,7 +1,7 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v8_16_27) ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v8_18_41) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v8.16.27'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v8.18.41'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -377,15 +377,20 @@
         const s = JSON.parse(raw);
         if (!s || !s.email) return null;
         const emailLower = String(s.email).trim().toLowerCase();
+        const savedPass = String(s.password || '');
 
         if (s.isGuest || Number(s.level) === 3) {
           const g = (appState.guests || []).find(
             (item) => String(item.email || '').trim().toLowerCase() === emailLower
           );
           if (!g) return null;
+          if (String(g.password || '').trim() && savedPass && savedPass !== String(g.password)) {
+            return null;
+          }
           return {
             id: Number(g.id),
             email: String(g.email).trim(),
+            password: savedPass || String(g.password || ''),
             level: 3,
             isGuest: true,
             hostElementId: g.hostElementId ? Number(g.hostElementId) : null,
@@ -400,7 +405,16 @@
           (e) => String(e.email || '').trim().toLowerCase() === emailLower
         );
         if (!el) return null;
-        return { id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2), isGuest: false };
+        if (String(el.password || '').trim() && savedPass && savedPass !== String(el.password)) {
+          return null;
+        }
+        return {
+          id: Number(el.id),
+          email: String(el.email).trim(),
+          password: savedPass || String(el.password || ''),
+          level: Number(el.level || 2),
+          isGuest: false
+        };
       } catch (e) {
         return null;
       }
@@ -408,6 +422,7 @@
 
     function saveSession(userObj) {
       currentUser = userObj;
+      window.currentUser = userObj;
       try {
         if (userObj) localStorage.setItem(SESSION_KEY, JSON.stringify(userObj));
         else localStorage.removeItem(SESSION_KEY);
@@ -1380,6 +1395,7 @@
       const overlay = document.getElementById('loginOverlay');
       if (!hasSavedAppSecret()) {
         currentUser = null;
+        window.currentUser = null;
         if (overlay) overlay.classList.remove('hidden');
         if (typeof openScriptSyncModal === 'function') {
           openScriptSyncModal();
@@ -1387,14 +1403,9 @@
         return;
       }
 
-      let forceReauthForLinkUpdate = false;
+      // Atualiza o registo da versão atual mantendo a sessão guardada
       try {
-        const lastSig = localStorage.getItem(APP_LINK_VERSION_KEY);
-        if (lastSig !== CURRENT_APP_LINK_SIGNATURE) {
-          localStorage.setItem(APP_LINK_VERSION_KEY, CURRENT_APP_LINK_SIGNATURE);
-          localStorage.removeItem(SESSION_KEY);
-          forceReauthForLinkUpdate = true;
-        }
+        localStorage.setItem(APP_LINK_VERSION_KEY, CURRENT_APP_LINK_SIGNATURE);
       } catch (e) {}
 
       const hasAnyEmailConfigured =
@@ -1404,13 +1415,18 @@
       if (!hasAnyEmailConfigured) {
         if (!isPostSyncCheck && typeof pullFromAppsScript === 'function') {
           currentUser = null;
+          window.currentUser = null;
           resetLoginFormUI();
           const sub = document.getElementById('loginSubtitle');
           if (sub) sub.textContent = 'A carregar dados sincronizados do Drive...';
           if (overlay) overlay.classList.remove('hidden');
           return;
         }
-        currentUser = { id: 0, email: 'admin@local', level: 1, isGuest: false };
+        saveSession({ id: 0, email: 'admin@local', level: 1, isGuest: false });
+        window.__turnosEpLockLogin = false;
+        if (window.__turnosEpLoginObserver) {
+          try { window.__turnosEpLoginObserver.disconnect(); } catch (err) {}
+        }
         if (overlay) overlay.classList.add('hidden');
         applyRoleRestrictionsUI(true);
         return;
@@ -1419,6 +1435,7 @@
       const hasSchedulesData = Array.isArray(appState.schedules) && appState.schedules.length > 0;
       if (!isPostSyncCheck && !hasSchedulesData && typeof pullFromAppsScript === 'function') {
         currentUser = null;
+        window.currentUser = null;
         resetLoginFormUI();
         const sub = document.getElementById('loginSubtitle');
         if (sub) sub.textContent = 'A sincronizar escalas do Drive...';
@@ -1426,15 +1443,21 @@
         return;
       }
 
-      const saved = forceReauthForLinkUpdate ? null : loadSession();
+      const saved = loadSession();
       if (saved) {
-        currentUser = saved;
+        saveSession(saved);
+        window.__turnosEpLockLogin = false;
+        if (window.__turnosEpLoginObserver) {
+          try { window.__turnosEpLoginObserver.disconnect(); } catch (err) {}
+        }
         if (overlay) overlay.classList.add('hidden');
         applyRoleRestrictionsUI(true);
         if (typeof syncControlsUI === 'function') syncControlsUI();
         if (typeof renderActiveView === 'function') renderActiveView();
+        maybeAutoOpenNotificationsOnStartup();
       } else {
         currentUser = null;
+        window.currentUser = null;
         resetLoginFormUI();
         restoreDefaultLoginSubtitleIfIdle();
         if (overlay) overlay.classList.remove('hidden');
@@ -1514,6 +1537,7 @@
         saveSession({
           id: Number(guest.id),
           email: String(guest.email).trim(),
+          password: pass,
           level: 3,
           isGuest: true,
           hostElementId: guest.hostElementId ? Number(guest.hostElementId) : null,
@@ -1526,6 +1550,7 @@
         saveSession({
           id: Number(el.id),
           email: String(el.email).trim(),
+          password: pass,
           level: Number(el.level || 2),
           isGuest: false
         });
