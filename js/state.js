@@ -414,7 +414,9 @@
           swaps: {},
           deletedElements: {},
           deletedSchedules: {},
-          deletedSwaps: {}
+          deletedSwaps: {},
+          deletedManualOverrides: {},
+          deletedNotes: {}
         }
       };
     }

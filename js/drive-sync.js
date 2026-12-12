@@ -1,4 +1,4 @@
-/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v8_18_37) ==================== */
+/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v8_18_38) ==================== */
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
@@ -102,7 +102,8 @@
             deletedElements: {},
             deletedSchedules: {},
             deletedSwaps: {},
-            deletedManualOverrides: {}
+            deletedManualOverrides: {},
+            deletedNotes: {}
           };
         }
         if (!stateObj.entryMeta || typeof stateObj.entryMeta !== 'object') {
@@ -118,6 +119,7 @@
         m.deletedSchedules = (m.deletedSchedules && typeof m.deletedSchedules === 'object') ? m.deletedSchedules : {};
         m.deletedSwaps = (m.deletedSwaps && typeof m.deletedSwaps === 'object') ? m.deletedSwaps : {};
         m.deletedManualOverrides = (m.deletedManualOverrides && typeof m.deletedManualOverrides === 'object') ? m.deletedManualOverrides : {};
+        m.deletedNotes = (m.deletedNotes && typeof m.deletedNotes === 'object') ? m.deletedNotes : {};
         return m;
       }
 
@@ -132,7 +134,9 @@
               ? meta.elements[key]
               : (kind === 'manualOverride'
                 ? meta.manualOverrides[key]
-                : meta.schedules[key]))) || 0
+                : (kind === 'note'
+                  ? meta.notes[key]
+                  : meta.schedules[key])))) || 0
         );
         const stamp = Math.max(Number(ts) || Date.now(), existingItemTs + 1, touchStateUpdatedAt(appState) + 1);
         appState._updatedAt = Math.max(Number(appState._updatedAt) || 0, stamp);
@@ -148,6 +152,9 @@
         } else if (kind === 'manualOverride') {
           meta.deletedManualOverrides[key] = stamp;
           delete meta.manualOverrides[key];
+        } else if (kind === 'note') {
+          meta.deletedNotes[key] = stamp;
+          delete meta.notes[key];
         }
         lastStampedSnapshot = captureSimpleStateSnapshot(appState);
       }
@@ -208,7 +215,7 @@
         };
 
         stampMap(curSnap.manualOverrides, prevSnap.manualOverrides, meta.manualOverrides, meta.deletedManualOverrides);
-        stampMap(curSnap.notes, prevSnap.notes, meta.notes);
+        stampMap(curSnap.notes, prevSnap.notes, meta.notes, meta.deletedNotes);
         stampMap(curSnap.schedules, prevSnap.schedules, meta.schedules, meta.deletedSchedules);
         stampMap(curSnap.swaps, prevSnap.swaps, meta.swaps, meta.deletedSwaps);
 
@@ -321,6 +328,10 @@
               deletedManualOverrides: {
                 ...(extraMeta.deletedManualOverrides || {}),
                 ...(innerMeta.deletedManualOverrides || {})
+              },
+              deletedNotes: {
+                ...(extraMeta.deletedNotes || {}),
+                ...(innerMeta.deletedNotes || {})
               }
             },
             _updatedAt: Math.max(topUpdatedAt, extraTs, innerTs)
@@ -487,6 +498,18 @@
           remoteFallbackTs
         );
 
+        const mergedDelNotes = mergeDeletedRecords(lMeta.deletedNotes, rMeta.deletedNotes);
+        Object.keys(notesMerged.merged).forEach((k) => {
+          const delTs = Number(mergedDelNotes[k] || 0) || 0;
+          const itemTs = Number(notesMerged.mergedTs[k] || 0) || 0;
+          if (delTs > 0 && delTs >= itemTs) {
+            delete notesMerged.merged[k];
+            delete notesMerged.mergedTs[k];
+          } else if (delTs > 0 && itemTs > delTs) {
+            delete mergedDelNotes[k];
+          }
+        });
+
         const schedulesMerged = mergeItemsByIdWithMeta(
           normLocal.schedules,
           normRemote.schedules,
@@ -518,7 +541,8 @@
           ...Object.values(swapsMerged.mergedTs),
           ...Object.values(schedulesMerged.mergedDeleted),
           ...Object.values(swapsMerged.mergedDeleted),
-          ...Object.values(mergedDelManual)
+          ...Object.values(mergedDelManual),
+          ...Object.values(mergedDelNotes)
         ].map((n) => Number(n) || 0);
 
         const effectiveUpdatedAt = Math.max(0, ...allTs);
@@ -580,7 +604,8 @@
             deletedElements: mergedDeletedElements,
             deletedSchedules: schedulesMerged.mergedDeleted,
             deletedSwaps: swapsMerged.mergedDeleted,
-            deletedManualOverrides: mergedDelManual
+            deletedManualOverrides: mergedDelManual,
+            deletedNotes: mergedDelNotes
           },
           _updatedAt: effectiveUpdatedAt
         };
@@ -746,7 +771,8 @@
                 deletedElements: (appState.entryMeta && appState.entryMeta.deletedElements) || {},
                 deletedSchedules: (appState.entryMeta && appState.entryMeta.deletedSchedules) || {},
                 deletedSwaps: (appState.entryMeta && appState.entryMeta.deletedSwaps) || {},
-                deletedManualOverrides: (appState.entryMeta && appState.entryMeta.deletedManualOverrides) || {}
+                deletedManualOverrides: (appState.entryMeta && appState.entryMeta.deletedManualOverrides) || {},
+                deletedNotes: (appState.entryMeta && appState.entryMeta.deletedNotes) || {}
               });
               const nextDataSig = JSON.stringify({
                 elements: normalized.elements || [],
@@ -759,7 +785,8 @@
                 deletedElements: (normalized.entryMeta && normalized.entryMeta.deletedElements) || {},
                 deletedSchedules: (normalized.entryMeta && normalized.entryMeta.deletedSchedules) || {},
                 deletedSwaps: (normalized.entryMeta && normalized.entryMeta.deletedSwaps) || {},
-                deletedManualOverrides: (normalized.entryMeta && normalized.entryMeta.deletedManualOverrides) || {}
+                deletedManualOverrides: (normalized.entryMeta && normalized.entryMeta.deletedManualOverrides) || {},
+                deletedNotes: (normalized.entryMeta && normalized.entryMeta.deletedNotes) || {}
               });
 
               const prevSnap = typeof snapshotCalendarDiffState === 'function'
@@ -1027,6 +1054,12 @@
             delete mergedDelManual[k];
           }
         });
+        const mergedDelNotes = mergeDeletedRecords(lMeta.deletedNotes, rMeta.deletedNotes);
+        Object.keys(mergedNotes).forEach((k) => {
+          if (k.startsWith(notePrefix)) {
+            delete mergedDelNotes[k];
+          }
+        });
 
         const filterNotDeleted = (arr, delMap) => (Array.isArray(arr) ? arr : []).filter((item) => {
           if (!item || item.id === undefined || item.id === null) return false;
@@ -1056,7 +1089,8 @@
             deletedElements: mergedDelElements,
             deletedSchedules: mergedDelSchedules,
             deletedSwaps: mergedDelSwaps,
-            deletedManualOverrides: mergedDelManual
+            deletedManualOverrides: mergedDelManual,
+            deletedNotes: mergedDelNotes
           },
           _updatedAt: Math.max(nowTs, getStateUpdatedAt(normRemote) + 1)
         };

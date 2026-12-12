@@ -273,10 +273,10 @@
  const customOnly = existingRaw.filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code));
  const updatedCustom = customOnly.filter((_, idx) => idx !== customOccurrenceIdx);
  if (updatedCustom.length === 0) {
+ delete appState.manualOverrides[manualKey];
  if (typeof window.recordDeletedEntity === 'function') {
  window.recordDeletedEntity('manualOverride', manualKey);
  }
- delete appState.manualOverrides[manualKey];
  } else {
  appState.manualOverrides[manualKey] = updatedCustom;
  }
@@ -881,10 +881,10 @@
  if (resetBtn) {
  resetBtn.addEventListener('click', () => {
  const prevSnap = snapshotCalendarDiffState(appState);
+ delete appState.manualOverrides[manualKey];
  if (typeof window.recordDeletedEntity === 'function') {
  window.recordDeletedEntity('manualOverride', manualKey);
  }
- delete appState.manualOverrides[manualKey];
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') {
  flushPendingAppsScriptSync();

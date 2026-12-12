@@ -1220,9 +1220,16 @@
  appState.notes[key] = clean;
  } else {
  delete appState.notes[key];
+ if (typeof window.recordDeletedEntity === 'function') {
+ window.recordDeletedEntity('note', key);
+ }
  }
  if (shiftKey && appState.notes[`${u}${dateISO}|${elementId}`]) {
- delete appState.notes[`${u}${dateISO}|${elementId}`];
+ const legacyKey = `${u}${dateISO}|${elementId}`;
+ delete appState.notes[legacyKey];
+ if (typeof window.recordDeletedEntity === 'function') {
+ window.recordDeletedEntity('note', legacyKey);
+ }
  }
  saveState();
  applyCalendarUpdateAfterDiff(prevSnap);
