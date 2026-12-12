@@ -2791,6 +2791,26 @@
  return true;
  }
 
+ function renderSwapMiniCalShiftBadges(elId, dateISO, fallbackCls) {
+ if (!elId || !dateISO) {
+ return `<span class="text-[8px] font-black tracking-tighter ${fallbackCls}">—</span>`;
+ }
+ const items = getDayItemsForElement(Number(elId), dateISO);
+ if (!items || items.length === 0) {
+ return `<span class="text-[8px] font-black tracking-tighter ${fallbackCls}">—</span>`;
+ }
+
+ const isMulti = items.length > 1;
+ const badges = items.map((it) => {
+ const cfg = getShiftConfig(it.code);
+ const padCls = isMulti ? 'px-1' : 'px-1.5';
+ return `<span class="inline-flex items-center justify-center rounded-full ${padCls} py-[1px] text-[7.5px] font-black leading-none shadow-xs truncate max-w-full"
+ style="background-color:${cfg.bg};color:${cfg.text};border:1px solid rgba(255,255,255,0.22);">${cfg.code}</span>`;
+ }).join('');
+
+ return `<span class="inline-flex items-center justify-center gap-0.5 max-w-full overflow-hidden mt-0.5">${badges}</span>`;
+ }
+
  function renderMenuTrocaMiniCal() {
  const container = document.getElementById('menuSwapStartMiniCalContainer');
  if (!container || container.classList.contains('hidden')) return;
@@ -2805,7 +2825,7 @@
 
  let cellsHtml = '';
  for (let i = 0; i < startOffset; i++) {
- cellsHtml += `<div class="h-7"></div>`;
+ cellsHtml += `<div class="h-9"></div>`;
  }
 
  for (let d = 1; d <= daysInMonth; d++) {
@@ -2813,7 +2833,7 @@
  const canTroca = reqId ? canElementRequestNormalSwapOnDate(reqId, dateISO) : false;
  const isSelected = selectedDateISO && selectedDateISO === dateISO;
 
- let cls = 'h-7 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-none transition ';
+ let cls = 'h-9 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
  if (isSelected) {
  cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
  } else if (canTroca) {
@@ -2822,13 +2842,13 @@
  cls += 'bg-slate-900/50 text-slate-500 cursor-not-allowed';
  }
 
- const shifts = canTroca ? getWorkShiftsForElementOnDate(reqId, dateISO) : [];
- const shiftTag = shifts.length > 0 ? getShiftConfig(shifts[0].code).code : '';
+ const subCls = (isSelected || canTroca) ? 'text-slate-950' : 'text-slate-400';
+ const shiftBadgesHtml = renderSwapMiniCalShiftBadges(reqId, dateISO, subCls);
 
  cellsHtml += `
  <button type="button" data-date="${dateISO}" data-can-troca="${canTroca ? '1' : '0'}" class="menu-troca-cal-day ${cls}">
- <span>${d}</span>
- ${shiftTag ? `<span class="text-[8px] font-black opacity-85">${shiftTag}</span>` : ''}
+ <span class="leading-none">${d}</span>
+ ${shiftBadgesHtml}
  </button>
  `;
  }
@@ -2898,6 +2918,8 @@
  const dataTroca = document.getElementById('swapStartDate')?.value || '';
  const reqId = getMenuNormalTargetRequesterId();
  const covId = Number(document.getElementById('normalEl2')?.value || 0);
+ const previewElId = covId || reqId;
+ const previewEl = previewElId ? getElementById(previewElId) : null;
  const selectedDateISO = document.getElementById('swapEndDate')?.value || '';
 
  const firstDay = new Date(menuDestrocaCalYear, menuDestrocaCalMonth, 1);
@@ -2906,7 +2928,7 @@
 
  let cellsHtml = '';
  for (let i = 0; i < startOffset; i++) {
- cellsHtml += `<div class="h-7"></div>`;
+ cellsHtml += `<div class="h-9"></div>`;
  }
 
  for (let d = 1; d <= daysInMonth; d++) {
@@ -2915,7 +2937,7 @@
  const canPay = reqId ? canRequesterPayBackSwapOnDate(reqId, covId, dataTroca, dateISO, reqShiftForCal) : false;
  const isSelected = selectedDateISO && selectedDateISO === dateISO;
 
- let cls = 'h-7 w-full rounded-md text-[10px] font-semibold flex items-center justify-center transition ';
+ let cls = 'h-9 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
  if (isSelected) {
  cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
  } else if (canPay) {
@@ -2924,14 +2946,25 @@
  cls += 'bg-slate-900/50 text-slate-500 cursor-not-allowed';
  }
 
- cellsHtml += `<button type="button" data-date="${dateISO}" data-can-pay="${canPay ? '1' : '0'}" class="menu-destroca-cal-day ${cls}">${d}</button>`;
+ const subCls = (isSelected || canPay) ? 'text-slate-950' : 'text-slate-400';
+ const shiftBadgesHtml = renderSwapMiniCalShiftBadges(previewElId, dateISO, subCls);
+
+ cellsHtml += `
+ <button type="button" data-date="${dateISO}" data-can-pay="${canPay ? '1' : '0'}" class="menu-destroca-cal-day ${cls}">
+ <span class="leading-none">${d}</span>
+ ${shiftBadgesHtml}
+ </button>
+ `;
  }
 
  container.innerHTML = `
  <div class="bg-slate-950/90 border border-sky-500/40 rounded-xl p-2.5 space-y-1.5">
  <div class="flex items-center justify-between gap-1">
  <button type="button" id="btnMenuDestrocaCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
- <span class="text-[11px] font-extrabold text-white">Data da Destroca • ${MONTH_NAMES[menuDestrocaCalMonth]} ${menuDestrocaCalYear}</span>
+ <span class="text-[11px] font-extrabold text-white">
+ Data da Destroca • ${MONTH_NAMES[menuDestrocaCalMonth]} ${menuDestrocaCalYear}
+ ${previewEl ? ` <span class="text-sky-300 font-semibold">(${getFirstAndLastName(previewEl.name)})</span>` : ''}
+ </span>
  <button type="button" id="btnMenuDestrocaCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
  </div>
  <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
@@ -5427,6 +5460,7 @@
  });
  document.getElementById('normalEl2').addEventListener('change', () => {
  updateNormalEl2ShiftsDropdown('');
+ renderMenuDestrocaMiniCal();
  updateSwapButtonsDisabledState();
  });
  document.getElementById('normalShiftCode2').addEventListener('change', () => {
