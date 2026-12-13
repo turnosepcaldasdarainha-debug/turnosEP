@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#0c1520" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Turnos EP" />
-  <link rel="icon" type="image/png" href="./1000101809.png?v=9.9.45" />
-  <link rel="apple-touch-icon" href="./1000101809.png?v=9.9.45" />
+  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.9.45" />
+  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.9.45" />
   <link rel="manifest" href="./manifest.webmanifest?v=9.9.45" />
   <title>Turnos EP — Gestão de Escalas e Trocas (v9.9.45)</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -44,6 +44,43 @@
       -webkit-text-security: disc;
       text-security: disc;
     }
+
+    /* Paleta Login harmonizada com LogoTurnosEP.png (azul-marinho profundo, azul-aço e ciano) */
+    .login-logo-hero {
+      background: radial-gradient(circle at 50% 24%, #1a3354 0%, #0d1a2c 64%, #08101c 100%);
+    }
+    .login-card-surface {
+      background: linear-gradient(180deg, #0d1829 0%, #08101c 100%);
+      border-color: rgba(56, 189, 248, 0.25);
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.88), 0 0 0 1px rgba(148, 163, 184, 0.08);
+    }
+    .login-input-field {
+      background-color: #060d17;
+      border-color: #1c324d;
+      color: #f8fafc;
+    }
+    .login-input-field:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.24);
+    }
+    .login-primary-btn {
+      background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.34);
+    }
+    .login-primary-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+    }
+    .login-secondary-btn {
+      background-color: #0f2036;
+      border-color: #233b59;
+      color: #7dd3fc;
+    }
+    .login-secondary-btn:hover {
+      background-color: #152b47;
+      border-color: #38bdf8;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
@@ -51,15 +88,15 @@
   <!-- ==================== ECRÃ DE ARRANQUE (SPLASH) ==================== -->
   <div id="appSplashOverlay"
     class="fixed inset-0 z-[100] flex flex-col items-center justify-between p-6 select-none transition-opacity duration-500"
-    style="background: radial-gradient(circle at 50% 38%, #132238 0%, #0c1520 58%, #020617 100%);">
+    style="background: radial-gradient(circle at 50% 38%, #182e4d 0%, #0c1520 58%, #020617 100%);">
     <div class="h-6"></div>
 
     <div class="flex flex-col items-center text-center max-w-xs w-full space-y-6">
-      <div class="w-64 sm:w-72 max-w-[76vw] flex items-center justify-center">
+      <div class="w-56 sm:w-64 max-w-[72vw] flex items-center justify-center">
         <img
-          src="./TurnosEP_LogoTransparente.png"
+          src="./LogoTurnosEP.png?v=9.9.45"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
-          class="w-full h-auto object-contain drop-shadow-[0_14px_32px_rgba(0,0,0,0.65)] animate-[fadeInScale_0.6s_ease-out]"
+          class="w-full h-auto object-contain drop-shadow-[0_16px_36px_rgba(0,0,0,0.72)] animate-[fadeInScale_0.6s_ease-out]"
         />
       </div>
 
@@ -81,37 +118,39 @@
   </div>
 
   <!-- ==================== ECRÃ DE LOGIN ==================== -->
-  <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-slate-900 border border-slate-700/90 w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl my-auto">
-      <!-- Cabeçalho com imagem de fundo azul (já contém Caldas da Rainha e Turnos EP) -->
-      <div class="w-full border-b border-slate-800/90 px-4 pt-4 pb-3 flex items-center justify-center" style="background-color: #0c1520;">
+  <div id="loginOverlay" class="fixed inset-0 z-[90] flex items-center justify-center p-4 overflow-y-auto"
+    style="background: radial-gradient(circle at 50% 15%, #13253d 0%, #09111c 58%, #020617 100%);">
+    <div class="login-card-surface border w-full max-w-sm rounded-3xl overflow-hidden my-auto">
+      <!-- Cabeçalho com o novo logo transparente LogoTurnosEP.png -->
+      <div class="login-logo-hero w-full border-b border-sky-900/60 px-5 pt-4 pb-3.5 flex items-center justify-center">
         <img
-          src="./TurnosEP_Logo2.jpg"
-          alt="Corpo da Guarda Prisional — Caldas da Rainha"
-          class="w-full max-h-44 object-contain mx-auto block"
+          src="./LogoTurnosEP.png?v=9.9.45"
+          alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
+          class="w-40 h-40 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)] mx-auto block"
         />
       </div>
 
       <div class="p-5 sm:p-6 pt-4 space-y-3.5">
         <div class="text-center">
-          <p id="loginSubtitle" class="text-xs text-slate-300">Introduza o seu email registado pelo Administrador</p>
+          <h1 class="text-base font-extrabold text-white tracking-wide">Iniciar Sessão</h1>
+          <p id="loginSubtitle" class="text-xs text-slate-300 mt-0.5">Introduza o seu email registado pelo Administrador</p>
         </div>
 
         <form id="loginForm" class="space-y-3" onsubmit="return false;">
           <div>
-            <label for="loginEmailInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
+            <label for="loginEmailInput" class="block text-[11px] font-semibold text-sky-200/90 mb-1">Email / Utilizador</label>
             <input id="loginEmailInput" type="email" autocomplete="username" placeholder="exemplo@email.pt"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+              class="login-input-field w-full border rounded-xl px-3 py-2.5 text-sm transition" />
           </div>
 
           <div id="loginPasswordWrap">
-            <label id="loginPasswordLabel" for="loginPasswordInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe</label>
+            <label id="loginPasswordLabel" for="loginPasswordInput" class="block text-[11px] font-semibold text-sky-200/90 mb-1">Palavra-passe</label>
             <div class="flex gap-1.5">
               <input id="loginPasswordInput" type="password" autocomplete="current-password" placeholder="••••••••"
-                class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+                class="login-input-field flex-1 min-w-0 border rounded-xl px-3 py-2.5 text-sm transition" />
               <button type="button"
                 onclick="var i=document.getElementById('loginPasswordInput');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
-                class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
+                class="login-secondary-btn px-2.5 py-2 rounded-xl border text-xs transition shrink-0"
                 title="Mostrar/ocultar palavra-passe">👁️</button>
             </div>
           </div>
@@ -122,7 +161,7 @@
               class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400" />
           </div>
 
-          <div id="loginDriveSyncBanner" class="text-xs text-sky-200 bg-sky-950/60 border border-sky-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+          <div id="loginDriveSyncBanner" class="text-xs text-sky-200 bg-sky-950/65 border border-sky-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
             <span id="loginDriveSyncStatus">✅ Dados atualizados. Pode iniciar sessão.</span>
             <button id="btnRetryLoginDriveSync" type="button" class="hidden text-[11px] font-bold underline text-amber-300 shrink-0">Tentar novamente</button>
           </div>
@@ -134,12 +173,12 @@
             <div>
               <label for="loginCurrentPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe Atual</label>
               <input id="loginCurrentPassInput" type="password" autocomplete="current-password" placeholder="Palavra-passe atual"
-                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+                class="login-input-field w-full border rounded-xl px-3 py-2 text-xs transition" />
             </div>
             <div>
               <label for="loginNewPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Palavra-passe</label>
               <input id="loginNewPassInput" type="password" autocomplete="new-password" placeholder="Mínimo 4 caracteres"
-                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+                class="login-input-field w-full border rounded-xl px-3 py-2 text-xs transition" />
             </div>
             <div>
               <label for="loginNewPassConfirmInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe</label>
@@ -148,20 +187,20 @@
             </div>
           </div>
 
-          <button id="btnDoLogin" type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow transition">
+          <button id="btnDoLogin" type="submit" class="login-primary-btn w-full py-2.5 rounded-xl font-extrabold text-sm transition">
             Entrar
           </button>
 
-          <button id="btnToggleChangePassInLogin" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-700 transition">
+          <button id="btnToggleChangePassInLogin" type="button" class="login-secondary-btn w-full py-2 rounded-xl font-bold text-xs border transition">
             🔑 Alterar palavra-passe
           </button>
 
           <button id="btnInstallTurnosEpPwa" type="button"
-            class="hidden w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/50 text-emerald-300 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-sm">
+            class="hidden w-full py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/45 text-sky-200 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-sm">
             <span>📲</span><span>Instalar app "Turnos EP" no Telemóvel</span>
           </button>
 
-          <div class="pt-1 text-center text-[10px] text-slate-500">
+          <div class="pt-1 text-center text-[10px] text-slate-400">
             v9.9.45 • Corpo da Guarda Prisional • Caldas da Rainha
           </div>
         </form>

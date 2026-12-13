@@ -15,12 +15,12 @@ const CORE_ASSETS = [
   './js/calendar-views.js?v=9.9.45',
   './js/modals-forms.js?v=9.9.45',
   './js/mini-calendars.js?v=9.9.45',
-  './1000101809.png',
-  './1000101809.png?v=9.9.45',
-  './icon-512.png',
-  './icon-512.png?v=9.9.45',
-  './TurnosEP_LogoTransparente.png',
-  './TurnosEP_Logo2.jpg'
+  './LogoEPCR.png',
+  './LogoEPCR.png?v=9.9.45',
+  './LogoEPCR-192.png',
+  './LogoEPCR-192.png?v=9.9.45',
+  './LogoTurnosEP.png',
+  './LogoTurnosEP.png?v=9.9.45'
 ];
 
 self.addEventListener('install', (event) => {
