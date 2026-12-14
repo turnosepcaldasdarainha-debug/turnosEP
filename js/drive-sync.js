@@ -56,6 +56,40 @@
       let isScriptSyncing = false;
       let queuedScriptPush = null;
       let lastStampedSnapshot = null;
+      let lastDriveSyncError = false;
+
+      function isDriveConnectedHealthy() {
+        const cfg = getCfg();
+        const hasConfig = Boolean(cfg && cfg.execUrl && cfg.secret);
+        const online = typeof navigator === 'undefined' ? true : Boolean(navigator.onLine);
+        return Boolean(online && hasConfig && !cfg.pendingPush && !lastDriveSyncError);
+      }
+
+      function updateDriveStatusLed() {
+        const led = document.getElementById('driveConnectionLed');
+        if (!led) return;
+
+        const cfg = getCfg();
+        const online = typeof navigator === 'undefined' ? true : Boolean(navigator.onLine);
+        const hasConfig = Boolean(cfg && cfg.execUrl && cfg.secret);
+        const healthy = isDriveConnectedHealthy();
+
+        if (healthy) {
+          led.className = 'w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-400/40 shrink-0 transition-colors duration-200';
+          led.title = 'Drive ligado e sincronizado';
+        } else {
+          led.className = 'w-3 h-3 rounded-full bg-rose-500 ring-2 ring-rose-400/40 shrink-0 transition-colors duration-200';
+          if (!online) {
+            led.title = 'Offline (sem ligação à internet)';
+          } else if (!hasConfig) {
+            led.title = 'Drive offline (URL ou chave por configurar)';
+          } else if (cfg.pendingPush) {
+            led.title = 'Drive offline / alterações pendentes de envio';
+          } else {
+            led.title = 'Drive offline (falha na sincronização)';
+          }
+        }
+      }
 
       function saveScriptSyncCfg() {
         try {
@@ -688,6 +722,8 @@
             statusTxt.textContent = 'Configure o URL /exec do Apps Script e a APP_SECRET no botão "Sync Drive".';
           }
         }
+
+        updateDriveStatusLed();
       }
 
       async function pullFromAppsScript(silent = false, options = {}) {
@@ -869,11 +905,15 @@
 
           const now = new Date();
           cfg.lastSyncAt = now.toLocaleString('pt-PT');
+          lastDriveSyncError = false;
           saveScriptSyncCfg();
+          updateDriveStatusLed();
 
           if (!silent) showSyncToast('Dados lidos de escalas_drive_data.json com sucesso!');
           return extractedState;
         } catch (err) {
+          lastDriveSyncError = true;
+          updateDriveStatusLed();
           if (!silent) showSyncToast(`Erro ao ler do Drive: ${err.message || err}`);
           return null;
         } finally {
@@ -1269,13 +1309,17 @@
           const now = new Date();
           cfg.lastSyncAt = now.toLocaleString('pt-PT');
           cfg.pendingPush = false;
+          lastDriveSyncError = false;
           saveScriptSyncCfg();
+          updateDriveStatusLed();
 
           if (!silent) showSyncToast('Dados guardados em escalas_drive_data.json!');
           return true;
         } catch (err) {
           cfg.pendingPush = true;
+          lastDriveSyncError = true;
           saveScriptSyncCfg();
+          updateDriveStatusLed();
           if (!silent) showSyncToast(`Erro ao guardar no Drive: ${err.message || err}`);
           return false;
         } finally {
@@ -1418,6 +1462,22 @@
 
       window.addEventListener('pagehide', () => {
         flushPendingAppsScriptSync();
+      });
+
+      window.addEventListener('online', () => {
+        updateDriveStatusLed();
+        const cfg = getCfg();
+        if (cfg.execUrl && cfg.secret && !isScriptSyncing && !isUserTypingInField()) {
+          if (cfg.pendingPush && cfg.autoSync) {
+            flushPendingAppsScriptSync();
+          } else {
+            pullFromAppsScript(true, { isBackgroundPoll: true });
+          }
+        }
+      });
+
+      window.addEventListener('offline', () => {
+        updateDriveStatusLed();
       });
 
       function openScriptSyncModal() {
