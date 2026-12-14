@@ -1300,8 +1300,7 @@
         }
 
         const uniqueRecipients = Array.from(
-          new Set(String(emailPayload.to).split(/[;,|
-]+/).map((s) => s.trim()).filter(Boolean))
+          new Set(String(emailPayload.to).split(/[;,|\r\n]+/).map((s) => s.trim()).filter(Boolean))
         );
         if (uniqueRecipients.length === 0) {
           return { ok: false, error: 'Nenhum email válido' };
