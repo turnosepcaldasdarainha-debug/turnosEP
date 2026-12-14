@@ -1,26 +1,26 @@
-/* Service Worker — Turnos EP (v9.9.45) */
-const CACHE_NAME = 'turnos-ep-cache-v9-9-45';
+/* Service Worker — Turnos EP (v9.9.46) */
+const CACHE_NAME = 'turnos-ep-cache-v9-9-46';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './manifest.webmanifest?v=9.9.45',
+  './manifest.webmanifest?v=9.9.46',
   './css/app.css',
-  './js/state.js?v=9.9.45',
-  './js/shifts-engine.js?v=9.9.45',
-  './js/auth-notifications.js?v=9.9.45',
-  './js/drive-sync.js?v=9.9.45',
-  './js/pdf-exports.js?v=9.9.45',
-  './js/calendar-views.js?v=9.9.45',
-  './js/modals-forms.js?v=9.9.45',
-  './js/mini-calendars.js?v=9.9.45',
+  './js/state.js?v=9.9.46',
+  './js/shifts-engine.js?v=9.9.46',
+  './js/auth-notifications.js?v=9.9.46',
+  './js/drive-sync.js?v=9.9.46',
+  './js/pdf-exports.js?v=9.9.46',
+  './js/calendar-views.js?v=9.9.46',
+  './js/modals-forms.js?v=9.9.46',
+  './js/mini-calendars.js?v=9.9.46',
   './LogoEPCR.png',
-  './LogoEPCR.png?v=9.9.45',
+  './LogoEPCR.png?v=9.9.46',
   './LogoEPCR-192.png',
-  './LogoEPCR-192.png?v=9.9.45',
+  './LogoEPCR-192.png?v=9.9.46',
   './LogoTurnosEP.png',
-  './LogoTurnosEP.png?v=9.9.45'
+  './LogoTurnosEP.png?v=9.9.46'
 ];
 
 self.addEventListener('install', (event) => {
