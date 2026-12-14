@@ -3,6 +3,7 @@
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
       const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyhES5vW4NKia7WdY8czF-CadZiViqZSixm0RKBe46JwwqKgPQoWurJjHHX2GfEov4pUA/exec';
+      const DEFAULT_APP_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
       const POLL_INTERVAL_MS = 10000;
 
       function loadScriptSyncCfg() {
@@ -11,7 +12,7 @@
           if (!raw) {
             return {
               execUrl: DEFAULT_APPS_SCRIPT_URL,
-              secret: '',
+              secret: DEFAULT_APP_SECRET,
               autoSync: true,
               lastSyncAt: '',
               pendingPush: false,
@@ -21,7 +22,7 @@
           const p = JSON.parse(raw);
           return {
             execUrl: (String(p.execUrl || '').includes('/macros/library/') ? DEFAULT_APPS_SCRIPT_URL : String(p.execUrl || DEFAULT_APPS_SCRIPT_URL)).trim(),
-            secret: String(p.secret || '').trim(),
+            secret: String(p.secret || DEFAULT_APP_SECRET).trim() || DEFAULT_APP_SECRET,
             autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
             lastSyncAt: String(p.lastSyncAt || ''),
             pendingPush: Boolean(p.pendingPush),
@@ -30,7 +31,7 @@
         } catch (e) {
           return {
             execUrl: DEFAULT_APPS_SCRIPT_URL,
-            secret: '',
+            secret: DEFAULT_APP_SECRET,
             autoSync: true,
             lastSyncAt: '',
             pendingPush: false,
@@ -1299,7 +1300,8 @@
         }
 
         const uniqueRecipients = Array.from(
-          new Set(String(emailPayload.to).split(/[;,|\n]+/).map((s) => s.trim()).filter(Boolean))
+          new Set(String(emailPayload.to).split(/[;,|
+]+/).map((s) => s.trim()).filter(Boolean))
         );
         if (uniqueRecipients.length === 0) {
           return { ok: false, error: 'Nenhum email válido' };
@@ -1464,7 +1466,7 @@
         document.getElementById('btnSaveScriptConfig')?.addEventListener('click', async () => {
           const current = getCfg();
           current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || DEFAULT_APPS_SCRIPT_URL).trim() || DEFAULT_APPS_SCRIPT_URL;
-          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+          current.secret = (document.getElementById('scriptSecretInput')?.value || DEFAULT_APP_SECRET).trim() || DEFAULT_APP_SECRET;
           const wasPreLoginWithoutSession = typeof currentUser === 'undefined' || !currentUser;
           if (wasPreLoginWithoutSession) {
             current.autoSync = true;
@@ -1507,7 +1509,7 @@
         document.getElementById('btnScriptUpload')?.addEventListener('click', () => {
           const current = getCfg();
           current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || DEFAULT_APPS_SCRIPT_URL).trim() || DEFAULT_APPS_SCRIPT_URL;
-          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+          current.secret = (document.getElementById('scriptSecretInput')?.value || DEFAULT_APP_SECRET).trim() || DEFAULT_APP_SECRET;
           saveScriptSyncCfg();
           pushToAppsScript('saveAll', false);
         });
@@ -1515,7 +1517,7 @@
         document.getElementById('btnScriptDownload')?.addEventListener('click', () => {
           const current = getCfg();
           current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || DEFAULT_APPS_SCRIPT_URL).trim() || DEFAULT_APPS_SCRIPT_URL;
-          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+          current.secret = (document.getElementById('scriptSecretInput')?.value || DEFAULT_APP_SECRET).trim() || DEFAULT_APP_SECRET;
           if (current.pendingPush) {
             const ok = window.confirm('Existem alterações locais ainda não enviadas para o Drive. Pretende mesmo substituí-las pelos dados da nuvem?');
             if (!ok) return;
