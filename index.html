@@ -1247,7 +1247,7 @@
               data-1p-ignore="true"
               data-bwignore="true"
               data-form-type="other"
-              value="k9mP2vL8xQ4nR7zT1wY6jH3"
+              value=""
               placeholder="Introduza a APP_SECRET definida nas Script Properties"
               class="masked-secret-input flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             />
@@ -1296,15 +1296,26 @@
   <script>
     (function () {
       var NEW_URL = 'https://script.google.com/macros/s/AKfycbyhES5vW4NKia7WdY8czF-CadZiViqZSixm0RKBe46JwwqKgPQoWurJjHHX2GfEov4pUA/exec';
-      var NEW_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
       var CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
+
+      function getCurrentAppSecret() {
+        try {
+          if (window.scriptSyncCfg && String(window.scriptSyncCfg.secret || '').trim()) {
+            return String(window.scriptSyncCfg.secret).trim();
+          }
+          var raw = localStorage.getItem(CFG_KEY);
+          var parsed = raw ? JSON.parse(raw) : null;
+          return (parsed && String(parsed.secret || '').trim()) || '';
+        } catch (e) {
+          return '';
+        }
+      }
 
       try {
         var raw = localStorage.getItem(CFG_KEY);
         var cfg = raw ? JSON.parse(raw) : {};
         if (!cfg || typeof cfg !== 'object') cfg = {};
         cfg.execUrl = NEW_URL;
-        cfg.secret = NEW_SECRET;
         localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
       } catch (e) {}
 
@@ -1323,14 +1334,16 @@
       }
 
       window.sendSwapEmailAuto = async function (emailPayload) {
+        var activeSecret = getCurrentAppSecret();
+        var activeUrl = (window.scriptSyncCfg && String(window.scriptSyncCfg.execUrl || '').trim()) || NEW_URL;
         var payload = Object.assign({
           action: 'send_swap_email',
           senderName: 'Turnos EP',
-          secret: NEW_SECRET,
-          appSecret: NEW_SECRET
+          secret: activeSecret,
+          appSecret: activeSecret
         }, emailPayload || {});
 
-        var res = await fetch(NEW_URL, {
+        var res = await fetch(activeUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)

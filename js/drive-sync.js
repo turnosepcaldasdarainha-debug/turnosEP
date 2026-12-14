@@ -725,9 +725,18 @@
         updateScriptSyncUI();
 
         try {
-          const sep = cfg.execUrl.includes('?') ? '&' : '?';
-          const url = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
-          const res = await fetch(url, { method: 'GET' });
+          const res = await fetch(cfg.execUrl, {
+            method: 'POST',
+            mode: 'cors',
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              key: cfg.secret,
+              secret: cfg.secret,
+              action: 'load_data'
+            })
+          });
           const json = await parseAppsScriptResponse(res);
 
           if (!forceApply && (cfg.pendingPush || scriptAutoSyncTimer !== null || isUserTypingInField())) {
@@ -1147,9 +1156,18 @@
           let stateToPush = currentState;
 
           try {
-            const sep = cfg.execUrl.includes('?') ? '&' : '?';
-            const getUrl = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
-            const getRes = await fetch(getUrl, { method: 'GET' });
+            const getRes = await fetch(cfg.execUrl, {
+              method: 'POST',
+              mode: 'cors',
+              redirect: 'follow',
+              cache: 'no-store',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                key: cfg.secret,
+                secret: cfg.secret,
+                action: 'load_data'
+              })
+            });
             const getJson = await parseAppsScriptResponse(getRes);
             const remoteState = extractAppStateFromScriptResponse(getJson);
             if (remoteState) {
@@ -1209,9 +1227,18 @@
                 body: serializedBody
               });
               await new Promise((r) => setTimeout(r, 900));
-              const sepVerify = cfg.execUrl.includes('?') ? '&' : '?';
-              const verifyUrl = `${cfg.execUrl}${sepVerify}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
-              const verifyRes = await fetch(verifyUrl, { method: 'GET', cache: 'no-store' });
+              const verifyRes = await fetch(cfg.execUrl, {
+                method: 'POST',
+                mode: 'cors',
+                redirect: 'follow',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                  key: cfg.secret,
+                  secret: cfg.secret,
+                  action: 'load_data'
+                })
+              });
               const verifyJson = await parseAppsScriptResponse(verifyRes);
               const remoteTs = Number(
                 (verifyJson && verifyJson._updatedAt) ||
