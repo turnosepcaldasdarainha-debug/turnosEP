@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_29 */
+/* Turnos EP — v9.12.54 */
 /* ==================== ESTADO GLOBAL, CONSTANTES, DATAS E PERSISTÊNCIA ==================== */
     window.addEventListener('error', function (event) {
       try {
@@ -47,6 +47,7 @@
         focusedDate: formatDateISO(new Date()),
         appBgColor: '#ffffff',
         shiftSchemaVersion: 2,
+        accessLevelSchemaVersion: 2,
         t1Minus1: false,
         shifts: JSON.parse(JSON.stringify(DEFAULT_SHIFTS)),
         userPrefs: {}, // Personalização individual por utilizador/convidado
@@ -374,14 +375,32 @@
       const base = createInitialState();
       if (!parsed || typeof parsed !== 'object') return base;
       const migrated = migrateLegacyShiftSchema(parsed);
-      const elements = Array.isArray(migrated.elements) ? migrated.elements : [];
+      const needsLevelMigration = Number(migrated.accessLevelSchemaVersion || 1) < 2;
+      const rawElements = Array.isArray(migrated.elements) ? migrated.elements : [];
+      const elements = rawElements.map((el) => {
+        if (!el || typeof el !== 'object') return el;
+        const rawLvl = String(el.level ?? '').trim().toLowerCase();
+        if (needsLevelMigration && (rawLvl === '2' || rawLvl === '')) {
+          return { ...el, level: '3' };
+        }
+        return el;
+      });
       const maxElemId = elements.reduce((acc, el) => Math.max(acc, Number(el && el.id) || 0), 0);
-      const guests = Array.isArray(migrated.guests) ? migrated.guests : [];
+      const rawGuests = Array.isArray(migrated.guests) ? migrated.guests : [];
+      const guests = rawGuests.map((g) => {
+        if (!g || typeof g !== 'object') return g;
+        const rawLvl = String(g.level ?? '').trim().toLowerCase();
+        if (needsLevelMigration && (rawLvl === '3' || rawLvl === '')) {
+          return { ...g, level: '4' };
+        }
+        return g;
+      });
       const maxGuestId = guests.reduce((acc, g) => Math.max(acc, Number(g && g.id) || 0), 0);
       return {
         ...base,
         ...migrated,
         shiftSchemaVersion: 2,
+        accessLevelSchemaVersion: 2,
         nextElementId: Math.max(Number(migrated.nextElementId) || 1, maxElemId + 1),
         guests,
         nextGuestId: Math.max(Number(migrated.nextGuestId) || 1, maxGuestId + 1),

@@ -1,23 +1,59 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9_9_45) ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9.12.54) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.9.45'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.12.54'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
     let lastNotifCount = 0;
     let lastAcceptedResponsesSignature = '';
 
-    function isAdmin() {
-      return Boolean(currentUser && Number(currentUser.level) === 1);
+    function normalizeAccessLevel(level) {
+      const raw = String(level ?? '').trim().toLowerCase();
+      if (raw === '1') return '1';
+      if (raw === '1a') return '1a';
+      if (raw === '2') return '2';
+      if (raw === '3') return '3';
+      if (raw === '4') return '4';
+      return '3'; // Padrão: Nível 3 — Utilizador
     }
 
     function isGuest() {
-      return Boolean(currentUser && Number(currentUser.level) === 3);
+      return Boolean(
+        currentUser &&
+        (currentUser.isGuest === true || normalizeAccessLevel(currentUser.level) === '4')
+      );
+    }
+
+    function isSuperAdmin() {
+      return Boolean(currentUser && !isGuest() && normalizeAccessLevel(currentUser.level) === '1');
+    }
+
+    function isLevel1a() {
+      return Boolean(currentUser && !isGuest() && normalizeAccessLevel(currentUser.level) === '1a');
+    }
+
+    function isAdmin() {
+      // Nível 1 (Administrador) e Nível 1a (Escalador/Chefia) têm acesso total de gestão
+      return isSuperAdmin() || isLevel1a();
+    }
+
+    function canAccessScriptSync() {
+      // Apenas Nível 1 (Administrador) tem acesso ao "Sync Drive (Script)"
+      return isSuperAdmin();
+    }
+
+    function getAccessLevelLabel(level, isGuestFlag = false) {
+      const norm = normalizeAccessLevel(level);
+      if (isGuestFlag || norm === '4') return 'Nível 4 — Convidado (Leitura)';
+      if (norm === '1') return 'Nível 1 — Administrador';
+      if (norm === '1a') return 'Nível 1a — Escalador/Chefia';
+      if (norm === '2') return 'Nível 2 — Graduado';
+      return 'Nível 3 — Utilizador';
     }
 
     function canCreateCustomShifts() {
-      // Níveis 1 e 2 podem criar turnos personalizados; Nível 3 não pode
+      // Níveis 1, 1a, 2 e 3 podem criar turnos personalizados; Nível 4 (Convidado) não pode
       return !isGuest();
     }
 
@@ -246,7 +282,7 @@
         .join(', ');
 
       openChoiceDialog({
-        title: 'Apagar Troca (Administrador Nível 1)',
+        title: 'Apagar Troca (Administrador / Chefia)',
         text: `Pretende avisar o(s) elemento(s) envolvido(s) (${namesList}) sobre a anulação desta troca?\n\n• Não avisar: apaga oficialmente de imediato para todos e reverte a escala.\n• Sim, avisar: envia notificação e a troca só será apagada e a escala revertida após a aceitação de todos os envolvidos.`,
         buttons: [
           {
@@ -379,7 +415,7 @@
         const emailLower = String(s.email).trim().toLowerCase();
         const savedPass = String(s.password || '');
 
-        if (s.isGuest || Number(s.level) === 3) {
+        if (s.isGuest === true || String(s.level) === '4') {
           const g = (appState.guests || []).find(
             (item) => String(item.email || '').trim().toLowerCase() === emailLower
           );
@@ -391,7 +427,7 @@
             id: Number(g.id),
             email: String(g.email).trim(),
             password: savedPass || String(g.password || ''),
-            level: 3,
+            level: '4',
             isGuest: true,
             hostElementId: g.hostElementId ? Number(g.hostElementId) : null,
             preferredElementId: g.preferredElementId ? Number(g.preferredElementId) : null
@@ -412,7 +448,7 @@
           id: Number(el.id),
           email: String(el.email).trim(),
           password: savedPass || String(el.password || ''),
-          level: Number(el.level || 2),
+          level: normalizeAccessLevel(el.level || '3'),
           isGuest: false
         };
       } catch (e) {
@@ -1215,9 +1251,15 @@
       }
       const el = !guest && currentUser && currentUser.id ? getElementById(currentUser.id) : null;
 
-      // Exclusivos do Administrador (Nível 1): Backup, Convidados (Nível 3), Sync Drive e opções sem notificação
-      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"], [data-nav="script-sync"], #btnOpenScriptSync, #adminNormalSwapNoNotifWrap, #adminCertasSwapNoNotifWrap').forEach((btn) => {
+      // Gestão (Nível 1 e Nível 1a): Backup, Convidados (Nível 4) e opções sem notificação
+      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"], #adminNormalSwapNoNotifWrap, #adminCertasSwapNoNotifWrap').forEach((btn) => {
         btn.classList.toggle('hidden', !admin);
+      });
+
+      // Exclusivo Nível 1 (Administrador): Sync Drive (Script)
+      const canScriptSync = canAccessScriptSync();
+      document.querySelectorAll('[data-nav="script-sync"], #btnOpenScriptSync').forEach((btn) => {
+        btn.classList.toggle('hidden', !canScriptSync);
       });
 
       // Nível 3 (Convidado) NÃO vê os botões rápidos de Elementos, Escala e Trocas
@@ -1265,9 +1307,7 @@
           : (el ? formatElementShortLabel(el) : 'Administrador (Inicial)');
       }
       if (lvl) {
-        lvl.textContent = admin
-          ? 'Nível 1 — Administrador'
-          : (guest ? 'Nível 3 — Convidado (Leitura)' : 'Nível 2 — Utilizador');
+        lvl.textContent = getAccessLevelLabel(currentUser ? currentUser.level : '3', guest);
       }
 
       appState.viewMode = getUserViewMode();
@@ -1453,7 +1493,7 @@
           if (overlay) overlay.classList.remove('hidden');
           return;
         }
-        saveSession({ id: 0, email: 'admin@local', level: 1, isGuest: false });
+        saveSession({ id: 0, email: 'admin@local', level: '1', isGuest: false });
         window.__turnosEpLockLogin = false;
         if (window.__turnosEpLoginObserver) {
           try { window.__turnosEpLoginObserver.disconnect(); } catch (err) {}
@@ -1572,7 +1612,7 @@
           id: Number(guest.id),
           email: String(guest.email).trim(),
           password: pass,
-          level: 3,
+          level: '4',
           isGuest: true,
           hostElementId: guest.hostElementId ? Number(guest.hostElementId) : null,
           preferredElementId: guest.preferredElementId ? Number(guest.preferredElementId) : null
@@ -1585,7 +1625,7 @@
           id: Number(el.id),
           email: String(el.email).trim(),
           password: pass,
-          level: Number(el.level || 2),
+          level: normalizeAccessLevel(el.level || '3'),
           isGuest: false
         });
       }
@@ -3584,7 +3624,7 @@
         optionsHtml += `<option value="e:${activeEl.id}">⭐ Ativo: ${formatElementShortLabel(activeEl)} (${hasMailTag})</option>`;
       }
 
-      optionsHtml += `<option value="">Todos os elementos (Nível 2 e 3)</option>`;
+      optionsHtml += `<option value="">Todos os elementos (Níveis 2, 3 e 4)</option>`;
 
       if (sortedByScale.length > 0) {
         optionsHtml += `<optgroup label="Elementos por Nr. de Escala">` + sortedByScale.map((el) => {
@@ -3595,7 +3635,7 @@
       }
 
       if (level3Guests.length > 0) {
-        optionsHtml += `<optgroup label="Convidados (Nível 3)">` + level3Guests.map((g) => {
+        optionsHtml += `<optgroup label="Convidados (Nível 4)">` + level3Guests.map((g) => {
           const hostEl = g.hostElementId ? getElementById(g.hostElementId) : null;
           const hostTxt = hostEl ? ` • Ref.: ${getFirstAndLastName(hostEl.name)}` : '';
           return `<option value="g:${g.id}">👤 ${g.name} (${g.email || 'sem email'}${hostTxt})</option>`;
@@ -3630,7 +3670,7 @@
           uid: hostId,
           guestObj: g,
           isAdminInspectingOther: true,
-          label: g ? `${g.name} (Nível 3${hostEl ? ' • Ref.: ' + getFirstAndLastName(hostEl.name) : ''})` : `Convidado ${idNum}`
+          label: g ? `${g.name} (Nível 4${hostEl ? ' • Ref.: ' + getFirstAndLastName(hostEl.name) : ''})` : `Convidado ${idNum}`
         };
       }
       const el = getElementById(idNum);

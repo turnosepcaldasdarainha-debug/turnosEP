@@ -1,4 +1,4 @@
-/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v9_9_45) ==================== */
+/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v9.12.54) ==================== */
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
@@ -670,8 +670,10 @@
         const secInp = document.getElementById('scriptSecretInput');
         const chkAuto = document.getElementById('chkScriptAutoSync');
 
-        const isAdminUser = typeof isAdmin === 'function' ? isAdmin() : false;
-        const hasSessionUser = typeof currentUser !== 'undefined' && Boolean(currentUser && Number(currentUser.level) > 0);
+        const isAdminUser = typeof canAccessScriptSync === 'function'
+          ? canAccessScriptSync()
+          : (typeof isSuperAdmin === 'function' ? isSuperAdmin() : false);
+        const hasSessionUser = typeof currentUser !== 'undefined' && Boolean(currentUser && (currentUser.isGuest || String(currentUser.level || '').trim() !== ''));
         const restrictNonAdminSyncControls = hasSessionUser ? !isAdminUser : true;
         if (restrictNonAdminSyncControls && !cfg.autoSync) {
           cfg.autoSync = true;
@@ -1481,6 +1483,11 @@
       });
 
       function openScriptSyncModal() {
+        const hasActiveSession = typeof currentUser !== 'undefined' && Boolean(currentUser);
+        if (hasActiveSession && typeof canAccessScriptSync === 'function' && !canAccessScriptSync()) {
+          showSyncToast('Acesso reservado ao Administrador (Nível 1).');
+          return;
+        }
         if (typeof closeDrawer === 'function') closeDrawer();
         updateScriptSyncUI();
         const diagEl = document.getElementById('localStorageDiagText');

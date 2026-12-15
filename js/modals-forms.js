@@ -1,4 +1,4 @@
-/* Turnos EP — v8_16_32 */
+/* Turnos EP — v9.12.54 */
 /* ==================== MODAIS, FORMULÁRIOS, BACKUPS, EXTENSÕES E EVENTOS ==================== */
  let confirmCallback = null;
  let activeSwapCategory = 'normal'; // 'normal' | 'certas'
@@ -1187,6 +1187,28 @@
  : 'Disponível apenas após introduzir um email válido no elemento';
  }
 
+ function syncElementLevelSelectOptions(targetElLevel = '3') {
+ const lvlSel = document.getElementById('elInputLevel');
+ if (!lvlSel) return;
+ const superAdmin = typeof isSuperAdmin === 'function' ? isSuperAdmin() : false;
+ const normTarget = typeof normalizeAccessLevel === 'function' ? normalizeAccessLevel(targetElLevel) : String(targetElLevel || '3');
+
+ const opt1 = lvlSel.querySelector('option[value="1"]');
+ if (opt1) {
+ opt1.hidden = !superAdmin;
+ opt1.disabled = !superAdmin;
+ }
+
+ const editingSuperAdminAs1a = !superAdmin && normTarget === '1';
+ lvlSel.disabled = editingSuperAdminAs1a;
+ if (editingSuperAdminAs1a) {
+ if (opt1) opt1.hidden = false;
+ lvlSel.value = '1';
+ } else {
+ lvlSel.value = (!superAdmin && normTarget === '1') ? '1a' : normTarget;
+ }
+ }
+
  function loadElementIntoAdminForm(el, focusName = true, skipListRender = false) {
  if (!el || !isAdmin()) return;
  document.getElementById('editElementId').value = String(el.id);
@@ -1205,7 +1227,7 @@
  document.getElementById('elInputScaleName').value = el.scaleName || '';
  document.getElementById('elInputSRH').value = el.srh || '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
- if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
+ syncElementLevelSelectOptions(el.level || '3');
  if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
  syncElementInviteEmailButtonState();
 
@@ -1228,7 +1250,7 @@
  document.getElementById('elInputScaleName').value = '';
  document.getElementById('elInputSRH').value = '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
- if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = '2';
+ syncElementLevelSelectOptions('3');
  if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = '';
  syncElementInviteEmailButtonState();
  const pickSel = document.getElementById('elQuickPickSelect');
@@ -1455,7 +1477,15 @@
  ${admin ? `
  <div class="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
  <span>Email: <strong class="text-sky-300">${el.email || 'Não definido'}</strong></span> •
- <span class="px-1.5 py-0.5 rounded font-bold ${Number(el.level) === 1 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-700 text-slate-200'}">Nível ${Number(el.level) === 1 ? '1 (Admin)' : '2'}</span> •
+ <span class="px-1.5 py-0.5 rounded font-bold ${
+ normalizeAccessLevel(el.level) === '1'
+ ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+ : (normalizeAccessLevel(el.level) === '1a'
+ ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
+ : (normalizeAccessLevel(el.level) === '2'
+ ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+ : 'bg-slate-700 text-slate-200'))
+ }">${getAccessLevelLabel(el.level, false)}</span> •
  <span>${el.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
  </div>
  ` : ''}
@@ -1463,7 +1493,7 @@
  </div>
  <div class="flex items-center gap-1.5 shrink-0">
  ${canCreateGuest ? `
- <button type="button" data-host-id="${el.id}" title="Criar Convidado (Nível 3)"
+ <button type="button" data-host-id="${el.id}" title="Criar Convidado (Nível 4)"
  class="btn-add-guest-for-el px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white">
  👤+ Convidado
  </button>
@@ -1517,6 +1547,10 @@
  btn.addEventListener('click', () => {
  const el = getElementById(btn.dataset.id);
  if (!el) return;
+ if (!isSuperAdmin() && normalizeAccessLevel(el.level) === '1') {
+ showToast('Apenas o Administrador (Nível 1) pode remover um Administrador.');
+ return;
+ }
  const targetId = Number(el.id);
 
  openConfirmDialog(
@@ -1603,7 +1637,7 @@
  }
  }
 
- /* ==================== GESTÃO DE CONVIDADOS (NÍVEL 3) ==================== */
+ /* ==================== GESTÃO DE CONVIDADOS (NÍVEL 4) ==================== */
 
  function openGuestFormModal(hostElementId = null, editGuestId = null) {
  if (isGuest()) return;
@@ -1624,10 +1658,10 @@
  const hostEl = resolvedHostId ? getElementById(resolvedHostId) : null;
  document.getElementById('guestFormModalTitle').textContent = editGuest
  ? `Editar Convidado: ${editGuest.name}`
- : 'Novo Convidado (Nível 3)';
+ : 'Novo Convidado (Nível 4)';
  document.getElementById('guestFormModalSubtitle').textContent = hostEl
  ? `Anfitrião: ${formatElementShortLabel(hostEl)} • Acesso só leitura`
- : 'Convidado Nível 3 • Acesso só leitura';
+ : 'Convidado Nível 4 • Acesso só leitura';
 
  const adminWrap = document.getElementById('guestAdminFieldsWrap');
  adminWrap.classList.toggle('hidden', !admin);
@@ -1706,12 +1740,12 @@
  email,
  notes,
  password,
- level: 3,
+ level: '4',
  hostElementId: hostElementId || null,
  preferredElementId: admin ? preferredElementId : (hostElementId || null),
- createdByLevel: admin ? 1 : 2
+ createdByLevel: normalizeAccessLevel(currentUser ? currentUser.level : '3')
  });
- showToast(`Convidado "${name}" criado (Nível 3).`);
+ showToast(`Convidado "${name}" criado (Nível 4).`);
  }
 
  saveState();
@@ -1763,7 +1797,7 @@
 
  function openGuestsModal() {
  if (!isAdmin()) {
- showToast('Acesso reservado ao Administrador (Nível 1).');
+ showToast('Acesso reservado ao Administrador (Nível 1) e Escalador/Chefia (Nível 1a).');
  return;
  }
  const searchInp = document.getElementById('guestSearchInput');
@@ -1786,7 +1820,7 @@
  populateGuestQuickPickSelect(curEditGuestId);
 
  if (guests.length === 0) {
- list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-4 text-center">Ainda não existem convidados (Nível 3) registados.</p>`;
+ list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-4 text-center">Ainda não existem convidados (Nível 4) registados.</p>`;
  return;
  }
 
@@ -1836,7 +1870,8 @@
  });
  }
 
- function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred = false, email = '', level = 2, password = '') {
+ function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred = false, email = '', level = '3', password = '') {
+ const normalizedLevel = normalizeAccessLevel(level);
  if (editId) {
  const el = getElementById(editId);
  if (el) {
@@ -1846,7 +1881,7 @@
  el.scaleName = scaleName;
  el.srh = srh;
  el.email = email;
- el.level = Number(level) === 1 ? 1 : 2;
+ el.level = normalizedLevel;
  el.password = password;
  }
  showToast('Elemento atualizado.');
@@ -1859,7 +1894,7 @@
  scaleName,
  srh,
  email,
- level: Number(level) === 1 ? 1 : 2,
+ level: normalizedLevel,
  password
  };
  appState.elements.push(newEl);
@@ -1887,7 +1922,16 @@
  const scaleName = document.getElementById('elInputScaleName').value.trim();
  const srh = document.getElementById('elInputSRH').value.trim();
  const email = (document.getElementById('elInputEmail')?.value || '').trim().toLowerCase();
- const level = Number(document.getElementById('elInputLevel')?.value || 2);
+ let level = normalizeAccessLevel(document.getElementById('elInputLevel')?.value || '3');
+ if (!isSuperAdmin() && level === '1') {
+ const existingEl = editId ? getElementById(editId) : null;
+ if (existingEl && normalizeAccessLevel(existingEl.level) === '1') {
+ level = '1';
+ } else {
+ showToast('Apenas o Administrador (Nível 1) pode atribuir o Nível 1.');
+ return;
+ }
+ }
  const password = (document.getElementById('elInputPassword')?.value || '').trim();
  const isPreferred = false;
 
@@ -2001,7 +2045,7 @@
  const scaleName = String(rawEl?.scaleName || rawEl?.nomeEscala || '').trim();
  const srh = String(rawEl?.srh || '').trim();
  const email = String(rawEl?.email || '').trim().toLowerCase();
- const level = Number(rawEl?.level) === 1 ? 1 : 2;
+ const level = normalizeAccessLevel(rawEl?.level || '3');
  const password = String(rawEl?.password || '').trim();
 
  const existing = appState.elements.find((cur) =>
