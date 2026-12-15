@@ -351,6 +351,133 @@
  const existingBase = existing.filter((it) => CORE_SHIFT_KEYS.includes(it.code));
  const alreadyExists = existingBase.some((it) => it.code === code);
 
+ const PARTIAL_OFF_CODES = ['GF', 'GT', 'DC', 'AS', 'A'];
+ const WORK_OR_DIURNO_CODES = [...WORK_SHIFT_CODES, 'DIURNO'];
+ const commitManualList = (listToSave, toastMsg) => {
+ appState.manualOverrides[manualKey] = listToSave;
+ saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') {
+ flushPendingAppsScriptSync();
+ }
+ applyCalendarUpdateAfterDiff(prevSnap);
+ renderForm(elId);
+ if (toastMsg) showToast(toastMsg);
+ };
+
+ // Regras especiais para GF, GT, DC, AS, A:
+ // Em dias com 2 turnos, 1 registo substitui apenas 1 turno (com pergunta de escolha);
+ // 2 registos substituem ambos os turnos.
+ if (PARTIAL_OFF_CODES.includes(code)) {
+ const cfgClicked = getShiftConfig(code);
+ const workInDay = existingBase.filter((it) => WORK_OR_DIURNO_CODES.includes(it.code));
+ const sameCodeCount = existingBase.filter((it) => it.code === code).length;
+
+ if (sameCodeCount > 0) {
+ if (workInDay.length >= 1) {
+ const remShift = workInDay[0];
+ const remCfg = getShiftConfig(remShift.code);
+ openChoiceDialog({
+ title: `${cfgClicked.label} (${cfgClicked.code})`,
+ text: `Já existe ${sameCodeCount}× ${cfgClicked.code} neste dia e mantém-se o turno ${remCfg.code}. O que pretende fazer?`,
+ buttons: [
+ {
+ label: `Substituir também ${remCfg.code} (2× ${cfgClicked.code})`,
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs',
+ onClick: () => {
+ let replaced = false;
+ const nextBase = existingBase.map((it) => {
+ if (!replaced && it.code === remShift.code) {
+ replaced = true;
+ return { code, swapped: false, note: `${cfgClicked.label} (substituiu ${remCfg.code})`, isManual: true };
+ }
+ return it;
+ });
+ commitManualList([...nextBase, ...preservedPersonalCustom], `${cfgClicked.code} aplicado também ao turno ${remCfg.code}.`);
+ }
+ },
+ {
+ label: `Retirar ${cfgClicked.code}`,
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs',
+ onClick: () => {
+ const remainingBase = existingBase.filter((it) => it.code !== code);
+ const nextList = (remainingBase.length === 0 && preservedPersonalCustom.length > 0)
+ ? preservedPersonalCustom.map((it) => ({ ...it, baseOverridden: true }))
+ : [...remainingBase, ...preservedPersonalCustom];
+ commitManualList(nextList, `Turno ${cfgClicked.code} retirado do dia ${formatDatePT(dateISO)}.`);
+ }
+ },
+ {
+ label: 'Cancelar',
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs'
+ }
+ ]
+ });
+ return;
+ }
+
+ const remainingBase = existingBase.filter((it) => it.code !== code);
+ const nextList = (remainingBase.length === 0 && preservedPersonalCustom.length > 0)
+ ? preservedPersonalCustom.map((it) => ({ ...it, baseOverridden: true }))
+ : [...remainingBase, ...preservedPersonalCustom];
+ commitManualList(nextList, `Turno ${cfgClicked.code} retirado do dia ${formatDatePT(dateISO)}.`);
+ return;
+ }
+
+ if (workInDay.length >= 2) {
+ const choiceButtons = workInDay.map((wItem, wIdx) => {
+ const wCfg = getShiftConfig(wItem.code);
+ return {
+ label: `Turno ${wCfg.code}${wCfg.hours ? ` (${wCfg.hours})` : ''}`,
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs',
+ onClick: () => {
+ let seenWork = -1;
+ const nextBase = existingBase.map((it) => {
+ if (WORK_OR_DIURNO_CODES.includes(it.code)) {
+ seenWork++;
+ if (seenWork === wIdx) {
+ return { code, swapped: false, note: `${cfgClicked.label} (abrangeu ${wCfg.code})`, isManual: true };
+ }
+ }
+ return it;
+ });
+ commitManualList([...nextBase, ...preservedPersonalCustom], `${cfgClicked.label} aplicado ao turno ${wCfg.code}.`);
+ }
+ };
+ });
+
+ choiceButtons.push({
+ label: `Ambos (2× ${cfgClicked.code})`,
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs',
+ onClick: () => {
+ const nextBase = existingBase.map((it) =>
+ WORK_OR_DIURNO_CODES.includes(it.code)
+ ? { code, swapped: false, note: `${cfgClicked.label} (abrangeu ${getShiftConfig(it.code).code})`, isManual: true }
+ : it
+ );
+ commitManualList([...nextBase, ...preservedPersonalCustom], `2× ${cfgClicked.code} aplicado a ambos os turnos.`);
+ }
+ });
+
+ choiceButtons.push({
+ label: 'Cancelar',
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs'
+ });
+
+ openChoiceDialog({
+ title: `Aplicar ${cfgClicked.label} (${cfgClicked.code})`,
+ text: `Este dia tem ${workInDay.length} turnos atribuídos. Qual o turno abrangido por ${cfgClicked.label}?`,
+ buttons: choiceButtons
+ });
+ return;
+ }
+
+ commitManualList(
+ [{ code, swapped: false, note: 'Alteração manual no dia', isManual: true }, ...preservedPersonalCustom],
+ `${cfgClicked.label} (${cfgClicked.code}) aplicado no dia ${formatDatePT(dateISO)}.`
+ );
+ return;
+ }
+
  let updatedList;
  if (alreadyExists) {
  const remainingBase = existingBase.filter((it) => it.code !== code);

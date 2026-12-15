@@ -504,9 +504,11 @@
  function getWorkShiftsForElementOnDate(elementId, dateISO) {
  const manual = getManualItemsForElement(elementId, dateISO);
  if (manual !== null) {
+ const manualWork = manual.filter((it) => WORK_SHIFT_CODES.includes(it.code));
+ if (manualWork.length > 0) return manualWork;
  const hasAbsence = manual.some((it) => isAbsenceScheduleCode(it.code));
  if (hasAbsence) return [];
- return manual.filter((it) => WORK_SHIFT_CODES.includes(it.code));
+ return [];
  }
  const items = getComputedDayItemsForElement(elementId, dateISO);
  const currentWork = items.filter((it) => WORK_SHIFT_CODES.includes(it.code));
@@ -537,6 +539,10 @@
 
  function getComputedDayItemsForElement(elementId, dateISO) {
  const elId = Number(elementId);
+ const manualToday = getManualItemsForElement(elId, dateISO);
+ if (manualToday !== null && manualToday.some((it) => isAbsenceScheduleCode(it.code))) {
+ return manualToday.map((it) => ({ ...it }));
+ }
  let items = getItemsBeforeNormalSwaps(elId, dateISO).map((it) => ({ ...it }));
 
  for (const rule of appState.swapRules) {
@@ -1379,21 +1385,22 @@
  const elId = Number(elementId);
  if (!elId || !dateISO) return { valid: false, reason: 'missing' };
 
- const abs = getAbsenceScheduleOnDate(elId, dateISO);
- if (abs && isAbsenceScheduleCode(abs.code)) {
- return { valid: false, reason: abs.code };
- }
-
  const items = getRawDayItemsForElement(elId, dateISO);
  if (!items || items.length === 0) {
  return { valid: false, reason: 'no_schedule' };
  }
 
+ const workShifts = items.filter((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard);
+ if (workShifts.length === 0) {
+ const abs = getAbsenceScheduleOnDate(elId, dateISO);
+ if (abs && isAbsenceScheduleCode(abs.code)) {
+ return { valid: false, reason: abs.code };
+ }
  if (items.some((it) => isAbsenceScheduleCode(it.code))) {
  return { valid: false, reason: 'absence' };
  }
+ }
 
- const workShifts = items.filter((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard);
  const isFolga = workShifts.length === 0 && items.some((it) => String(it.code || '').toUpperCase() === 'O' || Boolean(it.swapFolga));
 
  return {

@@ -206,6 +206,9 @@
         const deltaBadge = blk.excelDeltaMin !== 0
           ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-mono font-bold">H(min): ${blk.excelDeltaMin > 0 ? '+' : ''}${blk.excelDeltaMin}</span>`
           : '';
+        const patNoteBadge = (blk.code === 'PAT' && blk.note)
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 font-semibold">${escapeHtmlRo(blk.note)}</span>`
+          : '';
 
         return `
           <div class="bg-slate-950/90 border ${blk.isEdited ? 'border-amber-400/60' : 'border-slate-800'} rounded-xl p-2.5 space-y-2">
@@ -216,6 +219,7 @@
                   ${escapeHtmlRo(blk.excelCode)}
                 </span>
                 <span class="text-[11px] font-semibold text-slate-300">${escapeHtmlRo(blk.label)}</span>
+                ${patNoteBadge}
                 ${deltaBadge}
                 ${blk.swapped ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold">↻ Troca${blk.ownerEl ? ` (${escapeHtmlRo(getFirstAndLastRo(blk.ownerEl.name))})` : ''}</span>` : ''}
                 ${blk.isEdited ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40 font-bold">✏️ Editado no Horas EP</span>` : ''}
@@ -249,6 +253,15 @@
         `;
       }).join('');
 
+      const partialOffHtml = (dObj.nonWorkItems || [])
+        .filter((it) => String(it.code || '').toUpperCase() !== 'PAT')
+        .map((it) => {
+          const c = String(it.code || '').toUpperCase();
+          const st = SHIFT_BADGE_STYLES[c] || { bg: '#1e293b', text: '#94a3b8', border: '#334155' };
+          return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-extrabold"
+            style="background-color:${st.bg};color:${st.text};border:1px solid ${st.border};">${escapeHtmlRo(c)}</span>`;
+        }).join('');
+
       return `
         <div data-ro-day="${dObj.dateISO}" class="bg-slate-800/60 border ${dObj.hasCustomEdit ? 'border-amber-500/50' : 'border-slate-700/80'} rounded-2xl p-3 space-y-2 transition">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -258,6 +271,7 @@
               </span>
               <div class="text-xs font-extrabold text-white flex items-center gap-1.5 flex-wrap">
                 <span>${wdShort}, ${String(dayNum).padStart(2, '0')}/${String(roMonth + 1).padStart(2, '0')}/${roYear}</span>
+                ${partialOffHtml}
                 ${dObj.isT1PlusT3 ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/40 font-bold">Serviço Contínuo T1 + T3 +A</span>' : ''}
                 ${holidayName ? `<span class="text-[10px] text-rose-300 font-semibold">• ${escapeHtmlRo(holidayName)}</span>` : ''}
               </div>
