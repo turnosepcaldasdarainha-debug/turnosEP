@@ -664,10 +664,13 @@
               <label for="elInputPassword" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (deixe vazio para o utilizador definir na 1.ª entrada)</label>
               <div class="flex gap-1.5">
                 <input id="elInputPassword" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="masked-secret-input flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
-                <button type="button"
-                  onclick="var i=document.getElementById('elInputPassword');if(i){i.classList.toggle('masked-secret-input');this.textContent=i.classList.contains('masked-secret-input')?'👁️':'🙈';}"
+                <button id="btnToggleElPassword" type="button"
+                  onclick="if(typeof isSuperAdmin==='function'&&!isSuperAdmin())return;var i=document.getElementById('elInputPassword');if(i){i.classList.toggle('masked-secret-input');this.textContent=i.classList.contains('masked-secret-input')?'👁️':'🙈';}"
                   class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
                   title="Mostrar/ocultar palavra-passe">👁️</button>
+                <button id="btnClearElPassword" type="button"
+                  class="hidden px-2.5 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 text-xs font-bold text-rose-200 shrink-0 transition"
+                  title="Retirar palavra-passe para o utilizador definir nova na próxima entrada">✕ Retirar</button>
               </div>
             </div>
           </div>
@@ -1180,10 +1183,13 @@
             <div class="flex gap-1.5">
               <input id="guestInputPassword" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="Vazio = definir na 1.ª entrada"
                 class="masked-secret-input flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
-              <button type="button"
-                onclick="var i=document.getElementById('guestInputPassword');if(i){i.classList.toggle('masked-secret-input');this.textContent=i.classList.contains('masked-secret-input')?'👁️':'🙈';}"
+              <button id="btnToggleGuestPassword" type="button"
+                onclick="if(typeof isSuperAdmin==='function'&&!isSuperAdmin())return;var i=document.getElementById('guestInputPassword');if(i){i.classList.toggle('masked-secret-input');this.textContent=i.classList.contains('masked-secret-input')?'👁️':'🙈';}"
                 class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
                 title="Mostrar/ocultar palavra-passe">👁️</button>
+              <button id="btnClearGuestPassword" type="button"
+                class="hidden px-2.5 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 text-xs font-bold text-rose-200 shrink-0 transition"
+                title="Retirar palavra-passe para o convidado definir nova na próxima entrada">✕ Retirar</button>
             </div>
           </div>
 

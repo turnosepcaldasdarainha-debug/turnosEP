@@ -1187,6 +1187,80 @@
  : 'Disponível apenas após introduzir um email válido no elemento';
  }
 
+ function configurePasswordFieldForCurrentRole(inputId, toggleBtnId, clearBtnId, existingPassword = '', isProtectedSuperAdminTarget = false) {
+ const inp = document.getElementById(inputId);
+ const toggleBtn = document.getElementById(toggleBtnId);
+ const clearBtn = document.getElementById(clearBtnId);
+ if (!inp) return;
+
+ const superAdmin = typeof isSuperAdmin === 'function' ? isSuperAdmin() : false;
+ const hasPwd = Boolean(String(existingPassword || '').trim());
+
+ inp.classList.add('masked-secret-input');
+ inp.dataset.hasOriginalPassword = hasPwd ? '1' : '0';
+ inp.dataset.passwordCleared = '0';
+ inp.dataset.protectedSuperAdmin = isProtectedSuperAdminTarget ? '1' : '0';
+
+ if (superAdmin) {
+ inp.readOnly = false;
+ inp.disabled = false;
+ inp.value = existingPassword || '';
+ inp.dataset.restrictedMode = '0';
+ inp.title = '';
+ if (toggleBtn) {
+ toggleBtn.classList.remove('hidden');
+ toggleBtn.textContent = '👁️';
+ }
+ if (clearBtn) clearBtn.classList.add('hidden');
+ } else {
+ // Nível 1a (Escalador/Chefia): nunca vê nem acede à palavra-passe real;
+ // mostra apenas asteriscos e permite retirar para o utilizador definir nova na próxima entrada
+ inp.readOnly = true;
+ inp.disabled = false;
+ inp.value = hasPwd ? '********' : '';
+ inp.dataset.restrictedMode = '1';
+ inp.title = isProtectedSuperAdminTarget
+ ? 'Palavra-passe do Administrador (Nível 1) protegida'
+ : (hasPwd ? 'Palavra-passe oculta (Nível 1a). Clique em "Retirar" ou pressione Delete/Backspace para limpar.' : 'Sem palavra-passe definida (o utilizador define na 1.ª entrada).');
+ if (toggleBtn) {
+ toggleBtn.classList.add('hidden');
+ toggleBtn.textContent = '👁️';
+ }
+ if (clearBtn) {
+ clearBtn.classList.toggle('hidden', !hasPwd || isProtectedSuperAdminTarget);
+ }
+ }
+ }
+
+ function clearRestrictedPasswordField(inputId, clearBtnId) {
+ const inp = document.getElementById(inputId);
+ const clearBtn = document.getElementById(clearBtnId);
+ if (!inp) return;
+ if (inp.dataset.protectedSuperAdmin === '1') {
+ showToast('A palavra-passe do Administrador (Nível 1) não pode ser retirada pelo Nível 1a.');
+ return;
+ }
+ inp.value = '';
+ inp.dataset.passwordCleared = '1';
+ if (clearBtn) clearBtn.classList.add('hidden');
+ showToast('Palavra-passe retirada. Guarde para o utilizador poder definir uma nova na próxima entrada.');
+ }
+
+ function resolvePasswordFromField(inputId, existingPassword = '') {
+ const inp = document.getElementById(inputId);
+ if (!inp) return existingPassword || '';
+ if (typeof isSuperAdmin === 'function' && isSuperAdmin()) {
+ return (inp.value || '').trim();
+ }
+ if (inp.dataset.protectedSuperAdmin === '1') {
+ return existingPassword || '';
+ }
+ if (inp.dataset.passwordCleared === '1') {
+ return '';
+ }
+ return existingPassword || '';
+ }
+
  function syncElementLevelSelectOptions(targetElLevel = '3') {
  const lvlSel = document.getElementById('elInputLevel');
  if (!lvlSel) return;
@@ -1228,7 +1302,7 @@
  document.getElementById('elInputSRH').value = el.srh || '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
  syncElementLevelSelectOptions(el.level || '3');
- if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
+ configurePasswordFieldForCurrentRole('elInputPassword', 'btnToggleElPassword', 'btnClearElPassword', el.password || '', normalizeAccessLevel(el.level) === '1');
  syncElementInviteEmailButtonState();
 
  const pickSel = document.getElementById('elQuickPickSelect');
@@ -1251,7 +1325,7 @@
  document.getElementById('elInputSRH').value = '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
  syncElementLevelSelectOptions('3');
- if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = '';
+ configurePasswordFieldForCurrentRole('elInputPassword', 'btnToggleElPassword', 'btnClearElPassword', '', false);
  syncElementInviteEmailButtonState();
  const pickSel = document.getElementById('elQuickPickSelect');
  if (pickSel) pickSel.value = '';
@@ -1667,7 +1741,7 @@
  adminWrap.classList.toggle('hidden', !admin);
 
  if (admin) {
- document.getElementById('guestInputPassword').value = editGuest ? (editGuest.password || '') : '';
+ configurePasswordFieldForCurrentRole('guestInputPassword', 'btnToggleGuestPassword', 'btnClearGuestPassword', editGuest ? (editGuest.password || '') : '', false);
  const prefSel = document.getElementById('guestInputPreferredEl');
  prefSel.innerHTML =
  `<option value="">— Sem Elemento Preferencial (Vê Escalas e Trocas de Todos) —</option>` +
@@ -1715,7 +1789,8 @@
  }
 
  const hostElementId = hostIdRaw ? Number(hostIdRaw) : getCurrentUserId();
- const password = admin ? (document.getElementById('guestInputPassword').value || '').trim() : '';
+ const existingGuestObj = editId ? getGuestById(editId) : null;
+ const password = admin ? resolvePasswordFromField('guestInputPassword', existingGuestObj ? (existingGuestObj.password || '') : '') : '';
  const prefVal = admin ? document.getElementById('guestInputPreferredEl').value : String(hostElementId || '');
  const preferredElementId = prefVal ? Number(prefVal) : null;
 
@@ -1932,7 +2007,8 @@
  return;
  }
  }
- const password = (document.getElementById('elInputPassword')?.value || '').trim();
+ const existingElForPass = editId ? getElementById(editId) : null;
+ const password = resolvePasswordFromField('elInputPassword', existingElForPass ? (existingElForPass.password || '') : '');
  const isPreferred = false;
 
  if (!name) {
@@ -5319,6 +5395,26 @@
 
  document.getElementById('btnCloseElementsModal').addEventListener('click', closeElementsModal);
  document.getElementById('btnSaveElement').addEventListener('click', saveElementFromForm);
+ document.getElementById('btnClearElPassword')?.addEventListener('click', () => {
+ clearRestrictedPasswordField('elInputPassword', 'btnClearElPassword');
+ });
+ document.getElementById('elInputPassword')?.addEventListener('keydown', (e) => {
+ const inp = e.currentTarget;
+ if (inp && inp.dataset.restrictedMode === '1' && (e.key === 'Backspace' || e.key === 'Delete') && inp.value) {
+ e.preventDefault();
+ clearRestrictedPasswordField('elInputPassword', 'btnClearElPassword');
+ }
+ });
+ document.getElementById('btnClearGuestPassword')?.addEventListener('click', () => {
+ clearRestrictedPasswordField('guestInputPassword', 'btnClearGuestPassword');
+ });
+ document.getElementById('guestInputPassword')?.addEventListener('keydown', (e) => {
+ const inp = e.currentTarget;
+ if (inp && inp.dataset.restrictedMode === '1' && (e.key === 'Backspace' || e.key === 'Delete') && inp.value) {
+ e.preventDefault();
+ clearRestrictedPasswordField('guestInputPassword', 'btnClearGuestPassword');
+ }
+ });
  document.getElementById('btnCancelEditElement').addEventListener('click', resetElementForm);
  document.getElementById('btnExportElementsPdf')?.addEventListener('click', exportElementsListToPDF);
  document.getElementById('btnCloseElementsPdfModal')?.addEventListener('click', closeElementsPdfPreviewModal);
