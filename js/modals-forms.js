@@ -1,4 +1,4 @@
-/* Turnos EP — v9.13.00 */
+/* Turnos EP — v9.14.00 */
 /* ==================== MODAIS, FORMULÁRIOS, BACKUPS, EXTENSÕES E EVENTOS ==================== */
  let confirmCallback = null;
  let activeSwapCategory = 'normal'; // 'normal' | 'certas'
@@ -2320,6 +2320,12 @@
  }
 
  function openScheduleModal() {
+  if (!isAdmin()) {
+    if (typeof showToast === 'function') {
+      showToast('Acesso ao menu Escala reservado aos Níveis 1 (Administrador) e 1a (Escalador/Chefia).');
+    }
+    return;
+  }
  if (appState.elements.length === 0) {
  showToast('Adicione primeiro os elementos no menu Elementos.');
  openElementsModal();

@@ -1,7 +1,7 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9.13.00) ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9.14.00) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.13.00'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.14.00'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1262,8 +1262,13 @@
         btn.classList.toggle('hidden', !canScriptSync);
       });
 
-      // Nível 3 (Convidado) NÃO vê os botões rápidos de Elementos, Escala e Trocas
-      document.querySelectorAll('#btnQuickElements, #btnQuickSchedule, #btnQuickSwaps').forEach((btn) => {
+      // Menu "Escala" e atalho interno: exclusivo Nível 1 (Administrador) e Nível 1a (Escalador/Chefia)
+      document.querySelectorAll('#btnQuickSchedule, #btnGoToScheduleFromElements').forEach((btn) => {
+        btn.classList.toggle('hidden', !admin);
+      });
+
+      // Nível 4 (Convidado) NÃO vê os botões rápidos de Elementos, Trocas e Horas (Níveis 1 a 3 têm acesso)
+      document.querySelectorAll('#btnQuickElements, #btnQuickSwaps, #btnQuickHours').forEach((btn) => {
         btn.classList.toggle('hidden', guest);
       });
 
