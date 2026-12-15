@@ -1,7 +1,7 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9.12.54) ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9.13.00) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.12.54'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.13.00'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1648,7 +1648,7 @@
     function parseShiftCodesList(codeStr) {
       if (!codeStr) return [];
       const clean = String(codeStr).split('|')[0].trim().toUpperCase();
-      if (!clean || clean === 'F' || clean === 'AUTO') return [];
+      if (!clean || clean === 'O' || clean === 'O +SE' || clean === 'AUTO') return [];
       return clean.split('+').map((c) => c.trim()).filter((c) => WORK_SHIFT_CODES.includes(c));
     }
 

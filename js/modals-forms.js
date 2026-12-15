@@ -1,4 +1,4 @@
-/* Turnos EP — v9.12.54 */
+/* Turnos EP — v9.13.00 */
 /* ==================== MODAIS, FORMULÁRIOS, BACKUPS, EXTENSÕES E EVENTOS ==================== */
  let confirmCallback = null;
  let activeSwapCategory = 'normal'; // 'normal' | 'certas'
@@ -363,7 +363,7 @@
  } else {
  const isDiurnoCode = code === 'DIURNO';
  const dayAlreadyHasDiurno = existingBase.some((it) => it.code === 'DIURNO');
- const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
+ const isOffOrAbsence = code === 'O' || code === 'O +SE' || isAbsenceScheduleCode(code);
 
  if (isDiurnoCode) {
  updatedList = [
@@ -400,7 +400,7 @@
  ];
  } else {
  const baseList = existingBase.filter(
- (it) => it.code !== 'F' && !isAbsenceScheduleCode(it.code)
+ (it) => it.code !== 'O' && it.code !== 'O +SE' && !isAbsenceScheduleCode(it.code)
  );
  updatedList = [
  ...baseList,
@@ -2235,21 +2235,23 @@
  if (!cycleSel) return;
  const diurnoCfg = getShiftConfig('DIURNO');
  const diurnoHours = diurnoCfg.hours ? ` (${diurnoCfg.hours})` : '';
- const ferCfg = getShiftConfig('FER');
- const ferHours = ferCfg.hours ? ` — ${ferCfg.hours}` : '';
- const fltCfg = getShiftConfig('FLT');
- const fltHours = fltCfg.hours ? ` — ${fltCfg.hours}` : '';
+ const oCfg = getShiftConfig('O');
+ const extraPeriodKeys = ['F', 'A', 'AS', 'DC', 'GF', 'GT', 'PAT'];
+ const extraPeriodOptions = extraPeriodKeys.map((k) => {
+ const c = getShiftConfig(k);
+ const hrs = c.hours ? ` — ${c.hours}` : '';
+ return `<option value="${k}">${c.label || k} (${c.code})${hrs}</option>`;
+ }).join('');
  cycleSel.innerHTML = `
  <option value="">-- Selecione o Turno Inicial --</option>
  <option value="0">1.º Dia: ${getShiftConfig('T0').code} — ${getShiftConfig('T0').hours || '00:00 - 08:00'}</option>
- <option value="1">2.º Dia: ${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})</option>
+ <option value="1">2.º Dia: ${oCfg.label || 'Folga'} (${oCfg.code})</option>
  <option value="2">3.º Dia: ${getShiftConfig('T1').code} — ${getShiftConfig('T1').hours || '08:00 - 16:00'}</option>
  <option value="3">4.º Dia: ${getShiftConfig('T2').code} — ${getShiftConfig('T2').hours || '08:00 - 19:00'}</option>
  <option value="4">5.º Dia: ${getShiftConfig('T3').code} — ${getShiftConfig('T3').hours || '16:00 - 00:00'}</option>
- <option value="5">6.º Dia: ${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})</option>
+ <option value="5">6.º Dia: ${oCfg.label || 'Folga'} (${oCfg.code})</option>
  <option value="DIURNO">${diurnoCfg.label || 'Diurno'} (${diurnoCfg.code})${diurnoHours} • Seg a Sex (Fim-sem./Fer.: Folga)</option>
- <option value="FER">${ferCfg.label || 'Férias'} (${ferCfg.code})${ferHours}</option>
- <option value="FLT">${fltCfg.label || 'Falta'} (${fltCfg.code})${fltHours}</option>
+ ${extraPeriodOptions}
  `;
  cycleSel.value = Array.from(cycleSel.options).some((o) => o.value === String(defaultVal)) ? String(defaultVal) : '';
  }
@@ -2359,19 +2361,20 @@
  }
 
  const diurnoCfg = getShiftConfig('DIURNO');
- const ferCfg = getShiftConfig('FER');
- const fltCfg = getShiftConfig('FLT');
+ const oCfg = getShiftConfig('O');
  const cycleLabels = {
  0: `${getShiftConfig('T0').code} (${getShiftConfig('T0').hours || '00:00-08:00'})`,
- 1: `${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})`,
+ 1: `${oCfg.label || 'Folga'} (${oCfg.code})`,
  2: `${getShiftConfig('T1').code} (${getShiftConfig('T1').hours || '08:00-16:00'})`,
  3: `${getShiftConfig('T2').code} (${getShiftConfig('T2').hours || '08:00-19:00'})`,
  4: `${getShiftConfig('T3').code} (${getShiftConfig('T3').hours || '16:00-00:00'})`,
- 5: `${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})`,
- DIURNO: `${diurnoCfg.label || 'Diurno'} (${diurnoCfg.code}${diurnoCfg.hours ? ` • ${diurnoCfg.hours}` : ''}) — Seg a Sex`,
- FER: `${ferCfg.label || 'Férias'} (${ferCfg.code}${ferCfg.hours ? ` • ${ferCfg.hours}` : ''})`,
- FLT: `${fltCfg.label || 'Falta'} (${fltCfg.code}${fltCfg.hours ? ` • ${fltCfg.hours}` : ''})`
+ 5: `${oCfg.label || 'Folga'} (${oCfg.code})`,
+ DIURNO: `${diurnoCfg.label || 'Diurno'} (${diurnoCfg.code}${diurnoCfg.hours ? ` • ${diurnoCfg.hours}` : ''}) — Seg a Sex`
  };
+ ['F', 'A', 'AS', 'DC', 'GF', 'GT', 'PAT'].forEach((k) => {
+ const c = getShiftConfig(k);
+ cycleLabels[k] = `${c.label || k} (${c.code}${c.hours ? ` • ${c.hours}` : ''})`;
+ });
 
  const sortedSchedules = [...filteredSchedules].sort((a, b) => {
  if (b.startDate !== a.startDate) return b.startDate.localeCompare(a.startDate);
@@ -2387,7 +2390,7 @@
  const isAbs = isAbsenceScheduleCode(codeStr) || codeStr === 'DIURNO';
  const startLabel = cycleLabels[sch.startCycleIndex] || cycleLabels[0];
  const isBeingEdited = editingId && Number(editingId) === Number(sch.id);
- const badgeColorClass = codeStr === 'FLT' ? 'text-rose-300' : (codeStr === 'FER' ? 'text-amber-300' : (codeStr === 'DIURNO' ? 'text-sky-300' : 'text-indigo-300'));
+ const badgeColorClass = codeStr === 'A' ? 'text-rose-300' : (codeStr === 'F' ? 'text-amber-300' : (codeStr === 'DIURNO' ? 'text-sky-300' : (isAbsenceScheduleCode(codeStr) ? 'text-purple-300' : 'text-indigo-300')));
  return `
  <div data-id="${sch.id}" class="schedule-item-card cursor-pointer bg-slate-800/80 hover:bg-slate-700/80 border ${isBeingEdited ? 'border-emerald-400 ring-1 ring-emerald-400/50' : 'border-slate-700 hover:border-indigo-400/60'} rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
  <div class="min-w-0 flex-1">
@@ -2662,7 +2665,7 @@
  if (abs) return String(abs.code).toUpperCase();
  const work = manual.find((it) => WORK_SHIFT_CODES.includes(it.code));
  if (work) return work.code;
- return 'F';
+ return 'O';
  }
  for (let i = appState.schedules.length - 1; i >= 0; i--) {
  const sch = appState.schedules[i];
@@ -2710,7 +2713,7 @@
  return ordered.filter((el) => {
  if (!hasLaunchedScheduleCoveringDate(el.id, startDate)) return false;
  const shiftCode = getLaunchedShiftCodeOnDate(el.id, startDate);
- if (!shiftCode || isAbsenceScheduleCode(shiftCode) || shiftCode === 'F') return false;
+ if (!shiftCode || isAbsenceScheduleCode(shiftCode) || shiftCode === 'O' || shiftCode === 'O +SE') return false;
  if (reqShift) return shiftCode === reqShift;
  return WORK_SHIFT_CODES.includes(shiftCode);
  });
@@ -4159,9 +4162,10 @@
 
  function showSwapAbsenceConflictDialog(conflicts) {
  const lines = conflicts.map((c) => {
- const estadoTexto = c.code === 'FLT'
- ? 'de Falta (FLT)'
- : (c.code === 'FER' ? 'em Férias (FER)' : 'de Folga (F)');
+ const cCfg = getShiftConfig(c.code);
+ const estadoTexto = c.code === 'A'
+ ? `de Ausência (${cCfg.code})`
+ : (c.code === 'F' ? `em Férias (${cCfg.code})` : (c.code === 'O' ? `de Folga (${cCfg.code})` : `em ${cCfg.label || c.code} (${cCfg.code})`));
  const origemTexto = c.isManual ? ' (alteração manual no calendário)' : '';
  const periodoTexto = c.startDate === c.endDate
  ? `no dia ${formatDatePT(c.startDate)}`

@@ -26,22 +26,28 @@
  });
  }
 
+ const ABSENCE_SCHEDULE_CODES = ['A', 'F', 'AS', 'DC', 'GF', 'GT', 'PAT'];
+
  function isAbsenceScheduleCode(code) {
- const c = String(code || '').toUpperCase();
- return c === 'FER' || c === 'FLT';
+ const c = String(code || '').trim().toUpperCase();
+ return ABSENCE_SCHEDULE_CODES.includes(c);
+ }
+
+ function isFolgaShiftCode(code) {
+ const c = String(code || '').trim().toUpperCase();
+ return c === 'O' || c === 'O +SE';
  }
 
  function getManualAbsenceOrFolgaOnDate(elementId, dateISO) {
  const manual = getManualItemsForElement(elementId, dateISO);
  if (manual === null) return null;
 
- const flt = manual.find((it) => String(it.code || '').toUpperCase() === 'FLT');
- if (flt) {
- return { code: 'FLT', label: 'Falta', startDate: dateISO, endDate: dateISO, isManual: true };
+ for (const absCode of ABSENCE_SCHEDULE_CODES) {
+ const found = manual.find((it) => String(it.code || '').trim().toUpperCase() === absCode);
+ if (found) {
+ const defCfg = (typeof DEFAULT_SHIFTS !== 'undefined' && DEFAULT_SHIFTS[absCode]) || {};
+ return { code: absCode, label: defCfg.label || absCode, startDate: dateISO, endDate: dateISO, isManual: true };
  }
- const fer = manual.find((it) => String(it.code || '').toUpperCase() === 'FER');
- if (fer) {
- return { code: 'FER', label: 'Férias', startDate: dateISO, endDate: dateISO, isManual: true };
  }
  return null;
  }
@@ -57,11 +63,12 @@
  const sch = appState.schedules[i];
  if (Number(sch.elementId) !== elId) continue;
  if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
- const code = String(sch.startCycleIndex || '').toUpperCase();
- if (code === 'FER' || code === 'FLT') {
+ const code = String(sch.startCycleIndex || '').trim().toUpperCase();
+ if (isAbsenceScheduleCode(code)) {
+ const defCfg = (typeof DEFAULT_SHIFTS !== 'undefined' && DEFAULT_SHIFTS[code]) || {};
  return {
  code,
- label: code === 'FLT' ? 'Falta' : 'Férias',
+ label: defCfg.label || code,
  startDate: sch.startDate,
  endDate: sch.endDate,
  isManual: false
@@ -79,7 +86,7 @@
  for (let d = 0; d <= totalDays; d++) {
  const curISO = addDaysISO(startDate, d);
  const abs = getAbsenceScheduleOnDate(elId, curISO);
- if (abs && (abs.code === 'FER' || abs.code === 'FLT')) return abs;
+ if (abs && isAbsenceScheduleCode(abs.code)) return abs;
  }
  return null;
  }
@@ -103,7 +110,7 @@
  return rawCycle;
  }
  if (rawCycle === 'DIURNO') {
- return isWeekendOrHolidayDate(dateISO) ? 'F' : 'DIURNO';
+ return isWeekendOrHolidayDate(dateISO) ? 'O' : 'DIURNO';
  }
  const d = diffDays(sch.startDate, dateISO);
  const idx = mod(Number(sch.startCycleIndex) + d, 6);
@@ -176,7 +183,7 @@
  const curElObj = getElementById(elId);
  const setRestFromSwap = (noteText, coveringEl = null, ownerEl = curElObj, swappedShiftCode = '') => {
  items = [{
- code: 'F',
+ code: 'O',
  swapped: false,
  swapFolga: true,
  swappedShiftCode: String(swappedShiftCode || '').toUpperCase(),
@@ -197,7 +204,7 @@
  } else if (phase === 1) {
  if (elId === elA) items = [{ code: 'T2', swapped: true, doerEl: objA, ownerEl: objB, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }];
  if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objA, objB, 'T2');
- if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elC) items = [{ code: 'O', swapped: false, note: '' }];
  } else if (phase === 2) {
  if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
  if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objC, objB, 'T3');
@@ -206,7 +213,7 @@
  { code: 'T3', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
  ];
  } else if (phase === 3) {
- if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elA) items = [{ code: 'O', swapped: false, note: '' }];
  if (elId === elB) items = [{ code: 'T2', swapped: true, doerEl: objB, ownerEl: objC, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }];
  if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objB, objC, 'T2');
  } else if (phase === 4) {
@@ -218,7 +225,7 @@
  if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objA, objC, 'T3');
  } else if (phase === 5) {
  if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objC, objA, 'T2');
- if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elB) items = [{ code: 'O', swapped: false, note: '' }];
  if (elId === elC) items = [{ code: 'T2', swapped: true, doerEl: objC, ownerEl: objA, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }];
  }
  } else if (rule.subType === '2_4') {
@@ -234,7 +241,7 @@
  doerEl: objA,
  ownerEl: objC,
  t0Minus1Folga: {
- code: 'F',
+ code: 'O',
  swapped: false,
  swapFolga: true,
  swappedShiftCode: 'T3',
@@ -256,9 +263,9 @@
  setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC, 'T0');
  }
  } else if (phase === 1) {
- if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elA) items = [{ code: 'O', swapped: false, note: '' }];
  if (elId === elB) items = [{ code: 'T2', swapped: false, note: '' }];
- if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elC) items = [{ code: 'O', swapped: false, note: '' }];
  } else if (phase === 2) {
  if (elId === elA) {
  setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objB, objA, 'T0');
@@ -271,7 +278,7 @@
  doerEl: objB,
  ownerEl: objA,
  t0Minus1Folga: {
- code: 'F',
+ code: 'O',
  swapped: false,
  swapFolga: true,
  swappedShiftCode: 'T3',
@@ -290,8 +297,8 @@
  ];
  }
  } else if (phase === 3) {
- if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
- if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elA) items = [{ code: 'O', swapped: false, note: '' }];
+ if (elId === elB) items = [{ code: 'O', swapped: false, note: '' }];
  if (elId === elC) items = [{ code: 'T2', swapped: false, note: '' }];
  } else if (phase === 4) {
  if (elId === elA) {
@@ -311,7 +318,7 @@
  doerEl: objC,
  ownerEl: objB,
  t0Minus1Folga: {
- code: 'F',
+ code: 'O',
  swapped: false,
  swapFolga: true,
  swappedShiftCode: 'T3',
@@ -325,8 +332,8 @@
  }
  } else if (phase === 5) {
  if (elId === elA) items = [{ code: 'T2', swapped: false, note: '' }];
- if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
- if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elB) items = [{ code: 'O', swapped: false, note: '' }];
+ if (elId === elC) items = [{ code: 'O', swapped: false, note: '' }];
  }
  } else if (elev === '08-16') {
  if (phase === 0) {
@@ -341,7 +348,7 @@
  if (elId === elB) items = [
  { code: 'T2', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }
  ];
- if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elC) items = [{ code: 'O', swapped: false, note: '' }];
  } else if (phase === 2) {
  if (elId === elA) items = [
  { code: 'T1', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameC} + T3 (16-00) próprio` },
@@ -353,7 +360,7 @@
  if (elId === elA) items = [
  { code: 'T2', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }
  ];
- if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elB) items = [{ code: 'O', swapped: false, note: '' }];
  if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objA, objC, 'T2');
  } else if (phase === 4) {
  if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
@@ -363,7 +370,7 @@
  { code: 'T3', swapped: false, note: '' }
  ];
  } else if (phase === 5) {
- if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
+ if (elId === elA) items = [{ code: 'O', swapped: false, note: '' }];
  if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objC, objB, 'T2');
  if (elId === elC) items = [
  { code: 'T2', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }
@@ -373,7 +380,7 @@
  const baseCode = CYCLE_SEQUENCE[mod((elId === elA ? 4 : elId === elB ? 2 : 0) + d, 6)];
  items = [{ code: baseCode, swapped: false, note: '' }];
  const addSwappedShift = (code, noteText, ownerEl) => {
- items = items.filter((it) => it.code !== 'F');
+ items = items.filter((it) => it.code !== 'O');
  items.unshift({ code, swapped: true, doerEl: curElObj, ownerEl, note: noteText });
  };
  if (phase === 0) {
@@ -424,7 +431,7 @@
  return manual.map((it) => ({ ...it }));
  }
  manualWorkItems = manual.filter((it) => WORK_SHIFT_CODES.includes(it.code));
- manualOnlyFolga = manualWorkItems.length === 0 && manual.some((it) => String(it.code || '').toUpperCase() === 'F');
+ manualOnlyFolga = manualWorkItems.length === 0 && manual.some((it) => String(it.code || '').toUpperCase() === 'O');
 
  if (!hasCertasOnDate && (manualOnlyFolga || manual.length === 0)) {
  return manual.map((it) => ({ ...it }));
@@ -463,7 +470,7 @@
  swapped: true,
  note: mw.note || 'Turno avulso compatível mantido com Troca Certa'
  }));
- items = [...keptManualWork, ...items.filter((it) => it.code !== 'F')];
+ items = [...keptManualWork, ...items.filter((it) => it.code !== 'O')];
  }
 
  if (hasCertasOnDate && manualCustomPersonalItems.length > 0) {
@@ -578,7 +585,7 @@
  const hasOtherWork = remaining.some((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard);
  if (!hasOtherWork) {
  items = [{
- code: 'F',
+ code: 'O',
  swapped: false,
  swapFolga: true,
  isNormalSwap: true,
@@ -590,7 +597,7 @@
  }];
  return;
  }
- const filteredRemaining = remaining.filter((it) => it.code !== 'F');
+ const filteredRemaining = remaining.filter((it) => it.code !== 'O');
  const sigLabel = codesList.map((c) => getCustomShiftSigla(c)).join('+');
  const cardItem = {
  code: codesList[0],
@@ -614,7 +621,7 @@
  if (dateISO === dataTroca && shift2CodesList.length > 0) {
  if (elId === el1) {
  items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, shift2CodesList[0]);
- items = items.filter((it) => it.code !== 'F');
+ items = items.filter((it) => it.code !== 'O');
  shift2CodesList.forEach((sc2) => {
  items.push({
  code: sc2,
@@ -651,7 +658,7 @@
  } else if (elId === el2 || isPendingTarget) {
  const curDoerObj = getElementById(elId);
  items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, shift1CodesList[0]);
- items = items.filter((it) => it.code !== 'F');
+ items = items.filter((it) => it.code !== 'O');
 
  const existingWorkCodes = items
  .filter((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard)
@@ -694,7 +701,7 @@
  if (dataDestroca && dateISO === dataDestroca && shift2CodesList.length > 0) {
  if (elId === el1) {
  items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, shift2CodesList[0]);
- items = items.filter((it) => it.code !== 'F');
+ items = items.filter((it) => it.code !== 'O');
  shift2CodesList.forEach((sc2) => {
  items.push({
  code: sc2,
@@ -733,7 +740,7 @@
 
  if (elId === el1) {
  items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, accShiftCodes[0]);
- items = items.filter((it) => it.code !== 'F');
+ items = items.filter((it) => it.code !== 'O');
  accShiftCodes.forEach((scAcc) => {
  items.push({
  code: scAcc,
@@ -891,7 +898,7 @@
  .filter((it) => !(it.isCededNormalCard && parseShiftCodesList(it.cededShiftCode || it.code || '').includes('T0')))
  .map((it) => {
  if (it.swapFolga && parseShiftCodesList(it.swappedShiftCode || '').includes('T0')) {
- return { code: 'F', swapped: false, note: '' };
+ return { code: 'O', swapped: false, note: '' };
  }
  return { ...it };
  });
@@ -918,7 +925,7 @@
 
  if (nextAutoT1Items.length > 0) {
  if (useComputedToday) {
- items = items.filter((it) => it.code !== 'F' || Boolean(it.swapFolga));
+ items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga));
  }
  nextAutoT1Items.forEach((t1It) => {
  const baseNote = t1It.note ? `${t1It.note} • ` : '';
@@ -932,7 +939,7 @@
  }
 
  if (nextShiftedT0CededCards.length > 0 && useComputedToday) {
- items = items.filter((it) => it.code !== 'F' || Boolean(it.swapFolga));
+ items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga));
  nextShiftedT0CededCards.forEach((cCard) => {
  const baseNote = cCard.note ? `${cCard.note} • ` : '';
  const t0Sig = getCustomShiftSigla('T0');
@@ -954,7 +961,7 @@
  note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
  }];
  } else {
- items = items.filter((it) => it.code !== 'F' || Boolean(it.swapFolga));
+ items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga));
  items.push({
  code: 'T0',
  swapped: false,
@@ -975,7 +982,7 @@
  items = [shiftedT0ReplacementFolga];
  } else {
  const t0Sig = getCustomShiftSigla('T0');
- items = [{ code: 'F', swapped: false, note: `${t0Sig} antecipado para o dia anterior (${t0Sig}-1)` }];
+ items = [{ code: 'O', swapped: false, note: `${t0Sig} antecipado para o dia anterior (${t0Sig}-1)` }];
  }
  }
 
@@ -1373,7 +1380,7 @@
  if (!elId || !dateISO) return { valid: false, reason: 'missing' };
 
  const abs = getAbsenceScheduleOnDate(elId, dateISO);
- if (abs && (abs.code === 'FER' || abs.code === 'FLT')) {
+ if (abs && isAbsenceScheduleCode(abs.code)) {
  return { valid: false, reason: abs.code };
  }
 
@@ -1382,12 +1389,12 @@
  return { valid: false, reason: 'no_schedule' };
  }
 
- if (items.some((it) => it.code === 'FER' || it.code === 'FLT')) {
+ if (items.some((it) => isAbsenceScheduleCode(it.code))) {
  return { valid: false, reason: 'absence' };
  }
 
  const workShifts = items.filter((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard);
- const isFolga = workShifts.length === 0 && items.some((it) => String(it.code || '').toUpperCase() === 'F' || Boolean(it.swapFolga));
+ const isFolga = workShifts.length === 0 && items.some((it) => String(it.code || '').toUpperCase() === 'O' || Boolean(it.swapFolga));
 
  return {
  valid: true,
@@ -1689,7 +1696,7 @@
  if (activeCertas.length === 0) return true;
 
  const codes = (manualItemsList || []).map((it) => String(it.code || '').trim().toUpperCase());
- const hasFolga = codes.includes('F');
+ const hasFolga = codes.includes('O') || codes.includes('O +SE');
  const workCodes = codes.filter((c) => WORK_SHIFT_CODES.includes(c));
 
  if (hasFolga && workCodes.length === 0) return true;

@@ -1,4 +1,4 @@
-/* Turnos EP — v9.12.54 */
+/* Turnos EP — v9.13.00 */
 /* ==================== ESTADO GLOBAL, CONSTANTES, DATAS E PERSISTÊNCIA ==================== */
     window.addEventListener('error', function (event) {
       try {
@@ -14,17 +14,23 @@
 
     const STORAGE_KEY = 'turnos_ep_v5_data';
 
-    const CYCLE_SEQUENCE = ['T0', 'F', 'T1', 'T2', 'T3', 'F'];
+    const CYCLE_SEQUENCE = ['T0', 'O', 'T1', 'T2', 'T3', 'O'];
 
     const DEFAULT_SHIFTS = {
       T0: { code: 'T0', label: 'Turno 0', hours: '00:00 - 08:00', bg: '#7f1d1d', text: '#ffffff' },
       T1: { code: 'T1', label: 'Turno 1', hours: '08:00 - 16:00', bg: '#0f766e', text: '#ffffff' },
       T2: { code: 'T2', label: 'Turno 2', hours: '08:00 - 19:00', bg: '#1d4ed8', text: '#ffffff' },
       T3: { code: 'T3', label: 'Turno 3', hours: '16:00 - 00:00', bg: '#1e293b', text: '#facc15' },
-      DIURNO: { code: 'Dia', label: 'Diurno', hours: '08-18; 09-17; 08-19', bg: '#0284c7', text: '#ffffff' },
-      F: { code: 'F', label: 'Folga', hours: 'Folga', bg: '#22c55e', text: '#052e16' },
-      FER: { code: 'FER', label: 'Férias', hours: '00:00-23:59', bg: '#d97706', text: '#ffffff' },
-      FLT: { code: 'FLT', label: 'Falta', hours: '00:00-23:59', bg: '#991b1b', text: '#ffffff' }
+      DIURNO: { code: 'Dia', label: 'Diurno', hours: '08-16; 08-17; 08-18; 08-19; 09-17', bg: '#0284c7', text: '#ffffff' },
+      O: { code: 'O', label: 'Folga', hours: 'Folga', bg: '#22c55e', text: '#052e16' },
+      F: { code: 'F', label: 'Férias', hours: '00:00-23:59', bg: '#d97706', text: '#ffffff' },
+      A: { code: 'A', label: 'Ausência', hours: '00:00-23:59', bg: '#991b1b', text: '#ffffff' },
+      AS: { code: 'AS', label: 'Ativ. Sindical', hours: '00:00-23:59', bg: '#7c3aed', text: '#ffffff' },
+      DC: { code: 'DC', label: 'Descanso Compensatório', hours: '00:00-23:59', bg: '#0891b2', text: '#ffffff' },
+      GF: { code: 'GF', label: 'Gozo Feriado', hours: '00:00-23:59', bg: '#059669', text: '#ffffff' },
+      GT: { code: 'GT', label: 'Gozo Tolerância', hours: '00:00-23:59', bg: '#4f46e5', text: '#ffffff' },
+      'O +SE': { code: 'O +SE', label: 'Folga + Serviço Externo', hours: 'Folga + SE', bg: '#15803d', text: '#fef08a' },
+      PAT: { code: 'PAT', label: 'Plano Anual de Tiro', hours: '08:00 - 16:00', bg: '#b45309', text: '#ffffff' }
     };
 
     const MONTH_NAMES = [
@@ -46,7 +52,7 @@
         viewMode: 'month', // 'month' | 'week' | 'day'
         focusedDate: formatDateISO(new Date()),
         appBgColor: '#ffffff',
-        shiftSchemaVersion: 2,
+        shiftSchemaVersion: 3,
         accessLevelSchemaVersion: 2,
         t1Minus1: false,
         shifts: JSON.parse(JSON.stringify(DEFAULT_SHIFTS)),
@@ -256,7 +262,7 @@
       return { approvals, status, notifiedIds };
     }
 
-    const CORE_SHIFT_KEYS = ['T0', 'T1', 'T2', 'T3', 'DIURNO', 'F', 'FER', 'FLT'];
+    const CORE_SHIFT_KEYS = ['T0', 'T1', 'T2', 'T3', 'DIURNO', 'O', 'F', 'A', 'AS', 'DC', 'GF', 'GT', 'O +SE', 'PAT'];
 
     function getAllShiftKeys() {
       const userShifts = getUserShifts();
@@ -277,7 +283,7 @@
 
     function isPersonalCustomShiftCode(code, elementId = null) {
       const c = String(code || '').trim().toUpperCase();
-      if (!c || CORE_SHIFT_KEYS.includes(c) || WORK_SHIFT_CODES.includes(c) || c === 'F' || isAbsenceScheduleCode(c)) {
+      if (!c || CORE_SHIFT_KEYS.includes(c) || WORK_SHIFT_CODES.includes(c) || c === 'O' || c === 'O +SE' || isAbsenceScheduleCode(c)) {
         return false;
       }
       const targetElId = elementId !== null ? elementId : (typeof getCurrentUserId === 'function' ? getCurrentUserId() : null);
@@ -371,10 +377,124 @@
       };
     }
 
+    const V2_TO_V3_CODE_MAP = { F: 'O', FER: 'F', FLT: 'A' };
+
+    function mapV2ToV3Code(code) {
+      if (!code || typeof code !== 'string') return code;
+      const upper = code.trim().toUpperCase();
+      if (V2_TO_V3_CODE_MAP[upper]) return V2_TO_V3_CODE_MAP[upper];
+      return code;
+    }
+
+    function migrateShiftMapV2ToV3(rawMap) {
+      const src = (rawMap && typeof rawMap === 'object') ? rawMap : {};
+      const out = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
+      Object.keys(src).forEach((k) => {
+        const item = src[k];
+        if (!item || typeof item !== 'object') return;
+        if (k === 'F') {
+          out.O = {
+            ...DEFAULT_SHIFTS.O,
+            ...item,
+            code: (!item.code || String(item.code).toUpperCase() === 'F') ? 'O' : item.code,
+            label: DEFAULT_SHIFTS.O.label,
+            hours: DEFAULT_SHIFTS.O.hours
+          };
+        } else if (k === 'FER') {
+          out.F = {
+            ...DEFAULT_SHIFTS.F,
+            ...item,
+            code: (!item.code || String(item.code).toUpperCase() === 'FER') ? 'F' : item.code,
+            label: DEFAULT_SHIFTS.F.label,
+            hours: DEFAULT_SHIFTS.F.hours
+          };
+        } else if (k === 'FLT') {
+          out.A = {
+            ...DEFAULT_SHIFTS.A,
+            ...item,
+            code: (!item.code || String(item.code).toUpperCase() === 'FLT') ? 'A' : item.code,
+            label: DEFAULT_SHIFTS.A.label,
+            hours: DEFAULT_SHIFTS.A.hours
+          };
+        } else if (DEFAULT_SHIFTS[k]) {
+          out[k] = {
+            ...DEFAULT_SHIFTS[k],
+            ...item,
+            label: DEFAULT_SHIFTS[k].label,
+            hours: k === 'DIURNO' ? (item.hours || DEFAULT_SHIFTS.DIURNO.hours) : DEFAULT_SHIFTS[k].hours
+          };
+        } else {
+          out[k] = { ...item };
+        }
+      });
+      return out;
+    }
+
+    function migrateShiftSchemaV2ToV3(parsed) {
+      if (!parsed || typeof parsed !== 'object') return parsed;
+      if (Number(parsed.shiftSchemaVersion || 1) >= 3) return parsed;
+
+      const migratedShifts = migrateShiftMapV2ToV3(parsed.shifts);
+
+      const migratedUserPrefs = {};
+      if (parsed.userPrefs && typeof parsed.userPrefs === 'object') {
+        Object.keys(parsed.userPrefs).forEach((uk) => {
+          const up = parsed.userPrefs[uk];
+          if (up && typeof up === 'object') {
+            migratedUserPrefs[uk] = {
+              ...up,
+              shifts: up.shifts ? migrateShiftMapV2ToV3(up.shifts) : JSON.parse(JSON.stringify(DEFAULT_SHIFTS))
+            };
+          } else {
+            migratedUserPrefs[uk] = up;
+          }
+        });
+      }
+
+      const migratedSchedules = Array.isArray(parsed.schedules)
+        ? parsed.schedules.map((sch) => {
+            if (!sch || typeof sch !== 'object') return sch;
+            const rawIdx = String(sch.startCycleIndex ?? '').trim().toUpperCase();
+            if (rawIdx === 'FER') return { ...sch, startCycleIndex: 'F' };
+            if (rawIdx === 'FLT') return { ...sch, startCycleIndex: 'A' };
+            return sch;
+          })
+        : [];
+
+      const migratedManual = {};
+      if (parsed.manualOverrides && typeof parsed.manualOverrides === 'object') {
+        Object.keys(parsed.manualOverrides).forEach((mk) => {
+          const arr = parsed.manualOverrides[mk];
+          migratedManual[mk] = Array.isArray(arr)
+            ? arr.map((it) => (it && typeof it === 'object' ? { ...it, code: mapV2ToV3Code(it.code) } : it))
+            : arr;
+        });
+      }
+
+      const migratedNotes = {};
+      if (parsed.notes && typeof parsed.notes === 'object') {
+        Object.keys(parsed.notes).forEach((nk) => {
+          const newKey = nk.replace(/\|(F|FER|FLT)_(\d+)$/, (_, c, idx) => `|${V2_TO_V3_CODE_MAP[c] || c}_${idx}`);
+          migratedNotes[newKey] = parsed.notes[nk];
+        });
+      }
+
+      return {
+        ...parsed,
+        shiftSchemaVersion: 3,
+        shifts: migratedShifts,
+        userPrefs: migratedUserPrefs,
+        schedules: migratedSchedules,
+        manualOverrides: migratedManual,
+        notes: migratedNotes
+      };
+    }
+
     function normalizeAppState(parsed) {
       const base = createInitialState();
       if (!parsed || typeof parsed !== 'object') return base;
-      const migrated = migrateLegacyShiftSchema(parsed);
+      const migratedV2 = migrateLegacyShiftSchema(parsed);
+      const migrated = migrateShiftSchemaV2ToV3(migratedV2);
       const needsLevelMigration = Number(migrated.accessLevelSchemaVersion || 1) < 2;
       const rawElements = Array.isArray(migrated.elements) ? migrated.elements : [];
       const elements = rawElements.map((el) => {
@@ -399,7 +519,7 @@
       return {
         ...base,
         ...migrated,
-        shiftSchemaVersion: 2,
+        shiftSchemaVersion: 3,
         accessLevelSchemaVersion: 2,
         nextElementId: Math.max(Number(migrated.nextElementId) || 1, maxElemId + 1),
         guests,

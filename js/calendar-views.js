@@ -79,16 +79,19 @@
 
     function getShiftSortRank(code, includeFolga = false) {
       const c = String(code || '').trim().toUpperCase();
-      if (c === 'FER' || c === 'FÉRIAS' || c === 'FERIAS') {
+      if (c === 'F' || c === 'FÉRIAS' || c === 'FERIAS') {
         return includeFolga ? 5 : 4;
       }
-      if (c === 'FLT' || c === 'FALTA') {
+      if (c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA' || c === 'FALTA') {
         return includeFolga ? 6 : 5;
       }
-      if (c === 'F' || c === 'FOLGA') {
+      if (['AS', 'DC', 'GF', 'GT', 'PAT'].includes(c)) {
+        return includeFolga ? 7 : 6;
+      }
+      if (c === 'O' || c === 'O +SE' || c === 'FOLGA') {
         return includeFolga ? 4 : -1;
       }
-      const order = getUserT1Minus1() ? ['T1', 'T2', 'T3', 'T0'] : ['T0', 'T1', 'T2', 'T3'];
+      const order = getUserT1Minus1() ? ['T1', 'T2', 'T3', 'T0', 'DIURNO'] : ['T0', 'T1', 'T2', 'T3', 'DIURNO'];
       const idx = order.indexOf(c);
       if (idx !== -1) return idx;
       return -1;
@@ -123,7 +126,7 @@
         // Não mostrar restantes elementos de folga
         const nonRestItems = items.filter((it) => {
           const c = String(it.code || '').toUpperCase();
-          return c !== 'F' && c !== 'FOLGA';
+          return c !== 'O' && c !== 'O +SE' && c !== 'FOLGA';
         });
         if (nonRestItems.length === 0) continue;
 
@@ -325,7 +328,7 @@
               } else {
                 const cfg = getShiftConfig(it.code);
                 const swapClass = getSwapBadgeClass(it);
-                const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
+                const isFolgaItem = String(it.code || '').toUpperCase() === 'O';
                 let subLineHtml = '';
                 if (isFolgaItem) {
                   const coveringEl = it.doerEl && (!elObj || Number(it.doerEl.id) !== Number(elObj.id)) ? it.doerEl : null;
@@ -532,7 +535,7 @@
           if (appState.displayMode === 'all' && !isPrefEl) {
             items = items.filter((it) => {
               const c = String(it.code || '').toUpperCase();
-              return c !== 'F' && c !== 'FOLGA';
+              return c !== 'O' && c !== 'O +SE' && c !== 'FOLGA';
             });
           }
           const isOwnElement = Number(el.id) === Number(getCurrentUserId());
@@ -551,7 +554,7 @@
               const cededLabel = formatCededNormalCardText(it, true);
               return `<span class="w-full flex items-center justify-between gap-1 text-left font-extrabold text-[10px] px-2 py-1 leading-tight ${swapClass}"><span class="text-left">${cededLabel}</span>${notePill}</span>`;
             }
-            const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
+            const isFolgaItem = String(it.code || '').toUpperCase() === 'O';
             let swapText = '';
             if (hasSwap) {
               if (isFolgaItem) {
@@ -751,7 +754,7 @@
         if (appState.displayMode === 'all' && !isPrefEl) {
           items = items.filter((it) => {
             const c = String(it.code || '').toUpperCase();
-            return c !== 'F' && c !== 'FOLGA';
+            return c !== 'O' && c !== 'O +SE' && c !== 'FOLGA';
           });
         }
         const swapNotes = items.map((i) => i.note).filter(Boolean).join(' • ');
@@ -771,7 +774,7 @@
             const cededLabel = formatCededNormalCardText(it, true);
             return `<span class="w-full flex items-center justify-between gap-1.5 text-left font-extrabold text-xs px-2.5 py-1 leading-tight ${swapClass}"><span class="text-left">${cededLabel}</span>${notePill}</span>`;
           }
-          const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
+          const isFolgaItem = String(it.code || '').toUpperCase() === 'O';
           let swapText = '';
           if (hasSwap) {
             if (isFolgaItem) {

@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Turnos EP" />
-  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.12.54" />
-  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.12.54" />
-  <link rel="manifest" href="./manifest.webmanifest?v=9.12.54" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v9.12.54)</title>
+  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.13.00" />
+  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.13.00" />
+  <link rel="manifest" href="./manifest.webmanifest?v=9.13.00" />
+  <title>Turnos EP — Gestão de Escalas e Trocas (v9.13.00)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -145,7 +145,7 @@
     <div class="flex flex-col items-center text-center max-w-xs w-full space-y-6">
       <div class="w-56 sm:w-64 max-w-[72vw] flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=9.12.54"
+          src="./LogoTurnosEP.png?v=9.13.00"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-full h-auto object-contain drop-shadow-[0_16px_36px_rgba(0,0,0,0.72)] animate-[fadeInScale_0.6s_ease-out]"
         />
@@ -163,7 +163,7 @@
     </div>
 
     <div class="text-center space-y-0.5 text-[11px] text-slate-400">
-      <div class="font-bold text-slate-300">v9.12.54</div>
+      <div class="font-bold text-slate-300">v9.13.00</div>
       <div>Corpo da Guarda Prisional • Caldas da Rainha</div>
     </div>
   </div>
@@ -175,7 +175,7 @@
       <!-- Cabeçalho com o novo logo transparente LogoTurnosEP.png -->
       <div class="login-logo-hero w-full border-b border-sky-900/60 px-5 pt-4 pb-3.5 flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=9.12.54"
+          src="./LogoTurnosEP.png?v=9.13.00"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-40 h-40 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)] mx-auto block"
         />
@@ -252,7 +252,7 @@
           </button>
 
           <div class="pt-1 text-center text-[10px] text-slate-400">
-            v9.12.54 • Corpo da Guarda Prisional • Caldas da Rainha
+            v9.13.00 • Corpo da Guarda Prisional • Caldas da Rainha
           </div>
         </form>
       </div>
@@ -473,7 +473,7 @@
       </button>
     </div>
     <div class="p-3 border-t border-slate-800 text-[11px] text-slate-500">
-      Ciclo: T0 (00-08) → F → T1 (08-16) → T2 (08-19) → T3 (16-00) → F
+      Ciclo: T0 (00-08) → O → T1 (08-16) → T2 (08-19) → T3 (16-00) → O
     </div>
   </aside>
   <input id="importJsonInput" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
@@ -795,14 +795,19 @@
               </button>
               <select id="scheduleStartCycleSelect" class="flex-1 min-w-0 w-full truncate bg-slate-950 border border-indigo-500/50 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm font-extrabold text-center text-white">
                 <option value="0">1.º Dia: T0 — 00:00 - 08:00</option>
-                <option value="1">2.º Dia: Folga (F)</option>
+                <option value="1">2.º Dia: Folga (O)</option>
                 <option value="2">3.º Dia: T1 — 08:00 - 16:00</option>
                 <option value="3">4.º Dia: T2 — 08:00 - 19:00</option>
                 <option value="4">5.º Dia: T3 — 16:00 - 00:00</option>
-                <option value="5">6.º Dia: Folga (F)</option>
+                <option value="5">6.º Dia: Folga (O)</option>
                 <option value="DIURNO">Diurno (Dia) — Seg a Sex (Fim-sem./Fer.: Folga)</option>
-                <option value="FER">Férias (FER) — 00:00-23:59</option>
-                <option value="FLT">Falta (FLT) — 00:00-23:59</option>
+                <option value="F">Férias (F) — 00:00-23:59</option>
+                <option value="A">Ausência (A) — 00:00-23:59</option>
+                <option value="AS">Ativ. Sindical (AS) — 00:00-23:59</option>
+                <option value="DC">Descanso Compensatório (DC) — 00:00-23:59</option>
+                <option value="GF">Gozo Feriado (GF) — 00:00-23:59</option>
+                <option value="GT">Gozo Tolerância (GT) — 00:00-23:59</option>
+                <option value="PAT">Plano Anual de Tiro (PAT) — 08:00 - 16:00</option>
               </select>
               <button id="btnElevatorDown" type="button" aria-label="Próximo turno no ciclo" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-white active:scale-95 shrink-0">
                 ▼
@@ -1428,14 +1433,14 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=9.12.54"></script>
-  <script src="./js/shifts-engine.js?v=9.12.54"></script>
-  <script src="./js/auth-notifications.js?v=9.12.54"></script>
-  <script src="./js/drive-sync.js?v=9.12.54"></script>
-  <script src="./js/pdf-exports.js?v=9.12.54"></script>
-  <script src="./js/calendar-views.js?v=9.12.54"></script>
-  <script src="./js/modals-forms.js?v=9.12.54"></script>
-  <script src="./js/mini-calendars.js?v=9.12.54"></script>
+  <script src="./js/state.js?v=9.13.00"></script>
+  <script src="./js/shifts-engine.js?v=9.13.00"></script>
+  <script src="./js/auth-notifications.js?v=9.13.00"></script>
+  <script src="./js/drive-sync.js?v=9.13.00"></script>
+  <script src="./js/pdf-exports.js?v=9.13.00"></script>
+  <script src="./js/calendar-views.js?v=9.13.00"></script>
+  <script src="./js/modals-forms.js?v=9.13.00"></script>
+  <script src="./js/mini-calendars.js?v=9.13.00"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;

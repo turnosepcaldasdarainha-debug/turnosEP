@@ -480,7 +480,7 @@
             if (hasAbsence) return false;
             const hasFolgaOrWork = manual.some((it) => {
               const c = String((it && it.code) || '').trim().toUpperCase();
-              return c === 'F' || c === 'DIURNO' || (typeof WORK_SHIFT_CODES !== 'undefined' && WORK_SHIFT_CODES.includes(c));
+              return c === 'O' || c === 'O +SE' || c === 'DIURNO' || (typeof WORK_SHIFT_CODES !== 'undefined' && WORK_SHIFT_CODES.includes(c));
             });
             if (hasFolgaOrWork || manual.length === 0) return true;
           }
@@ -498,7 +498,7 @@
         if (hasNormalSwapOnDateOrRangeForElement(idNum, dateISO, endDateISO, allowedNormalCodes)) return null;
 
         const abs = getAbsenceScheduleOnDate(idNum, dateISO);
-        if (abs && abs.code !== 'F') return null;
+        if (abs && abs.code !== 'O') return null;
 
         if (!hasScheduleOrFolgaForCertasOnDate(idNum, dateISO)) return null;
         const rawCode = getLaunchedShiftCodeOnDate(idNum, dateISO);
@@ -611,7 +611,7 @@
           if (hasCertaSwapInRangeForElement(memberId, curISO, curISO)) return false;
           if (hasNormalSwapOnDateOrRangeForElement(memberId, curISO, curISO, allowedNormalCodes)) return false;
           const abs = getAbsenceScheduleOnDate(memberId, curISO);
-          if (abs && abs.code !== 'F') return false;
+          if (abs && abs.code !== 'O') return false;
           if (!hasScheduleOrFolgaForCertasOnDate(memberId, curISO)) return false;
         }
         return true;
