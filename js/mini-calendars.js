@@ -379,9 +379,16 @@
 
       /* --- 2. Mini-Calendário das Trocas Certas (dias verdes elegíveis) --- */
       function getPreferredElementForCertas() {
-        if (isAdmin() && typeof swapsFilterElementId !== 'undefined' && swapsFilterElementId) {
-          const selectedAdminEl = getElementById(Number(swapsFilterElementId));
-          if (selectedAdminEl) return selectedAdminEl;
+        if (isAdmin()) {
+          const activeAdminElId = Number(
+            (typeof swapsFilterElementId !== 'undefined' && swapsFilterElementId) ||
+            appState.selectedElement ||
+            0
+          );
+          if (activeAdminElId) {
+            const selectedAdminEl = getElementById(activeAdminElId);
+            if (selectedAdminEl) return selectedAdminEl;
+          }
         }
         const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : getCurrentUserId();
         if (prefId) {

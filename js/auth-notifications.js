@@ -1249,8 +1249,9 @@
         appState.selectedElement = guestPrefId;
         appState.displayMode = 'individual';
       } else if (el) {
+        // Mantém sempre o verdadeiro elemento preferencial do utilizador (para regressar rapidamente no topo da lista)
         appState.preferredElementId = Number(el.id);
-        if (forceSelectOwn || !appState.selectedElement) {
+        if (forceSelectOwn || !appState.selectedElement || !getElementById(appState.selectedElement)) {
           appState.selectedElement = Number(el.id);
           appState.displayMode = 'individual';
         }

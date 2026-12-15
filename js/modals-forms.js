@@ -31,9 +31,12 @@
  document.getElementById('quickEditSubtitle').textContent = 'Alterar turnos do dia ou registar Troca Normal';
 
  const body = document.getElementById('quickEditBody');
+ const selectedTopId = appState.selectedElement ? Number(appState.selectedElement) : 0;
  const defaultPreferredId = (!isAdmin() && getCurrentUserId())
  ? getCurrentUserId()
- : Number(appState.preferredElementId || appState.selectedElement || appState.elements[0].id);
+ : Number((isAdmin() && selectedTopId && getElementById(selectedTopId))
+ ? selectedTopId
+ : (appState.preferredElementId || appState.elements[0].id));
 
  const renderForm = (elId) => {
  const currentItems = getDayItemsForElement(elId, dateISO);
@@ -2202,9 +2205,12 @@
  }
 
  const ordered = isAdmin() ? getAllOrderedElements() : getHeaderOrderedElements();
+ const selectedTopId = appState.selectedElement ? Number(appState.selectedElement) : 0;
  scheduleFilterElementId = (!isAdmin() && getCurrentUserId())
  ? Number(getCurrentUserId())
- : (ordered[0] ? Number(ordered[0].id) : null);
+ : ((isAdmin() && selectedTopId && ordered.some((el) => Number(el.id) === selectedTopId))
+ ? selectedTopId
+ : (ordered[0] ? Number(ordered[0].id) : null));
  scheduleFilterMode = 'individual';
  syncScheduleFilterBarUI();
  syncScheduleCycleDropdown('');
@@ -3215,7 +3221,9 @@
  el1Sel.innerHTML = `<option value="">-- Selecione o Elemento 1 --</option>` + eligibleEl1.map((el) =>
  `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
  ).join('');
- const preferredAdminEl1 = (isAdmin() && swapsFilterElementId) ? String(swapsFilterElementId) : '';
+ const preferredAdminEl1 = isAdmin()
+ ? String(swapsFilterElementId || appState.selectedElement || '')
+ : '';
  el1Sel.value = eligibleEl1.some((el) => String(el.id) === prevEl1)
  ? prevEl1
  : (preferredAdminEl1 && eligibleEl1.some((el) => String(el.id) === preferredAdminEl1) ? preferredAdminEl1 : '');
@@ -3368,7 +3376,10 @@
  }
 
  const ordered = getHeaderOrderedElements();
- swapsFilterElementId = ordered[0] ? Number(ordered[0].id) : null;
+ const selectedTopId = appState.selectedElement ? Number(appState.selectedElement) : 0;
+ swapsFilterElementId = (isAdmin() && selectedTopId && ordered.some((el) => Number(el.id) === selectedTopId))
+ ? selectedTopId
+ : (ordered[0] ? Number(ordered[0].id) : null);
  swapsFilterMode = 'individual';
  syncSwapsFilterBarUI();
 
@@ -5028,7 +5039,12 @@
  });
 
  document.getElementById('elementSelect').addEventListener('change', (e) => {
- appState.selectedElement = Number(e.target.value);
+ const chosenId = Number(e.target.value) || null;
+ appState.selectedElement = chosenId;
+ if (isAdmin() && chosenId) {
+ scheduleFilterElementId = chosenId;
+ swapsFilterElementId = chosenId;
+ }
  saveState(false, true);
  syncControlsUI();
  renderActiveView();
@@ -5699,8 +5715,10 @@
  const loginEl = getElementById(currentUser.id);
  if (loginEl) {
  appState.preferredElementId = Number(loginEl.id);
+ if (!isAdmin() || !appState.selectedElement || !getElementById(appState.selectedElement)) {
  appState.selectedElement = Number(loginEl.id);
  appState.displayMode = 'individual';
+ }
  }
  }
  appState.viewMode = typeof getUserViewMode === 'function' ? getUserViewMode() : (appState.viewMode || 'month');
