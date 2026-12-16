@@ -521,6 +521,17 @@
  if (hasWork) return items;
  if (getManualItemsForElement(elId, dateISO) !== null) return items;
 
+ // Se já existe Folga atribuída por Troca Certa (ou outra troca) neste dia, não repor o turno da escala base
+ if (items.some((it) => it.swapFolga || String(it.code || '').toUpperCase() === 'O')) {
+ return items;
+ }
+ const hasCertasOnDate = (appState.swapRules || []).some((rule) =>
+ rule && rule.category === 'certas' && isSwapRuleVisibleInCalendar(rule) &&
+ dateISO >= rule.startDate && dateISO <= rule.endDate &&
+ [Number(rule.elA), Number(rule.elB), Number(rule.elC)].includes(Number(elId))
+ );
+ if (hasCertasOnDate) return items;
+
  for (let i = appState.schedules.length - 1; i >= 0; i--) {
  const sch = appState.schedules[i];
  if (Number(sch.elementId) !== elId) continue;
@@ -623,11 +634,37 @@
  items = filteredRemaining;
  };
 
+ const stripPlainFolgaKeepCededCard = (list) => {
+ const out = [];
+ list.forEach((it) => {
+ if (it.code !== 'O') {
+ out.push(it);
+ } else if (it.swapFolga && it.isNormalSwap && it.swappedShiftCode) {
+ const codes = parseShiftCodesList(it.swappedShiftCode);
+ const sigLabel = codes.map((c) => getCustomShiftSigla(c)).join('+');
+ out.push({
+ code: codes[0] || 'T0',
+ swapped: false,
+ swapFolga: false,
+ isNormalSwap: true,
+ isCededNormalCard: true,
+ cededShiftCode: codes.join('+'),
+ cededSigla: sigLabel,
+ doerEl: it.doerEl,
+ ownerEl: it.ownerEl,
+ pending: Boolean(it.pending),
+ note: it.note || ''
+ });
+ }
+ });
+ return out;
+ };
+
  if (isSameDayAccumulation) {
  if (dateISO === dataTroca && shift2CodesList.length > 0) {
  if (elId === el1) {
  items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, shift2CodesList[0]);
- items = items.filter((it) => it.code !== 'O');
+ items = stripPlainFolgaKeepCededCard(items);
  shift2CodesList.forEach((sc2) => {
  items.push({
  code: sc2,
@@ -664,7 +701,7 @@
  } else if (elId === el2 || isPendingTarget) {
  const curDoerObj = getElementById(elId);
  items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, shift1CodesList[0]);
- items = items.filter((it) => it.code !== 'O');
+ items = stripPlainFolgaKeepCededCard(items);
 
  const existingWorkCodes = items
  .filter((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard)
@@ -707,7 +744,7 @@
  if (dataDestroca && dateISO === dataDestroca && shift2CodesList.length > 0) {
  if (elId === el1) {
  items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, shift2CodesList[0]);
- items = items.filter((it) => it.code !== 'O');
+ items = stripPlainFolgaKeepCededCard(items);
  shift2CodesList.forEach((sc2) => {
  items.push({
  code: sc2,
@@ -746,7 +783,7 @@
 
  if (elId === el1) {
  items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, accShiftCodes[0]);
- items = items.filter((it) => it.code !== 'O');
+ items = stripPlainFolgaKeepCededCard(items);
  accShiftCodes.forEach((scAcc) => {
  items.push({
  code: scAcc,

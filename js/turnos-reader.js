@@ -499,6 +499,18 @@
     function ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, excludeCode = null) {
       if (items.some((it) => WORK_SHIFT_CODES.includes(it.code))) return items;
       if (getManualItemsForElement(elId, dateISO) !== null) return items;
+
+      if (items.some((it) => it.swapFolga || String(it.code || '').toUpperCase() === 'O')) {
+        return items;
+      }
+      const swapRules = Array.isArray(state.swapRules) ? state.swapRules : [];
+      const hasCertasOnDate = swapRules.some((rule) =>
+        rule && rule.category === 'certas' && isRuleApproved(rule) &&
+        dateISO >= rule.startDate && dateISO <= rule.endDate &&
+        [Number(rule.elA), Number(rule.elB), Number(rule.elC)].includes(Number(elId))
+      );
+      if (hasCertasOnDate) return items;
+
       const schedules = Array.isArray(state.schedules) ? state.schedules : [];
       for (let i = schedules.length - 1; i >= 0; i--) {
         const sch = schedules[i];
