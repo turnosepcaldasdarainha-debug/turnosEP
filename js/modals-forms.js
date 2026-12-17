@@ -135,16 +135,30 @@
  ` : `
  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
  <div>
- <label for="qeSwapDateTroca" class="block text-[11px] font-semibold text-slate-300 mb-1">Data de Troca <span class="text-slate-400 font-normal">(data real)</span></label>
+ <div class="flex items-center justify-between gap-1 mb-1">
+ <label for="qeSwapDateTroca" class="block text-[11px] font-semibold text-slate-300">Data de Troca <span class="text-slate-400 font-normal">(data real)</span></label>
+ <button id="btnToggleQeTrocaMiniCal" type="button"
+ class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300 transition shrink-0">
+ 📅 Calendário
+ </button>
+ </div>
  <input id="qeSwapDateTroca" type="date" value="${defaultRealSwapDate}" readonly
  class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 font-semibold cursor-not-allowed" />
  </div>
  <div>
- <label for="qeSwapDateDestroca" class="block text-[11px] font-semibold text-slate-300 mb-1">Data de Destroca <span class="text-slate-400 font-normal">(opcional)</span></label>
+ <div class="flex items-center justify-between gap-1 mb-1">
+ <label for="qeSwapDateDestroca" class="block text-[11px] font-semibold text-slate-300">Data de Destroca <span class="text-slate-400 font-normal">(opcional)</span></label>
+ <button id="btnToggleQeDestrocaMiniCal" type="button"
+ class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-sky-300 transition shrink-0">
+ 📅 Calendário
+ </button>
+ </div>
  <input id="qeSwapDateDestroca" type="date"
  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400" />
  </div>
  </div>
+ <div id="qeSwapStartMiniCalContainer" class="hidden"></div>
+ <div id="qeSwapEndMiniCalContainer" class="hidden"></div>
 
  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
  <div>
@@ -847,7 +861,189 @@
  qeSelectedTargetIds = new Set();
  updateQeEl2Options();
  });
- qeDateDestrocaInp.addEventListener('change', updateQeEl2Options);
+
+ const qeStartCalBox = document.getElementById('qeSwapStartMiniCalContainer');
+ const qeEndCalBox = document.getElementById('qeSwapEndMiniCalContainer');
+ let qeTrocaCalYear = parseDateISO(defaultRealSwapDate || formatDateISO(new Date())).getFullYear();
+ let qeTrocaCalMonth = parseDateISO(defaultRealSwapDate || formatDateISO(new Date())).getMonth();
+ let qeDestrocaCalYear = qeTrocaCalYear;
+ let qeDestrocaCalMonth = qeTrocaCalMonth;
+
+ const renderQeTrocaMiniCal = () => {
+ if (!qeStartCalBox || qeStartCalBox.classList.contains('hidden')) return;
+ const reqId = Number(qeEl1Sel.value || elId);
+ const reqEl = reqId ? getElementById(reqId) : null;
+ const selectedISO = qeDateTrocaInp.value || '';
+
+ const firstDay = new Date(qeTrocaCalYear, qeTrocaCalMonth, 1);
+ const startOffset = (firstDay.getDay() + 6) % 7;
+ const daysInMonth = new Date(qeTrocaCalYear, qeTrocaCalMonth + 1, 0).getDate();
+
+ let cellsHtml = '';
+ for (let i = 0; i < startOffset; i++) {
+ cellsHtml += `<div class="h-8"></div>`;
+ }
+ for (let d = 1; d <= daysInMonth; d++) {
+ const dISO = `${qeTrocaCalYear}-${String(qeTrocaCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+ const canTroca = reqId ? canElementRequestNormalSwapOnDate(reqId, dISO) : false;
+ const isSelected = Boolean(selectedISO && selectedISO === dISO);
+ let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
+ if (isSelected) {
+ cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+ } else if (canTroca) {
+ cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+ } else {
+ cls += 'bg-slate-900/50 text-slate-500 cursor-not-allowed';
+ }
+ const subCls = (isSelected || canTroca) ? 'text-slate-950' : 'text-slate-400';
+ const shiftBadgesHtml = renderSwapMiniCalShiftBadges(reqId, dISO, subCls);
+ cellsHtml += `<button type="button" data-date="${dISO}" data-can-troca="${canTroca ? '1' : '0'}" class="qe-troca-cal-day ${cls}"><span class="leading-none">${d}</span>${shiftBadgesHtml}</button>`;
+ }
+
+ qeStartCalBox.innerHTML = `
+ <div class="bg-slate-950/90 border border-emerald-500/40 rounded-xl p-2 space-y-1.5">
+ <div class="flex items-center justify-between gap-1">
+ <button type="button" id="btnQeTrocaCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+ <span class="text-[10px] font-extrabold text-white">Data da Troca • ${MONTH_NAMES[qeTrocaCalMonth]} ${qeTrocaCalYear}${reqEl ? ` <span class="text-emerald-300 font-semibold">(${getElementDisplayName(reqEl)})</span>` : ''}</span>
+ <button type="button" id="btnQeTrocaCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+ </div>
+ <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400"><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div><div>Dom</div></div>
+ <div class="grid grid-cols-7 gap-1">${cellsHtml}</div>
+ <div class="flex items-center justify-between text-[9px] text-slate-400 pt-0.5">
+ <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Dias disponíveis p/ troca</span>
+ <span>${selectedISO ? `Troca: ${formatDatePT(selectedISO)}` : 'Toque num dia verde'}</span>
+ </div>
+ </div>`;
+
+ document.getElementById('btnQeTrocaCalPrev')?.addEventListener('click', () => {
+ const prevD = new Date(qeTrocaCalYear, qeTrocaCalMonth - 1, 1);
+ qeTrocaCalYear = prevD.getFullYear();
+ qeTrocaCalMonth = prevD.getMonth();
+ renderQeTrocaMiniCal();
+ });
+ document.getElementById('btnQeTrocaCalNext')?.addEventListener('click', () => {
+ const nextD = new Date(qeTrocaCalYear, qeTrocaCalMonth + 1, 1);
+ qeTrocaCalYear = nextD.getFullYear();
+ qeTrocaCalMonth = nextD.getMonth();
+ renderQeTrocaMiniCal();
+ });
+ qeStartCalBox.querySelectorAll('.qe-troca-cal-day').forEach((dayBtn) => {
+ if (dayBtn.dataset.canTroca !== '1') return;
+ dayBtn.addEventListener('click', () => {
+ const pickedISO = dayBtn.dataset.date;
+ qeStartCalBox.classList.add('hidden');
+ closeQuickShiftEditModal();
+ openQuickShiftEditModal(pickedISO);
+ });
+ });
+ };
+
+ const renderQeDestrocaMiniCal = () => {
+ if (!qeEndCalBox || qeEndCalBox.classList.contains('hidden')) return;
+ const parsedS1 = parseQeShift1Selection();
+ const dataTroca = parsedS1.realDateISO || qeDateTrocaInp.value || '';
+ const reqId = Number(qeEl1Sel.value || elId);
+ const covId = Number(qeEl2Sel?.value || 0);
+ const previewElId = covId || reqId;
+ const previewEl = previewElId ? getElementById(previewElId) : null;
+ const selectedISO = qeDateDestrocaInp.value || '';
+ const reqShiftForCal = parsedS1.shiftCode || '';
+
+ const firstDay = new Date(qeDestrocaCalYear, qeDestrocaCalMonth, 1);
+ const startOffset = (firstDay.getDay() + 6) % 7;
+ const daysInMonth = new Date(qeDestrocaCalYear, qeDestrocaCalMonth + 1, 0).getDate();
+
+ let cellsHtml = '';
+ for (let i = 0; i < startOffset; i++) {
+ cellsHtml += `<div class="h-8"></div>`;
+ }
+ for (let d = 1; d <= daysInMonth; d++) {
+ const dISO = `${qeDestrocaCalYear}-${String(qeDestrocaCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+ const canPay = reqId ? canRequesterPayBackSwapOnDate(reqId, covId, dataTroca, dISO, reqShiftForCal) : false;
+ const isSelected = Boolean(selectedISO && selectedISO === dISO);
+ let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
+ if (isSelected) {
+ cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+ } else if (canPay) {
+ cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+ } else {
+ cls += 'bg-slate-900/50 text-slate-500 cursor-not-allowed';
+ }
+ const subCls = (isSelected || canPay) ? 'text-slate-950' : 'text-slate-400';
+ const shiftBadgesHtml = renderSwapMiniCalShiftBadges(previewElId, dISO, subCls);
+ cellsHtml += `<button type="button" data-date="${dISO}" data-can-pay="${canPay ? '1' : '0'}" class="qe-destroca-cal-day ${cls}"><span class="leading-none">${d}</span>${shiftBadgesHtml}</button>`;
+ }
+
+ qeEndCalBox.innerHTML = `
+ <div class="bg-slate-950/90 border border-sky-500/40 rounded-xl p-2 space-y-1.5">
+ <div class="flex items-center justify-between gap-1">
+ <button type="button" id="btnQeDestrocaCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+ <span class="text-[10px] font-extrabold text-white">Data da Destroca • ${MONTH_NAMES[qeDestrocaCalMonth]} ${qeDestrocaCalYear}${previewEl ? ` <span class="text-sky-300 font-semibold">(${getElementDisplayName(previewEl)})</span>` : ''}</span>
+ <button type="button" id="btnQeDestrocaCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+ </div>
+ <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400"><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div><div>Dom</div></div>
+ <div class="grid grid-cols-7 gap-1">${cellsHtml}</div>
+ <div class="flex items-center justify-between text-[9px] text-slate-400 pt-0.5">
+ <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Dias possíveis p/ pagar troca</span>
+ <span>${selectedISO ? `Destroca: ${formatDatePT(selectedISO)}` : 'Toque num dia verde'}</span>
+ </div>
+ </div>`;
+
+ document.getElementById('btnQeDestrocaCalPrev')?.addEventListener('click', () => {
+ const prevD = new Date(qeDestrocaCalYear, qeDestrocaCalMonth - 1, 1);
+ qeDestrocaCalYear = prevD.getFullYear();
+ qeDestrocaCalMonth = prevD.getMonth();
+ renderQeDestrocaMiniCal();
+ });
+ document.getElementById('btnQeDestrocaCalNext')?.addEventListener('click', () => {
+ const nextD = new Date(qeDestrocaCalYear, qeDestrocaCalMonth + 1, 1);
+ qeDestrocaCalYear = nextD.getFullYear();
+ qeDestrocaCalMonth = nextD.getMonth();
+ renderQeDestrocaMiniCal();
+ });
+ qeEndCalBox.querySelectorAll('.qe-destroca-cal-day').forEach((dayBtn) => {
+ if (dayBtn.dataset.canPay !== '1') return;
+ dayBtn.addEventListener('click', () => {
+ const pickedISO = dayBtn.dataset.date;
+ qeDateDestrocaInp.value = pickedISO;
+ qeDateDestrocaInp.dispatchEvent(new Event('change', { bubbles: true }));
+ renderQeDestrocaMiniCal();
+ });
+ });
+ };
+
+ document.getElementById('btnToggleQeTrocaMiniCal')?.addEventListener('click', () => {
+ if (!qeStartCalBox) return;
+ if (qeEndCalBox) qeEndCalBox.classList.add('hidden');
+ qeStartCalBox.classList.toggle('hidden');
+ if (!qeStartCalBox.classList.contains('hidden')) {
+ const base = qeDateTrocaInp.value ? parseDateISO(qeDateTrocaInp.value) : new Date();
+ qeTrocaCalYear = base.getFullYear();
+ qeTrocaCalMonth = base.getMonth();
+ renderQeTrocaMiniCal();
+ }
+ });
+
+ document.getElementById('btnToggleQeDestrocaMiniCal')?.addEventListener('click', () => {
+ if (!qeEndCalBox) return;
+ if (qeStartCalBox) qeStartCalBox.classList.add('hidden');
+ qeEndCalBox.classList.toggle('hidden');
+ if (!qeEndCalBox.classList.contains('hidden')) {
+ const base = qeDateDestrocaInp.value
+ ? parseDateISO(qeDateDestrocaInp.value)
+ : (qeDateTrocaInp.value ? parseDateISO(qeDateTrocaInp.value) : new Date());
+ qeDestrocaCalYear = base.getFullYear();
+ qeDestrocaCalMonth = base.getMonth();
+ renderQeDestrocaMiniCal();
+ }
+ });
+
+ qeDateDestrocaInp.addEventListener('change', () => {
+ updateQeEl2Options();
+ if (qeEndCalBox && !qeEndCalBox.classList.contains('hidden')) {
+ renderQeDestrocaMiniCal();
+ }
+ });
  qeSearchInp.addEventListener('input', refreshQeBroadcastChecklist);
  qeSelectAllBtn.addEventListener('click', () => {
  const eligible = getQeEligibleBroadcastList();
