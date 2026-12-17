@@ -10,9 +10,11 @@
   let pcActiveFilter = 'all';
   let pcSearchQuery = '';
   let pcShowStats = false;
+  let pcSortMode = 'scale'; // 'scale' | 'shift' | 'alpha'
 
   const FILTER_LABELS = {
     all: 'Todos os elementos',
+    t0_t3: 'T0 a T3',
     certas_12: 'Trocas Certas 1/2',
     certas_24: 'Trocas Certas 2/4',
     sem_certas: 'Sem Trocas Certas',
@@ -79,6 +81,32 @@
     return raw || 'Sem sector';
   }
 
+  function getSectorTotalBucket(el) {
+    const raw = getSectorName(el);
+    const norm = normText(raw);
+    if (norm === 'guarda' || norm === 'guarda principal' || norm === 'guardas' || norm === 'guardas principais') {
+      return 'Guarda Principal / Guarda';
+    }
+    return raw;
+  }
+
+  function getShiftSortRankForFocus(elId, focusDateISO) {
+    const items = typeof getDayItemsForElement === 'function'
+      ? getDayItemsForElement(elId, focusDateISO)
+      : [];
+    if (!items || items.length === 0) return 99;
+    const codes = items.map((it) => String((it && it.code) || '').trim().toUpperCase());
+    if (codes.includes('T0')) return 0;
+    if (codes.includes('T1')) return 1;
+    if (codes.includes('T2')) return 2;
+    if (codes.includes('T3')) return 3;
+    if (codes.some((c) => c === 'DIURNO' || c === 'DIA')) return 4;
+    if (codes.some((c) => c === 'O' || c === 'O +SE' || c === 'FOLGA')) return 5;
+    if (codes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) return 6;
+    if (codes.some((c) => c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA')) return 7;
+    return 8;
+  }
+
   function getMonthDates(year, monthIndex) {
     const days = new Date(year, monthIndex + 1, 0).getDate();
     const out = [];
@@ -109,6 +137,7 @@
 
     const sets = {
       all: new Set(),
+      t0_t3: new Set(),
       certas_12: new Set(),
       certas_24: new Set(),
       sem_certas: new Set(),
@@ -200,6 +229,9 @@
       }
 
       const hasWorkShiftT0toT3 = (stat.T0 + stat.T1 + stat.T2 + stat.T3) > 0;
+      if (hasWorkShiftT0toT3) {
+        sets.t0_t3.add(elId);
+      }
       if (hasWorkShiftT0toT3 && !sets.certas_12.has(elId) && !sets.certas_24.has(elId)) {
         sets.sem_certas.add(elId);
       }
@@ -214,8 +246,8 @@
       if (focusCodes.some((c) => c === 'O' || c === 'O +SE' || c === 'FOLGA')) sets.folga.add(elId);
       if (focusCodes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) sets.ferias.add(elId);
 
-      // Totais por sector no dia em foco
-      const sec = getSectorName(el);
+      // Totais por sector no dia em foco (soma Guardas Principais + Guardas)
+      const sec = getSectorTotalBucket(el);
       if (!sectorTotals.has(sec)) {
         sectorTotals.set(sec, { total: 0, T0: 0, T1: 0, T2: 0, T3: 0, DIURNO: 0, O: 0, F: 0, A: 0, SEM: 0 });
       }
@@ -329,8 +361,26 @@
       return true;
     });
 
+    if (pcSortMode === 'shift') {
+      visibleElements.sort((a, b) => {
+        const ra = getShiftSortRankForFocus(Number(a.id), pcFocusDate);
+        const rb = getShiftSortRankForFocus(Number(b.id), pcFocusDate);
+        if (ra !== rb) return ra - rb;
+        if (typeof compareScaleNumbers === 'function') {
+          const c = compareScaleNumbers(a, b);
+          if (c !== 0) return c;
+        }
+        return String(a.name || '').localeCompare(String(b.name || ''), 'pt', { sensitivity: 'base' });
+      });
+    } else if (pcSortMode === 'alpha') {
+      visibleElements.sort((a, b) =>
+        String(getElementDisplayName(a) || a.name || '').localeCompare(String(getElementDisplayName(b) || b.name || ''), 'pt', { sensitivity: 'base' })
+      );
+    }
+
     const cards = [
       { key: 'all', title: 'Todos', count: metrics.sets.all.size, cls: 'border-slate-600 text-white' },
+      { key: 't0_t3', title: 'T0 a T3', count: metrics.sets.t0_t3.size, cls: 'border-cyan-500/60 text-cyan-300' },
       { key: 'certas_12', title: 'Certas 1/2', count: metrics.sets.certas_12.size, cls: 'border-amber-500/60 text-amber-300' },
       { key: 'certas_24', title: 'Certas 2/4', count: metrics.sets.certas_24.size, cls: 'border-orange-500/60 text-orange-300' },
       { key: 'sem_certas', title: 'Sem Trocas Certas', count: metrics.sets.sem_certas.size, cls: 'border-slate-500/60 text-slate-300' },
@@ -344,9 +394,9 @@
 
     const cardsHtml = cards.map((c) => `
       <button type="button" data-pc-filter="${c.key}"
-        class="pc-filter-card px-2.5 py-2 rounded-xl border text-left transition bg-slate-900/90 hover:bg-slate-800 ${c.cls} ${pcActiveFilter === c.key ? 'ring-2 ring-sky-400 bg-slate-800' : ''}">
-        <div class="text-[10px] font-bold uppercase tracking-wide opacity-90 truncate">${c.title}</div>
-        <div class="text-base font-extrabold leading-tight mt-0.5">${c.count}</div>
+        class="pc-filter-card px-2 py-1 rounded-lg border text-left transition bg-slate-900/90 hover:bg-slate-800 ${c.cls} ${pcActiveFilter === c.key ? 'ring-2 ring-sky-400 bg-slate-800' : ''}">
+        <div class="text-[9px] font-bold uppercase tracking-tight opacity-90 truncate leading-tight">${c.title}</div>
+        <div class="text-xs font-extrabold leading-tight mt-0.5">${c.count}</div>
       </button>
     `).join('');
 
@@ -405,7 +455,7 @@
               <td data-el-id="${id}" data-date="${dISO}"
                 title="${escapeHtml(formatElementShortLabel(el))} • ${formatDatePT(dISO)} • ${escapeHtml(codesTxt)}${swapDot ? ' (Troca)' : ''}"
                 class="pc-matrix-cell cursor-pointer border border-slate-800/90 p-0.5 text-center align-middle hover:brightness-110 ${isFocusCol ? 'ring-1 ring-inset ring-sky-400' : ''}">
-                <div class="rounded text-[9.5px] font-extrabold leading-tight px-0.5 py-0.5 truncate"
+                <div class="rounded text-[10.5px] font-extrabold leading-tight px-1 py-1 truncate"
                   style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(codesTxt)}${swapDot ? `<span class="ml-0.5 text-[8px]">${swapDot}</span>` : ''}</div>
               </td>
             `;
@@ -500,12 +550,22 @@
         </div>
 
         <!-- Faixa de Indicadores / Filtros rápidos -->
-        <div class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-11 gap-1.5">
           ${cardsHtml}
         </div>
 
-        <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
-          <span>Filtro ativo: <strong class="text-sky-300">${FILTER_LABELS[pcActiveFilter] || pcActiveFilter}</strong> (${visibleElements.length}/${metrics.elements.length} elementos)</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span>Filtro ativo: <strong class="text-sky-300">${FILTER_LABELS[pcActiveFilter] || pcActiveFilter}</strong> (${visibleElements.length}/${metrics.elements.length} elementos)</span>
+            <label class="inline-flex items-center gap-1.5 text-[10.5px] text-slate-300">
+              <span>Ordenar:</span>
+              <select id="pcEscaladorSortSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-[10.5px] font-bold text-white focus:outline-none focus:border-sky-400">
+                <option value="scale" ${pcSortMode === 'scale' ? 'selected' : ''}>Nr. Escala</option>
+                <option value="shift" ${pcSortMode === 'shift' ? 'selected' : ''}>Ordem de turno (T0, T1, T2, T3, Diurnos)</option>
+                <option value="alpha" ${pcSortMode === 'alpha' ? 'selected' : ''}>Alfabética</option>
+              </select>
+            </label>
+          </div>
           <span>Clique numa célula para editar turno/troca rapidamente • Clique no número do dia para alterar o dia em foco</span>
         </div>
 
@@ -630,6 +690,11 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       if (typeof showToast === 'function') showToast('CSV mensal exportado com sucesso!');
+    });
+
+    document.getElementById('pcEscaladorSortSelect')?.addEventListener('change', (e) => {
+      pcSortMode = e.target.value || 'scale';
+      renderEscaladorPcDashboard();
     });
 
     container.querySelectorAll('.pc-filter-card').forEach((btn) => {
