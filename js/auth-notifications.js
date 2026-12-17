@@ -633,9 +633,9 @@
       const eA = getElementById(rule.elA);
       const eB = getElementById(rule.elB);
       const eC = getElementById(rule.elC);
-      const nA = eA ? formatElementShortLabel(eA) : 'A';
-      const nB = eB ? formatElementShortLabel(eB) : 'B';
-      const nC = eC ? formatElementShortLabel(eC) : 'C';
+      const nA = Number(rule.elA) === 0 ? 'Elemento 0' : (eA ? formatElementShortLabel(eA) : 'A');
+      const nB = Number(rule.elB) === 0 ? 'Elemento 0' : (eB ? formatElementShortLabel(eB) : 'B');
+      const nC = Number(rule.elC) === 0 ? 'Elemento 0' : (eC ? formatElementShortLabel(eC) : 'C');
       if (rule.subType === '1_2') {
         return [
           `A (${nA}): ${getCustomShiftSigla('T3')} (16-00)`,

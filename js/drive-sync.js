@@ -1021,7 +1021,7 @@
               if (a && Number(a.acceptedById) > 0) mergedAccMap.set(Number(a.acceptedById), a);
             });
             const parts = [Number(remoteSwap.elA), Number(remoteSwap.elB), Number(remoteSwap.elC)].filter((n) => n > 0);
-            const allApproved = parts.length === 3 && parts.every((pid) => mergedApprovals[pid] === true);
+            const allApproved = parts.length >= 2 && parts.every((pid) => mergedApprovals[pid] === true);
             return {
               ...remoteSwap,
               ...localSwap,

@@ -2895,11 +2895,14 @@
  return;
  }
 
- sel.innerHTML = `<option value="">-- ${baseLabel}${suffix} --</option>` + eligible.map((el) =>
+ const allowEl0 = Boolean(isAdmin() && activeCertasSubType === '1_2');
+ const el0Option = allowEl0 ? `<option value="0">Elemento 0 (Vazio / Sem elemento)</option>` : '';
+ sel.innerHTML = `<option value="">-- ${baseLabel}${suffix} --</option>` + el0Option + eligible.map((el) =>
  `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
  ).join('');
 
- sel.value = eligible.some((el) => String(el.id) === prevVal) ? prevVal : '';
+ const isPrevValidEl0 = allowEl0 && prevVal === '0';
+ sel.value = isPrevValidEl0 ? '0' : (eligible.some((el) => String(el.id) === prevVal) ? prevVal : '');
  });
 
  updateSwapButtonsDisabledState();
@@ -3012,15 +3015,20 @@
  const elev = document.getElementById('swap24Elevador').value;
  const hasElev = activeCertasSubType === '2_4' ? Boolean(elev) : true;
  const endEligibleOk = Boolean(dataTroca && dataDestroca && isCertasEndDateEligible(dataTroca, dataDestroca));
+ const allowEl0 = Boolean(isAdmin() && activeCertasSubType === '1_2');
+ const selectedArr = [elA, elB, elC];
+ const allSelected = selectedArr.every((v) => v !== '');
+ const realIds = selectedArr.filter((v) => v !== '' && Number(v) > 0);
+ const zeroCount = selectedArr.filter((v) => v === '0').length;
+ const validTrio = allowEl0
+   ? (allSelected && ((zeroCount === 0 && new Set(realIds).size === 3) || (zeroCount === 1 && new Set(realIds).size === 2)))
+   : (allSelected && zeroCount === 0 && new Set(realIds).size === 3);
  const isReady = Boolean(
  dataTroca &&
  dataDestroca &&
  dataDestroca > dataTroca &&
  endEligibleOk &&
- elA &&
- elB &&
- elC &&
- new Set([elA, elB, elC]).size === 3 &&
+ validTrio &&
  hasElev
  );
  const skipCertasNotif = Boolean(isAdmin() && document.getElementById('chkAdminCertasSwapNoNotif')?.checked);
@@ -4151,11 +4159,14 @@
  `;
  }
 
- const eA = getElementById(r.elA);
- const eB = getElementById(r.elB);
- const eC = getElementById(r.elC);
+ const eA = Number(r.elA) === 0 ? null : getElementById(r.elA);
+ const eB = Number(r.elB) === 0 ? null : getElementById(r.elB);
+ const eC = Number(r.elC) === 0 ? null : getElementById(r.elC);
+ const lblA = Number(r.elA) === 0 ? 'Elemento 0' : (eA ? getFirstAndLastName(eA.name) : 'A');
+ const lblB = Number(r.elB) === 0 ? 'Elemento 0' : (eB ? getFirstAndLastName(eB.name) : 'B');
+ const lblC = Number(r.elC) === 0 ? 'Elemento 0' : (eC ? getFirstAndLastName(eC.name) : 'C');
  const title = r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`;
- const desc = `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'} • ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`;
+ const desc = `A: ${lblA} | B: ${lblB} | C: ${lblC} • ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`;
 
  return `
  <div data-id="${r.id}" class="swap-rule-card cursor-pointer bg-slate-800 hover:bg-slate-700/80 border ${isPending ? 'border-orange-400/60' : 'border-slate-700'} hover:border-amber-400/60 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
@@ -4554,8 +4565,16 @@
  );
  return;
  }
- if (!elA || !elB || !elC || new Set([elA, elB, elC]).size < 3) {
- showToast('Selecione 3 elementos diferentes para A, B e C.');
+ const allowEl0 = Boolean(isAdmin() && activeCertasSubType === '1_2');
+ const slotValues = [elA, elB, elC];
+ const realSlotIds = slotValues.filter((id) => id > 0);
+ const zeroSlotsCount = slotValues.filter((id) => id === 0).length;
+ const isValidEl0Setup = allowEl0 && zeroSlotsCount === 1 && new Set(realSlotIds).size === 2;
+ const isValidFullSetup = zeroSlotsCount === 0 && new Set(realSlotIds).size === 3;
+ if (!isValidEl0Setup && !isValidFullSetup) {
+ showToast(allowEl0
+   ? 'Selecione 3 elementos diferentes, ou 2 elementos diferentes e 1 lugar como Elemento 0.'
+   : 'Selecione 3 elementos diferentes para A, B e C.');
  return;
  }
  if (!isAdmin() && ![elA, elB, elC].includes(getCurrentUserId())) {
@@ -4571,7 +4590,7 @@
  { slot: 'A', elId: elA, label: 'Elemento A' },
  { slot: 'B', elId: elB, label: 'Elemento B' },
  { slot: 'C', elId: elC, label: 'Elemento C' }
- ];
+ ].filter((chk) => chk.elId > 0);
 
  const absenceConflicts = [];
  for (const chk of slotChecks) {
@@ -4610,7 +4629,7 @@
  }
  }
 
- const newParticipants = new Set([elA, elB, elC]);
+ const newParticipants = new Set(realSlotIds);
  const conflictRule = appState.swapRules.find((existing) => {
  if (existing.category !== 'certas') return false;
  if (!rangesOverlap(startDate, endDate, existing.startDate, existing.endDate)) return false;
@@ -4652,11 +4671,11 @@
 
  const certasApprovalData = skipNotif
  ? {
- approvals: { [elA]: true, [elB]: true, [elC]: true },
+ approvals: Object.fromEntries(realSlotIds.map((pid) => [pid, true])),
  status: 'approved',
  notifiedIds: []
  }
- : buildSwapApprovalsAndStatus([elA, elB, elC], actingRequesterId);
+ : buildSwapApprovalsAndStatus(realSlotIds, actingRequesterId);
 
  const {
  approvals: certasApprovals,
@@ -4682,7 +4701,7 @@
  ? buildCertasShiftsSummaryList({ category: 'certas', subType: activeCertasSubType, elevador, elA, elB, elC })
  : [],
  certasFinalNotifications: (!skipNotif && certasStatus === 'approved' && certasNotifiedIds.length > 0)
- ? [elA, elB, elC].filter((pid) => elementHasEmail(pid)).map((pid) => ({ recipientId: Number(pid), createdAt: new Date().toISOString(), dismissed: false }))
+ ? realSlotIds.filter((pid) => elementHasEmail(pid)).map((pid) => ({ recipientId: Number(pid), createdAt: new Date().toISOString(), dismissed: false }))
  : [],
  noEmailAutoApproved: skipNotif || certasNotifiedIds.length === 0
  };

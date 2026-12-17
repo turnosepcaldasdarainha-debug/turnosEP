@@ -532,14 +532,22 @@
           else if (cShift === shift2Need) group2.push({ el, shift: cShift });
         });
 
-        if (group1.length === 0 || group2.length === 0) {
+        const allowEl0 = Boolean(isAdmin() && activeCertasSubType === '1_2');
+        if (!allowEl0 && (group1.length === 0 || group2.length === 0)) {
           return { ok: false, prefShift, partners: [] };
         }
+        if (allowEl0 && group1.length === 0 && group2.length === 0) {
+          return { ok: false, prefShift, partners: [] };
+        }
+
+        const pickedPartners = [];
+        if (group1[0]) pickedPartners.push(group1[0]);
+        if (group2[0]) pickedPartners.push(group2[0]);
 
         return {
           ok: true,
           prefShift,
-          partners: [group1[0], group2[0]],
+          partners: pickedPartners,
           allGroup1: group1,
           allGroup2: group2
         };
@@ -626,8 +634,11 @@
         const selC = Number(document.getElementById('swapElC')?.value || 0);
         const allowedNormalCodes = getCertasCompatibleNormalCodes(activeCertasSubType);
 
-        if (selA > 0 && selB > 0 && selC > 0 && new Set([selA, selB, selC]).size === 3) {
-          return [selA, selB, selC].every((memberId) =>
+        const selRealIds = [selA, selB, selC].filter((id) => id > 0);
+        const allowEl0 = Boolean(isAdmin() && activeCertasSubType === '1_2');
+        if ((selRealIds.length === 3 && new Set(selRealIds).size === 3) ||
+            (allowEl0 && selRealIds.length === 2 && new Set(selRealIds).size === 2)) {
+          return selRealIds.every((memberId) =>
             isMemberRangeCleanForCertas(memberId, startISO, endISO, allowedNormalCodes)
           );
         }
