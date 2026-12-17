@@ -191,7 +191,12 @@
     });
 
     const elStats = new Map();
-    const sectorTotals = new Map();
+    const emptySecCounts = () => ({ total: 0, T0: 0, T1: 0, T2: 0, T3: 0, DIURNO: 0, O: 0, F: 0, A: 0, SEM: 0 });
+    const sectorTotals = new Map([
+      ['Guarda Principal/Guarda', emptySecCounts()],
+      ['Graduado', emptySecCounts()],
+      ['Chefe', emptySecCounts()]
+    ]);
 
     elements.forEach((el) => {
       const elId = Number(el.id);
@@ -259,7 +264,7 @@
       // Totais por sector no dia em foco (soma Guardas Principais + Guardas)
       const sec = getSectorTotalBucket(el);
       if (!sectorTotals.has(sec)) {
-        sectorTotals.set(sec, { total: 0, T0: 0, T1: 0, T2: 0, T3: 0, DIURNO: 0, O: 0, F: 0, A: 0, SEM: 0 });
+        sectorTotals.set(sec, emptySecCounts());
       }
       const stSec = sectorTotals.get(sec);
       stSec.total++;
