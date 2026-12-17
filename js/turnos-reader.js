@@ -1,4 +1,4 @@
-/* Horas EP — Motor de Leitura de Escalas e Trocas da Turnos EP (v1.4.0) */
+/* Horas EP / Turnos EP — Motor de Leitura de Escalas e Trocas (v1.4.6 — Alinhado com suporte a Elemento 0) */
 (function (global) {
   'use strict';
 
@@ -501,6 +501,7 @@
       if (items.some((it) => WORK_SHIFT_CODES.includes(it.code))) return items;
       if (getManualItemsForElement(elId, dateISO) !== null) return items;
 
+      // Se já existe Folga atribuída por Troca Certa (ou outra troca) neste dia, não repor o turno da escala base
       if (items.some((it) => it.swapFolga || String(it.code || '').toUpperCase() === 'O')) {
         return items;
       }

@@ -1,4 +1,4 @@
-/* Horas EP — Motor de Cálculo de Horas Normais, Extras e Exportação Excel (v1.4.0) */
+/* Horas EP — Motor de Cálculo de Horas Normais, Extras e Exportação Excel (v1.4.6) */
 (function (global) {
   'use strict';
 
@@ -11,7 +11,7 @@
       officialEndMin: 480,
       baseStartMin: 0,
       baseEndMin: 480,
-      defaultStart: '00:00',
+      defaultStart: '23:45',
       defaultEnd: '08:15',
       defaultMealBonus: true,
       mealBonusMin: 60,
@@ -25,7 +25,7 @@
       officialEndMin: 960,
       baseStartMin: 480,
       baseEndMin: 960,
-      defaultStart: '08:00',
+      defaultStart: '07:45',
       defaultEnd: '16:00',
       defaultMealBonus: false,
       mealBonusMin: 0,
@@ -39,7 +39,7 @@
       officialEndMin: 1140,
       baseStartMin: 480,
       baseEndMin: 960,
-      defaultStart: '08:00',
+      defaultStart: '07:45',
       defaultEnd: '19:15',
       defaultMealBonus: false,
       mealBonusMin: 0,
@@ -53,7 +53,7 @@
       officialEndMin: 1440,
       baseStartMin: 960,
       baseEndMin: 1440,
-      defaultStart: '16:00',
+      defaultStart: '15:45',
       defaultEnd: '00:00',
       defaultMealBonus: true,
       mealBonusMin: 60,
@@ -67,7 +67,7 @@
       officialEndMin: 960,
       baseStartMin: 480,
       baseEndMin: 960,
-      defaultStart: '08:00',
+      defaultStart: '07:45',
       defaultEnd: '16:00',
       defaultMealBonus: false,
       mealBonusMin: 0,
@@ -78,7 +78,7 @@
           label: 'Diurno R0 (08-16)',
           officialStartMin: 480,
           officialEndMin: 960,
-          defaultStart: '08:00',
+          defaultStart: '07:45',
           defaultEnd: '16:00'
         },
         '08-17': {
@@ -86,7 +86,7 @@
           label: 'Diurno R0+1 (08-17)',
           officialStartMin: 480,
           officialEndMin: 1020,
-          defaultStart: '08:00',
+          defaultStart: '07:45',
           defaultEnd: '17:00'
         },
         '08-18': {
@@ -94,7 +94,7 @@
           label: 'Diurno R0+2 (08-18)',
           officialStartMin: 480,
           officialEndMin: 1080,
-          defaultStart: '08:00',
+          defaultStart: '07:45',
           defaultEnd: '18:00'
         },
         '08-19': {
@@ -102,7 +102,7 @@
           label: 'Diurno R0+3 (08-19)',
           officialStartMin: 480,
           officialEndMin: 1140,
-          defaultStart: '08:00',
+          defaultStart: '07:45',
           defaultEnd: '19:00'
         },
         '09-17': {
@@ -214,8 +214,11 @@
     let extraBefore = 0;
     let extraAfter = 0;
 
-    // 2. Diferença em minutos face ao horário oficial da sigla no Excel (coluna H (min): pode ser positiva ou negativa)
-    let excelDeltaMin = 0;
+    // 2. Diferença em minutos face ao horário oficial da sigla no Excel (coluna H (min))
+    // Na exportação Excel, os 15m antes do início por defeito não são colocados,
+    // a não ser que a entrada seja mais de 30m antes da hora oficial (ou haja edição à saída).
+    let excelBeforeMin = 0;
+    let excelAfterMin = 0;
 
     if (code === 'T0') {
       // Oficial 00:00 (0) - 08:00 (480)
@@ -223,28 +226,34 @@
       const normEnd = endMin < normStart ? (endMin + 1440) : endMin;
       extraBefore = normStart < 0 ? (-normStart) : 0;
       extraAfter = normEnd > 480 ? (normEnd - 480) : 0;
-      excelDeltaMin = (normEnd - normStart) - (officialEndMin - officialStartMin);
+      excelBeforeMin = extraBefore > 30 ? extraBefore : 0;
+      excelAfterMin = normEnd - officialEndMin;
     } else if (code === 'T3') {
       // Oficial 16:00 (960) - 00:00 (1440)
       const normStart = startMin < 360 ? (startMin + 1440) : startMin;
       const normEnd = (endMin <= 480) ? (endMin + 1440) : endMin;
       extraBefore = normStart < 960 ? (960 - normStart) : 0;
       extraAfter = normEnd > 1440 ? (normEnd - 1440) : 0;
-      excelDeltaMin = (normEnd - normStart) - (officialEndMin - officialStartMin);
+      excelBeforeMin = extraBefore > 30 ? extraBefore : 0;
+      excelAfterMin = normEnd - officialEndMin;
     } else if (code === 'DIURNO' && diurnoMode === '09-17') {
       const refStart = 540;
       const refEnd = 1020;
       const normEnd = (endMin >= 0 && endMin <= 240) ? (endMin + 1440) : endMin;
       extraBefore = startMin < refStart ? (refStart - startMin) : 0;
       extraAfter = normEnd > refEnd ? (normEnd - refEnd) : 0;
-      excelDeltaMin = (normEnd - startMin) - (officialEndMin - officialStartMin);
+      excelBeforeMin = extraBefore > 30 ? extraBefore : 0;
+      excelAfterMin = normEnd - officialEndMin;
     } else {
       // T1 (08-16), T2 (08-19), Diurno (08-16, 08-17, 08-18, 08-19) — base 7h: 08:00-16:00
       const normEnd = (endMin >= 0 && endMin <= 240) ? (endMin + 1440) : endMin;
       extraBefore = startMin < 480 ? (480 - startMin) : 0;
       extraAfter = normEnd > 960 ? (normEnd - 960) : 0;
-      excelDeltaMin = (normEnd - startMin) - (officialEndMin - officialStartMin);
+      excelBeforeMin = extraBefore > 30 ? extraBefore : 0;
+      excelAfterMin = normEnd - officialEndMin;
     }
+
+    const excelDeltaMin = excelBeforeMin + excelAfterMin;
 
     // +A (+1h refeição): T0 e T3 ativo por defeito; restantes desativado por defeito; editável em todos
     let hasMealBonus = Boolean(rule.defaultMealBonus);
@@ -427,11 +436,16 @@
       });
     }
 
+    const partialNonWorkCodes = nonWorkItems
+      .map((it) => String(it.code || '').trim().toUpperCase())
+      .filter((c) => c && c !== 'PAT');
+
     let statusLabel = 'Sem escala';
     let statusCode = '';
     let excelStatusCode = '';
     if (blocks.length > 0) {
-      statusCode = blocks.map((b) => b.excelCode).join(' + ');
+      const combinedCodes = [...blocks.map((b) => b.excelCode), ...partialNonWorkCodes];
+      statusCode = combinedCodes.join(' + ');
       statusLabel = statusCode;
     } else if (nonWorkItems.length > 0) {
       const firstNonWork = nonWorkItems[0];
