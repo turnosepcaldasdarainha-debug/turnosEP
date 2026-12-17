@@ -1,4 +1,4 @@
-/* Turnos EP — v9.14.05 */
+/* Turnos EP — v9.14.06 */
 /* ==================== MODAIS, FORMULÁRIOS, BACKUPS, EXTENSÕES E EVENTOS ==================== */
  let confirmCallback = null;
  let activeSwapCategory = 'normal'; // 'normal' | 'certas'
@@ -5900,6 +5900,7 @@
  'scheduleFilterElementSelect',
  'scheduleElementSelect',
  'swapsFilterElementSelect',
+ 'hoursRoElementSelect',
  'normalEl1',
  'normalEl2',
  'swapElA',

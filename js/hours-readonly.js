@@ -1,4 +1,4 @@
-/* ==================== MAPA DE HORAS — MODO SÓ DE LEITURA (Turnos EP v9.14.05) ==================== */
+/* ==================== MAPA DE HORAS — MODO SÓ DE LEITURA (Turnos EP v9.14.06) ==================== */
 (function () {
   'use strict';
 
@@ -28,6 +28,7 @@
 
   let roYear = new Date().getFullYear();
   let roMonth = new Date().getMonth();
+  let roSelectedElementId = null;
   let remoteHoursCache = loadLocalHoursRoCache();
 
   function loadLocalHoursRoCache() {
@@ -74,7 +75,130 @@
     if (!el) return '';
     if (typeof getElementDisplayName === 'function') return getElementDisplayName(el);
     if (el.usualName && String(el.usualName).trim()) return String(el.usualName).trim();
-    return getElementDisplayNameRo(el);
+    return getFirstAndLastRo(el.name);
+  }
+
+  function getOrderedElementsForHoursRo() {
+    if (typeof getAllOrderedElements === 'function') {
+      return getAllOrderedElements();
+    }
+    const list = (typeof appState === 'object' && appState && Array.isArray(appState.elements))
+      ? [...appState.elements]
+      : [];
+    if (typeof compareScaleNumbers === 'function') {
+      list.sort((a, b) => compareScaleNumbers(a, b));
+    }
+    return list;
+  }
+
+  function resolveTargetElementForHoursRo(preferTopSelection = false) {
+    if (typeof getElementById !== 'function') return null;
+    const admin = typeof isAdmin === 'function' && isAdmin();
+    const uid = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
+
+    if (admin) {
+      if (!preferTopSelection && roSelectedElementId) {
+        const chosenEl = getElementById(roSelectedElementId);
+        if (chosenEl) return chosenEl;
+      }
+      const selectedTopId = (typeof appState === 'object' && appState && appState.selectedElement)
+        ? Number(appState.selectedElement)
+        : 0;
+      if (selectedTopId > 0) {
+        const selectedEl = getElementById(selectedTopId);
+        if (selectedEl) return selectedEl;
+      }
+      const prefId = (typeof appState === 'object' && appState && appState.preferredElementId)
+        ? Number(appState.preferredElementId)
+        : 0;
+      if (prefId > 0) {
+        const prefEl = getElementById(prefId);
+        if (prefEl) return prefEl;
+      }
+      if (uid) {
+        const ownEl = getElementById(uid);
+        if (ownEl) return ownEl;
+      }
+      const ordered = getOrderedElementsForHoursRo();
+      return ordered.length > 0 ? ordered[0] : null;
+    }
+
+    return uid ? getElementById(uid) : null;
+  }
+
+  function populateHoursRoElementElevator() {
+    const wrap = document.getElementById('hoursRoElementElevatorWrap');
+    const sel = document.getElementById('hoursRoElementSelect');
+    const countEl = document.getElementById('hoursRoElementCount');
+    const btnPrev = document.getElementById('btnHoursRoElPrev');
+    const btnNext = document.getElementById('btnHoursRoElNext');
+    if (!wrap || !sel) return;
+
+    const admin = typeof isAdmin === 'function' && isAdmin();
+    if (!admin) {
+      wrap.classList.add('hidden');
+      sel.innerHTML = '';
+      sel.dataset.optionsSig = '';
+      if (countEl) countEl.textContent = '';
+      if (btnPrev) btnPrev.disabled = true;
+      if (btnNext) btnNext.disabled = true;
+      return;
+    }
+
+    wrap.classList.remove('hidden');
+    const ordered = getOrderedElementsForHoursRo();
+    if (countEl) {
+      countEl.textContent = `${ordered.length} elemento${ordered.length === 1 ? '' : 's'}`;
+    }
+
+    if (ordered.length === 0) {
+      sel.innerHTML = `<option value="">Sem elementos registados</option>`;
+      sel.dataset.optionsSig = '';
+      sel.disabled = true;
+      if (btnPrev) btnPrev.disabled = true;
+      if (btnNext) btnNext.disabled = true;
+      roSelectedElementId = null;
+      return;
+    }
+
+    sel.disabled = false;
+    const formatLbl = (el) => (typeof formatElementShortLabel === 'function'
+      ? formatElementShortLabel(el)
+      : getElementDisplayNameRo(el));
+    const nextSig = ordered.map((el) => `${el.id}:${formatLbl(el)}`).join('|');
+
+    if (sel.dataset.optionsSig !== nextSig) {
+      sel.innerHTML = ordered.map((el) =>
+        `<option value="${el.id}">${escapeHtmlRo(formatLbl(el))}</option>`
+      ).join('');
+      sel.dataset.optionsSig = nextSig;
+    }
+
+    const targetEl = resolveTargetElementForHoursRo(false);
+    const targetId = targetEl && ordered.some((e) => Number(e.id) === Number(targetEl.id))
+      ? Number(targetEl.id)
+      : Number(ordered[0].id);
+
+    roSelectedElementId = targetId;
+    if (sel.value !== String(targetId)) {
+      sel.value = String(targetId);
+    }
+
+    const disableArrows = ordered.length <= 1;
+    if (btnPrev) btnPrev.disabled = disableArrows;
+    if (btnNext) btnNext.disabled = disableArrows;
+  }
+
+  function stepHoursRoElement(delta) {
+    if (typeof isAdmin !== 'function' || !isAdmin()) return;
+    const sel = document.getElementById('hoursRoElementSelect');
+    if (!sel || sel.disabled || sel.options.length <= 1) return;
+    const len = sel.options.length;
+    const curIdx = sel.selectedIndex >= 0 ? sel.selectedIndex : 0;
+    const nextIdx = (curIdx + delta + len) % len;
+    sel.selectedIndex = nextIdx;
+    roSelectedElementId = Number(sel.value) || null;
+    renderHoursReadOnlyModal();
   }
 
   async function fetchHoursOverridesFromDrive() {
@@ -151,24 +275,33 @@
     const sub = document.getElementById('hoursRoSubtitle');
     if (!body) return;
 
+    populateHoursRoElementElevator();
+
     if (typeof HorasEPHoursEngine === 'undefined' || typeof HorasEPTurnosReader === 'undefined') {
       body.innerHTML = `<p class="text-rose-300 text-center py-6">Motor de cálculo de horas indisponível.</p>`;
       return;
     }
 
+    const admin = typeof isAdmin === 'function' && isAdmin();
     const uid = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
-    const el = uid && typeof getElementById === 'function' ? getElementById(uid) : null;
+    const el = resolveTargetElementForHoursRo(false);
     if (!el) {
-      body.innerHTML = `<p class="text-slate-400 text-center py-6">Sem elemento associado à sessão atual.</p>`;
+      body.innerHTML = `<p class="text-slate-400 text-center py-6">${admin ? 'Nenhum elemento selecionado ou registado.' : 'Sem elemento associado à sessão atual.'}</p>`;
       return;
     }
 
+    const shortLbl = typeof formatElementShortLabel === 'function'
+      ? formatElementShortLabel(el)
+      : getElementDisplayNameRo(el);
+    const isViewingOther = Boolean(admin && (!uid || Number(el.id) !== Number(uid)));
+
     if (sub) {
-      const shortLbl = typeof formatElementShortLabel === 'function'
-        ? formatElementShortLabel(el)
-        : getElementDisplayNameRo(el);
       sub.textContent = `${shortLbl}${el.srh ? ` • SRH ${el.srh}` : ''}`;
     }
+
+    const mapOwnerText = isViewingOther
+      ? `do mapa de horário de <strong>${escapeHtmlRo(shortLbl)}</strong>`
+      : 'do seu mapa de horário';
 
     // Usa o mesmo leitor da app Horas EP (datas reais sem T0-1 visual e apenas trocas autorizadas)
     const reader = HorasEPTurnosReader.createTurnosReader(appState);
@@ -296,7 +429,7 @@
 
     body.innerHTML = `
       <div class="text-[11px] text-sky-200 bg-sky-950/60 border border-sky-500/35 rounded-xl px-3 py-2">
-        👁️ <strong>Consulta só de leitura:</strong> visualização do seu mapa de horário, horas base e extraordinárias. As edições são efetuadas exclusivamente na app <strong>Horas EP</strong>.
+        👁️ <strong>Consulta só de leitura:</strong> visualização ${mapOwnerText}, horas base e extraordinárias. As edições são efetuadas exclusivamente na app <strong>Horas EP</strong>.
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -348,11 +481,17 @@
     const now = new Date();
     roYear = now.getFullYear();
     roMonth = now.getMonth();
+    const initialEl = resolveTargetElementForHoursRo(true);
+    roSelectedElementId = initialEl ? Number(initialEl.id) : null;
     initSelectors();
-    document.getElementById('hoursReadOnlyModal')?.classList.remove('hidden');
+    const modal = document.getElementById('hoursReadOnlyModal');
+    modal?.classList.remove('hidden');
+    populateHoursRoElementElevator();
     renderHoursReadOnlyModal();
     await fetchHoursOverridesFromDrive();
-    renderHoursReadOnlyModal();
+    if (modal && !modal.classList.contains('hidden')) {
+      renderHoursReadOnlyModal();
+    }
   }
 
   function closeHoursReadOnlyModal() {
@@ -365,6 +504,13 @@
     document.getElementById('hoursReadOnlyModal')?.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'hoursReadOnlyModal') closeHoursReadOnlyModal();
     });
+    document.getElementById('hoursRoElementSelect')?.addEventListener('change', (e) => {
+      if (typeof isAdmin !== 'function' || !isAdmin()) return;
+      roSelectedElementId = Number(e.target.value) || null;
+      renderHoursReadOnlyModal();
+    });
+    document.getElementById('btnHoursRoElPrev')?.addEventListener('click', () => stepHoursRoElement(-1));
+    document.getElementById('btnHoursRoElNext')?.addEventListener('click', () => stepHoursRoElement(1));
     document.getElementById('hoursRoMonthSelect')?.addEventListener('change', (e) => {
       roMonth = Number(e.target.value);
       renderHoursReadOnlyModal();
@@ -378,4 +524,5 @@
 
   window.openHoursReadOnlyModal = openHoursReadOnlyModal;
   window.closeHoursReadOnlyModal = closeHoursReadOnlyModal;
+  window.renderHoursReadOnlyModal = renderHoursReadOnlyModal;
 })();
