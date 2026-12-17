@@ -1,4 +1,4 @@
-/* Turnos EP — v9.14.00 */
+/* Turnos EP — v9.14.05 */
 /* ==================== ESTADO GLOBAL, CONSTANTES, DATAS E PERSISTÊNCIA ==================== */
     window.addEventListener('error', function (event) {
       try {
@@ -148,21 +148,27 @@
       return `${parts[0]} ${parts[parts.length - 1]}`;
     }
 
+    function getElementDisplayName(el) {
+      if (!el) return '';
+      if (el.usualName && String(el.usualName).trim()) return String(el.usualName).trim();
+      return getFirstAndLastName(el.name);
+    }
+
     function formatElementShortLabel(el) {
       if (!el) return '';
-      const shortName = getFirstAndLastName(el.name);
+      const shortName = getElementDisplayName(el);
       const nr = el.scaleNum ? `[${el.scaleNum}] ` : '';
       return `${nr}${shortName}`;
     }
 
     function formatElementScaleOnly(el) {
       if (!el) return '';
-      return el.scaleNum ? String(el.scaleNum) : getFirstAndLastName(el.name);
+      return el.scaleNum ? String(el.scaleNum) : getElementDisplayName(el);
     }
 
     function formatOwnerInParens(ownerEl) {
       if (!ownerEl) return '';
-      const ownerName = getFirstAndLastName(ownerEl.name) || formatElementScaleOnly(ownerEl);
+      const ownerName = getElementDisplayName(ownerEl) || formatElementScaleOnly(ownerEl);
       const ownerScale = ownerEl.scaleNum ? ` #${ownerEl.scaleNum}` : '';
       return ownerName ? ` (${ownerName}${ownerScale})` : '';
     }
@@ -178,7 +184,7 @@
 
     function formatElementFirstLastAndScale(el) {
       if (!el) return '';
-      const flName = getFirstAndLastName(el.name);
+      const flName = getElementDisplayName(el);
       const scalePart = el.scaleNum ? `, Nr. ${el.scaleNum}` : '';
       return `${flName}${scalePart}`;
     }

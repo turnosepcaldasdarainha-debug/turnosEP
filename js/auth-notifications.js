@@ -1,7 +1,7 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9.14.00) ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v9.14.05) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.14.00'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v9.14.05'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1034,7 +1034,7 @@
         if (!seen.has(key)) {
           newlySeen.push(key);
           const reqEl = getElementById(r.cancellationRequest && r.cancellationRequest.requestedById);
-          const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'Um elemento';
+          const reqName = reqEl ? getElementDisplayName(reqEl) : 'Um elemento';
           triggerBrowserSwapPopup(
             'Turnos EP — Pedido de Anulação de Troca',
             `${reqName} pretende anular a troca (${formatDatePT(r.startDate)}). Clique para aceitar ou recusar.`,
@@ -1052,12 +1052,12 @@
             ? (r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`)
             : 'Troca Normal';
           const reqEl = getElementById(r.requestedBy || r.el1);
-          const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'Um colega';
+          const reqName = reqEl ? getElementDisplayName(reqEl) : 'Um colega';
           const responses = !isCertas ? getAcceptedBroadcastResponsesForRequester(r, uid) : [];
           if (responses.length > 0 && Number(r.el1) === Number(uid)) {
             const lastResp = responses[responses.length - 1];
             const accEl = getElementById(lastResp.elementId);
-            const accName = accEl ? getFirstAndLastName(accEl.name) : 'Um colega';
+            const accName = accEl ? getElementDisplayName(accEl) : 'Um colega';
             triggerBrowserSwapPopup(
               'Turnos EP — Troca Aceite',
               `${accName} aceitou o seu pedido de troca (${formatDatePT(r.startDate)}). Clique para escolher/autorizar.`,
@@ -1084,7 +1084,7 @@
           if (!seen.has(key)) {
             newlySeen.push(key);
             const accEl = getElementById(acc.acceptedById);
-            const accName = accEl ? getFirstAndLastName(accEl.name) : 'Um elemento';
+            const accName = accEl ? getElementDisplayName(accEl) : 'Um elemento';
             const tipo = r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`;
             triggerBrowserSwapPopup(
               `Turnos EP — Aceitação em ${tipo}`,
@@ -1119,7 +1119,7 @@
           if (!seen.has(key)) {
             newlySeen.push(key);
             const rejEl = getElementById(n.rejectedById);
-            const rejName = rejEl ? getFirstAndLastName(rejEl.name) : 'Um colega';
+            const rejName = rejEl ? getElementDisplayName(rejEl) : 'Um colega';
             triggerBrowserSwapPopup(
               'Turnos EP — Pedido de Troca Recusado',
               `${rejName} recusou o seu pedido de troca (${formatDatePT(n.startDate || r.startDate)}).`,
@@ -1314,7 +1314,7 @@
       const lvl = document.getElementById('drawerUserLevel');
       if (lbl) {
         lbl.textContent = guest
-          ? (guestObj ? getFirstAndLastName(guestObj.name) : 'Convidado')
+          ? (guestObj ? getElementDisplayName(guestObj) : 'Convidado')
           : (el ? formatElementShortLabel(el) : 'Administrador (Inicial)');
       }
       if (lvl) {
@@ -1601,7 +1601,7 @@
           document.getElementById('loginConfirmPasswordWrap').classList.remove('hidden');
           document.getElementById('loginPasswordInput').value = '';
           document.getElementById('loginConfirmPasswordInput').value = '';
-          document.getElementById('loginSubtitle').textContent = `Bem-vindo, ${getFirstAndLastName(account.name)}. Crie a sua palavra-passe de acesso.`;
+          document.getElementById('loginSubtitle').textContent = `Bem-vindo, ${getElementDisplayName(account)}. Crie a sua palavra-passe de acesso.`;
           document.getElementById('btnDoLogin').textContent = 'Guardar Palavra-passe e Entrar';
           document.getElementById('loginPasswordInput').focus();
           return;
@@ -1652,7 +1652,7 @@
       if (typeof isNewPasswordSet !== 'undefined' && isNewPasswordSet && typeof pushToAppsScript === 'function') {
         pushToAppsScript('saveAll', true, { allowPasswordOnly: true });
       }
-      showToast(`Sessão iniciada: ${getFirstAndLastName(account.name)}`);
+      showToast(`Sessão iniciada: ${getElementDisplayName(account)}`);
       maybeAutoOpenNotificationsOnStartup();
     }
 
@@ -1844,7 +1844,7 @@
           <div class="flex items-center justify-between gap-1">
             <button type="button" class="mini-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
             <span class="text-[10px] font-extrabold text-white">
-              ${MONTH_NAMES[monthIndex]} ${year}${responderEl ? ` <span class="text-sky-300 font-semibold">• Turnos: ${getFirstAndLastName(responderEl.name)}</span>` : ''}
+              ${MONTH_NAMES[monthIndex]} ${year}${responderEl ? ` <span class="text-sky-300 font-semibold">• Turnos: ${getElementDisplayName(responderEl)}</span>` : ''}
             </span>
             <button type="button" class="mini-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
           </div>
@@ -1855,7 +1855,7 @@
             ${cellsHtml}
           </div>
           <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Dia pedido (${requesterEl ? getFirstAndLastName(requesterEl.name) : 'Pedido'})</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Dia pedido (${requesterEl ? getElementDisplayName(requesterEl) : 'Pedido'})</span>
             <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Destroca possível</span>
             <span>${selectedDateISO ? `Escolhido: ${formatDatePT(selectedDateISO)}` : 'Toque num dia verde'}</span>
           </div>
@@ -1918,7 +1918,7 @@
 
         const candAttr = hasDestroca ? `data-cand-id="${dayResponses[0].elementId}"` : '';
         const titleAttr = isSwapDay
-          ? `Dia pedido por ${requesterEl ? getFirstAndLastName(requesterEl.name) : 'si'} (${reqShiftLabel || 'Troca'})`
+          ? `Dia pedido por ${requesterEl ? getElementDisplayName(requesterEl) : 'si'} (${reqShiftLabel || 'Troca'})`
           : (hasDestroca ? `Destroca proposta por: ${ownerLabel}${shiftTag ? ' • ' + shiftTag : ''}` : '');
 
         cellsHtml += `<button type="button" data-date="${dateISO}" ${candAttr} title="${titleAttr.replace(/"/g, '&quot;')}" class="req-resp-cal-day ${cls}">
@@ -1988,7 +1988,7 @@
         const eC = getElementById(r.elC);
         return {
           tipo: r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`,
-          resumo: `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'}`,
+          resumo: `A: ${eA ? getElementDisplayName(eA) : 'A'} | B: ${eB ? getElementDisplayName(eB) : 'B'} | C: ${eC ? getElementDisplayName(eC) : 'C'}`,
           datas: `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`
         };
       };
@@ -1997,7 +1997,7 @@
         const parts = getSwapParticipants(r);
         return parts.map((pid) => {
           const pEl = getElementById(pid);
-          const pName = pEl ? getFirstAndLastName(pEl.name) : `El.${pid}`;
+          const pName = pEl ? getElementDisplayName(pEl) : `El.${pid}`;
           const ok = r.approvals && r.approvals[pid] === true;
           return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">${ok ? '✓' : '⏳'} ${pName}</span>`;
         }).join(' ');
@@ -2077,7 +2077,7 @@
               .filter((pid) => !(r.approvals && r.approvals[pid] === true))
               .map((pid) => {
                 const mEl = getElementById(pid);
-                return mEl ? getFirstAndLastName(mEl.name) : `El.${pid}`;
+                return mEl ? getElementDisplayName(mEl) : `El.${pid}`;
               });
 
             html += `
@@ -2176,10 +2176,10 @@
             }
             const notif = r.finalConfirmationNotification;
             const reqEl = getElementById(notif.requesterId || r.el1);
-            const reqFirstLast = reqEl ? getFirstAndLastName(reqEl.name) : 'O colega';
+            const reqFirstLast = reqEl ? getElementDisplayName(reqEl) : 'O colega';
             const reqScaleTag = reqEl && reqEl.scaleNum ? ` [${reqEl.scaleNum}]` : '';
             const recipEl = getElementById(notif.recipientId || r.el2 || uid);
-            const recipFirstLast = recipEl ? getFirstAndLastName(recipEl.name) : 'O colega';
+            const recipFirstLast = recipEl ? getElementDisplayName(recipEl) : 'O colega';
 
             const visualStart = toVisualDestrocaDateForT0Minus1(notif.startDate, notif.shiftCode1);
             const shift1Text = formatShiftSiglaAndLabel(notif.shiftCode1);
@@ -2250,7 +2250,7 @@
 
               const choicesHtml = requesterResponses.map((resp) => {
                 const candEl = getElementById(resp.elementId);
-                const candName = candEl ? getFirstAndLastName(candEl.name) : `Elemento ${resp.elementId}`;
+                const candName = candEl ? getElementDisplayName(candEl) : `Elemento ${resp.elementId}`;
                 const candScale = candEl && candEl.scaleNum ? `[${candEl.scaleNum}] ` : '';
                 const rawShift2 = String(resp.shiftCode2 || '').split('|')[0];
                 const shift2Desc = rawShift2 ? formatShiftCodeAndHoursForUser(rawShift2) : 'Sem turno definido';
@@ -2274,7 +2274,7 @@
                 ? pendingTargetIds.map((tid) => {
                     const mEl = getElementById(tid);
                     const mScale = mEl && mEl.scaleNum ? `[${mEl.scaleNum}] ` : '';
-                    const mName = mEl ? getFirstAndLastName(mEl.name) : `Elemento ${tid}`;
+                    const mName = mEl ? getElementDisplayName(mEl) : `Elemento ${tid}`;
                     return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">⏳ ${mScale}${mName}</span>`;
                   }).join(' ')
                 : `<span class="text-[11px] text-emerald-300 font-semibold">Todos os destinatários já responderam.</span>`;
@@ -2861,7 +2861,7 @@
           openNotificationsModal();
           const candEl = getElementById(chosenCandId);
           if (rule.startDate && typeof jumpCalendarToSwapDate === 'function') jumpCalendarToSwapDate(rule.startDate, false);
-          showToast(`Troca aceite definitivamente com ${candEl ? getFirstAndLastName(candEl.name) : 'o elemento'}!`);
+          showToast(`Troca aceite definitivamente com ${candEl ? getElementDisplayName(candEl) : 'o elemento'}!`);
         });
       });
 
@@ -3137,7 +3137,7 @@
 
           if (needsConsent) {
             const reqEl = getElementById(uid);
-            const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'O elemento';
+            const reqName = reqEl ? getElementDisplayName(reqEl) : 'O elemento';
             const confirmMsg =
               `Esta troca já tem aceitação.\n\n` +
               `Será enviada uma notificação a informar que ${reqName} pretende anular a troca (${info.tipo} • ${info.datas}) e a perguntar se aceita. A troca só será apagada após a concordância.`;
@@ -3313,7 +3313,7 @@
       const formatElNameWithScale = (id) => {
         const el = getElementById(id);
         if (!el) return `Elemento ${id}`;
-        const name = getFirstAndLastName(el.name);
+        const name = getElementDisplayName(el);
         return el.scaleNum ? `[${el.scaleNum}] ${name}` : name;
       };
 
@@ -3648,7 +3648,7 @@
       if (level3Guests.length > 0) {
         optionsHtml += `<optgroup label="Convidados (Nível 4)">` + level3Guests.map((g) => {
           const hostEl = g.hostElementId ? getElementById(g.hostElementId) : null;
-          const hostTxt = hostEl ? ` • Ref.: ${getFirstAndLastName(hostEl.name)}` : '';
+          const hostTxt = hostEl ? ` • Ref.: ${getElementDisplayName(hostEl)}` : '';
           return `<option value="g:${g.id}">👤 ${g.name} (${g.email || 'sem email'}${hostTxt})</option>`;
         }).join('') + `</optgroup>`;
       }
@@ -3681,7 +3681,7 @@
           uid: hostId,
           guestObj: g,
           isAdminInspectingOther: true,
-          label: g ? `${g.name} (Nível 4${hostEl ? ' • Ref.: ' + getFirstAndLastName(hostEl.name) : ''})` : `Convidado ${idNum}`
+          label: g ? `${g.name} (Nível 4${hostEl ? ' • Ref.: ' + getElementDisplayName(hostEl) : ''})` : `Convidado ${idNum}`
         };
       }
       const el = getElementById(idNum);

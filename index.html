@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Turnos EP" />
-  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.14.04" />
-  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.14.04" />
-  <link rel="manifest" href="./manifest.webmanifest?v=9.14.04" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v9.14.04)</title>
+  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.14.05" />
+  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.14.05" />
+  <link rel="manifest" href="./manifest.webmanifest?v=9.14.05" />
+  <title>Turnos EP — Gestão de Escalas e Trocas (v9.14.05)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -145,7 +145,7 @@
     <div class="flex flex-col items-center text-center max-w-xs w-full space-y-6">
       <div class="w-56 sm:w-64 max-w-[72vw] flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=9.14.04"
+          src="./LogoTurnosEP.png?v=9.14.05"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-full h-auto object-contain drop-shadow-[0_16px_36px_rgba(0,0,0,0.72)] animate-[fadeInScale_0.6s_ease-out]"
         />
@@ -163,7 +163,7 @@
     </div>
 
     <div class="text-center space-y-0.5 text-[11px] text-slate-400">
-      <div class="font-bold text-slate-300">v9.14.04</div>
+      <div class="font-bold text-slate-300">v9.14.05</div>
       <div>Corpo da Guarda Prisional • Caldas da Rainha</div>
     </div>
   </div>
@@ -175,7 +175,7 @@
       <!-- Cabeçalho com o novo logo transparente LogoTurnosEP.png -->
       <div class="login-logo-hero w-full border-b border-sky-900/60 px-5 pt-4 pb-3.5 flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=9.14.04"
+          src="./LogoTurnosEP.png?v=9.14.05"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-40 h-40 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)] mx-auto block"
         />
@@ -252,7 +252,7 @@
           </button>
 
           <div class="pt-1 text-center text-[10px] text-slate-400">
-            v9.14.04 • Corpo da Guarda Prisional • Caldas da Rainha
+            v9.14.05 • Corpo da Guarda Prisional • Caldas da Rainha
           </div>
         </form>
       </div>
@@ -591,7 +591,7 @@
             <span class="text-[10px] text-slate-400">Ao clicar no elevador, foca em Nome</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input id="elSearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Procurar por Nome, Nr. Escala ou SRH..."
+            <input id="elSearchInput" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Procurar por Nome, Nome habitual, Nr. Escala ou SRH..."
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
             <select id="elQuickPickSelect" aria-label="Elevador de Elementos"
               class="w-full min-w-0 max-w-full truncate bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500">
@@ -646,7 +646,11 @@
               <label for="elInputScaleName" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome Escala</label>
               <input id="elInputScaleName" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: Roque" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div class="sm:col-span-2">
+            <div>
+              <label for="elInputUsualName" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome habitual</label>
+              <input id="elInputUsualName" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: Carlos Silva" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+            </div>
+            <div>
               <label for="elInputSRH" class="block text-[11px] font-semibold text-slate-300 mb-1">SRH</label>
               <input id="elInputSRH" type="text" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="Ex.: 123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
@@ -1462,17 +1466,17 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=9.14.04"></script>
-  <script src="./js/shifts-engine.js?v=9.14.04"></script>
-  <script src="./js/auth-notifications.js?v=9.14.04"></script>
-  <script src="./js/drive-sync.js?v=9.14.04"></script>
-  <script src="./js/pdf-exports.js?v=9.14.04"></script>
-  <script src="./js/calendar-views.js?v=9.14.04"></script>
-  <script src="./js/modals-forms.js?v=9.14.04"></script>
-  <script src="./js/mini-calendars.js?v=9.14.04"></script>
-  <script src="./js/turnos-reader.js?v=9.14.04"></script>
-  <script src="./js/hours-engine.js?v=9.14.04"></script>
-  <script src="./js/hours-readonly.js?v=9.14.04"></script>
+  <script src="./js/state.js?v=9.14.05"></script>
+  <script src="./js/shifts-engine.js?v=9.14.05"></script>
+  <script src="./js/auth-notifications.js?v=9.14.05"></script>
+  <script src="./js/drive-sync.js?v=9.14.05"></script>
+  <script src="./js/pdf-exports.js?v=9.14.05"></script>
+  <script src="./js/calendar-views.js?v=9.14.05"></script>
+  <script src="./js/modals-forms.js?v=9.14.05"></script>
+  <script src="./js/mini-calendars.js?v=9.14.05"></script>
+  <script src="./js/turnos-reader.js?v=9.14.05"></script>
+  <script src="./js/hours-engine.js?v=9.14.05"></script>
+  <script src="./js/hours-readonly.js?v=9.14.05"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;

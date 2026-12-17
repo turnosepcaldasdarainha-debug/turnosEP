@@ -147,7 +147,7 @@
     function formatElementScaleNameOnly(el) {
       if (!el) return '';
       if (el.scaleName && String(el.scaleName).trim()) return String(el.scaleName).trim();
-      return getFirstAndLastName(el.name);
+      return getElementDisplayName(el);
     }
 
     function createColoredElementRowHTML(el, items, isFullWidthMonth = true, useScaleName = false, showOwnerParens = false, dateISO = '') {
@@ -585,7 +585,7 @@
           return `
             <div class="w-full bg-slate-800/90 border border-slate-700/80 rounded-xl px-2.5 py-2 flex items-center gap-2">
               <div class="w-1/2 pr-1 min-w-0 flex items-center gap-1.5">
-                <span class="text-[11px] font-bold text-slate-300 truncate">${getFirstAndLastName(el.name)}</span>
+                <span class="text-[11px] font-bold text-slate-300 truncate">${getElementDisplayName(el)}</span>
                 ${note ? '<span class="text-amber-400 text-xs shrink-0" title="Tem nota">📝</span>' : ''}
               </div>
               <div class="w-1/2 flex flex-col items-stretch gap-1">
@@ -800,7 +800,7 @@
             <div class="flex items-center w-full">
               <div class="w-1/2 pr-2 min-w-0">
                 <div class="font-extrabold text-xs sm:text-sm text-white truncate">
-                  ${el.scaleNum ? `<span class="text-sky-400 mr-1.5">${el.scaleNum}</span>` : ''}${getFirstAndLastName(el.name)}
+                  ${el.scaleNum ? `<span class="text-sky-400 mr-1.5">${el.scaleNum}</span>` : ''}${getElementDisplayName(el)}
                 </div>
                 <div class="text-[11px] text-slate-400 truncate">
                   ${el.category ? `Cat.: ${el.category}` : ''}${el.srh ? `${el.category ? ' • ' : ''}SRH: ${el.srh}` : ''}
@@ -817,7 +817,7 @@
           row.innerHTML = `
             <div class="flex items-center w-full">
               <div class="w-1/2 pr-2 min-w-0">
-                <div class="font-extrabold text-xs sm:text-sm text-white truncate">${getFirstAndLastName(el.name)}</div>
+                <div class="font-extrabold text-xs sm:text-sm text-white truncate">${getElementDisplayName(el)}</div>
                 <div class="text-[11px] text-slate-400 truncate">
                   ${el.category ? `Cat.: ${el.category} • ` : ''}Nr. Escala: ${el.scaleNum || '—'}${el.srh ? ` • SRH: ${el.srh}` : ''}
                 </div>
@@ -966,7 +966,7 @@
         }
         elSelect.value = String(appState.selectedElement);
         const activeEl = getElementById(appState.selectedElement);
-        document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) • ${activeEl ? getFirstAndLastName(activeEl.name) : ''}`;
+        document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) • ${activeEl ? getElementDisplayName(activeEl) : ''}`;
       }
 
       const btnInd = document.getElementById('btnModeIndividual');

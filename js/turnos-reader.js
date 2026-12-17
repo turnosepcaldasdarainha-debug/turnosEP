@@ -137,6 +137,12 @@
     return `${parts[0]} ${parts[parts.length - 1]}`;
   }
 
+  function getElementDisplayName(el) {
+    if (!el) return '';
+    if (el.usualName && String(el.usualName).trim()) return String(el.usualName).trim();
+    return getElementDisplayName(el);
+  }
+
   function createTurnosReader(turnosState) {
     const state = normalizeV3State(turnosState);
 
@@ -293,9 +299,9 @@
       const objA = elA === 0 ? placeholder0 : getElementById(elA);
       const objB = elB === 0 ? placeholder0 : getElementById(elB);
       const objC = elC === 0 ? placeholder0 : getElementById(elC);
-      const nameA = elA === 0 ? 'Elemento 0' : (objA ? getFirstAndLastName(objA.name) : 'A');
-      const nameB = elB === 0 ? 'Elemento 0' : (objB ? getFirstAndLastName(objB.name) : 'B');
-      const nameC = elC === 0 ? 'Elemento 0' : (objC ? getFirstAndLastName(objC.name) : 'C');
+      const nameA = elA === 0 ? 'Elemento 0' : (objA ? getElementDisplayName(objA) : 'A');
+      const nameB = elB === 0 ? 'Elemento 0' : (objB ? getElementDisplayName(objB) : 'B');
+      const nameC = elC === 0 ? 'Elemento 0' : (objC ? getElementDisplayName(objC) : 'C');
       const curElObj = getElementById(elId);
 
       const setRestFromSwap = (noteText, coveringEl = null, ownerEl = curElObj, swappedShiftCode = '') => {
@@ -545,8 +551,8 @@
 
         const e1Obj = getElementById(el1);
         const e2Obj = getElementById(el2);
-        const name1 = e1Obj ? getFirstAndLastName(e1Obj.name) : 'El.1';
-        const name2 = e2Obj ? getFirstAndLastName(e2Obj.name) : 'El.2';
+        const name1 = e1Obj ? getElementDisplayName(e1Obj) : 'El.1';
+        const name2 = e2Obj ? getElementDisplayName(e2Obj) : 'El.2';
 
         const dataTroca = rule.startDate;
         const dataDestroca = rule.endDate;
@@ -732,6 +738,7 @@
     diffDays,
     getHolidayName,
     isWeekendOrHolidayDate,
-    getFirstAndLastName
+    getFirstAndLastName,
+    getElementDisplayName
   };
 })(window);

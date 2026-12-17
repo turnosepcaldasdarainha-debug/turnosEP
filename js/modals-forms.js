@@ -1,4 +1,4 @@
-/* Turnos EP — v9.14.00 */
+/* Turnos EP — v9.14.05 */
 /* ==================== MODAIS, FORMULÁRIOS, BACKUPS, EXTENSÕES E EVENTOS ==================== */
  let confirmCallback = null;
  let activeSwapCategory = 'normal'; // 'normal' | 'certas'
@@ -737,7 +737,7 @@
 
  const isSameDay = dTroca === dDestroca;
  const covEl = getElementById(covId);
- const covName = covEl ? getFirstAndLastName(covEl.name) : '';
+ const covName = covEl ? getElementDisplayName(covEl) : '';
  const opts = validShifts.map((it) => {
  const isDouble = Boolean(it.isDouble || String(it.code || '').includes('+'));
  const shiftDesc = isDouble
@@ -1058,7 +1058,7 @@
  window.autoResizeNoteTextareas = autoResizeNoteTextareas;
 
  function buildElementNotesHTML(dateISO, el, items, modePrefix = 'modal') {
- const firstName = getFirstAndLastName(el.name);
+ const firstName = getElementDisplayName(el);
  const safeNameAttr = `turnos_obs_${modePrefix}_${el.id}_${String(dateISO).replace(/-/g, '')}`;
  const escapeTextarea = (str) => String(str || '')
  .replace(/&/g, '&amp;')
@@ -1191,7 +1191,7 @@
  <div class="flex items-center justify-between gap-2">
  <div>
  <div class="font-bold text-white flex items-center gap-1.5">
- <span>${getFirstAndLastName(el.name)}</span>
+ <span>${getElementDisplayName(el)}</span>
  ${isPref ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40">Preferencial</span>' : ''}
  </div>
  <div class="text-[11px] text-slate-400">
@@ -1253,7 +1253,7 @@
  const q = String(document.getElementById('elSearchInput')?.value || '').trim().toLowerCase();
  if (!q) return baseList;
  return baseList.filter((el) => {
- const hay = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''} ${el.email || ''}`.toLowerCase();
+ const hay = `${el.name || ''} ${el.usualName || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''} ${el.email || ''}`.toLowerCase();
  return hay.includes(q);
  });
  }
@@ -1278,7 +1278,7 @@
 
  function buildElementInviteEmailContent(el) {
  const targetEmail = String((el && el.email) || (document.getElementById('elInputEmail')?.value) || '').trim();
- const firstName = el && el.name ? getFirstAndLastName(el.name) : '';
+ const firstName = el && el.name ? getElementDisplayName(el) : '';
  const greeting = firstName ? `Olá ${firstName},` : 'Olá,';
  const subject = 'Turnos EP — Convite e instalação da aplicação (Estabelecimento Prisional de Caldas da Rainha)';
  const body = [
@@ -1435,6 +1435,7 @@
  catSelect.value = el.category || 'Guarda';
  document.getElementById('elInputScaleNum').value = el.scaleNum || '';
  document.getElementById('elInputScaleName').value = el.scaleName || '';
+ if (document.getElementById('elInputUsualName')) document.getElementById('elInputUsualName').value = el.usualName || '';
  document.getElementById('elInputSRH').value = el.srh || '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
  syncElementLevelSelectOptions(el.level || '3');
@@ -1458,6 +1459,7 @@
  document.getElementById('elInputCategory').value = 'Guarda';
  document.getElementById('elInputScaleNum').value = '';
  document.getElementById('elInputScaleName').value = '';
+ if (document.getElementById('elInputUsualName')) document.getElementById('elInputUsualName').value = '';
  document.getElementById('elInputSRH').value = '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
  syncElementLevelSelectOptions('3');
@@ -1681,7 +1683,7 @@
  </div>
  <div class="text-[11px] text-slate-300 mt-0.5">
  Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
- Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
+ Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''}${el.usualName ? ` • Nome habitual: <span class="text-sky-300 font-semibold">${el.usualName}</span>` : ''} •
  SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
  </div>
  ${admin ? `
@@ -1996,7 +1998,7 @@
  `<option value="">-- Elevador: escolher convidado (${list.length}) --</option>` +
  list.map((g) => {
  const prefEl = g.preferredElementId ? getElementById(g.preferredElementId) : null;
- const refTag = prefEl ? ` • ${getFirstAndLastName(prefEl.name)}` : ' • Global';
+ const refTag = prefEl ? ` • ${getElementDisplayName(prefEl)}` : ' • Global';
  return `<option value="${g.id}">${g.name} (${g.email || 'sem email'}${refTag})</option>`;
  }).join('');
  if (selectedId && list.some((g) => String(g.id) === String(selectedId))) {
@@ -2081,7 +2083,7 @@
  });
  }
 
- function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred = false, email = '', level = '3', password = '') {
+ function commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred = false, email = '', level = '3', password = '') {
  const normalizedLevel = normalizeAccessLevel(level);
  if (editId) {
  const el = getElementById(editId);
@@ -2090,6 +2092,7 @@
  el.category = category;
  el.scaleNum = scaleNum;
  el.scaleName = scaleName;
+ el.usualName = usualName;
  el.srh = srh;
  el.email = email;
  el.level = normalizedLevel;
@@ -2103,6 +2106,7 @@
  category,
  scaleNum,
  scaleName,
+ usualName,
  srh,
  email,
  level: normalizedLevel,
@@ -2131,6 +2135,7 @@
  const category = document.getElementById('elInputCategory').value;
  const scaleNum = document.getElementById('elInputScaleNum').value.trim();
  const scaleName = document.getElementById('elInputScaleName').value.trim();
+ const usualName = (document.getElementById('elInputUsualName')?.value || '').trim();
  const srh = document.getElementById('elInputSRH').value.trim();
  const email = (document.getElementById('elInputEmail')?.value || '').trim().toLowerCase();
  let level = normalizeAccessLevel(document.getElementById('elInputLevel')?.value || '3');
@@ -2172,7 +2177,7 @@
  openChoiceDialog({
  title: 'Nr. Escala Duplicado',
  text: `O elemento "${duplicateEl.name}" já tem o Nr. Escala "${scaleNum}". Deseja substituir e atribuir um novo Nr. Escala ao elemento "${duplicateEl.name}"?`,
- inputLabel: `Novo Nr. Escala para ${getFirstAndLastName(duplicateEl.name)} (pode deixar vazio):`,
+ inputLabel: `Novo Nr. Escala para ${getElementDisplayName(duplicateEl)} (pode deixar vazio):`,
  inputDefault: '',
  buttons: [
  {
@@ -2197,7 +2202,7 @@
  }
  }
  duplicateEl.scaleNum = newOtherScaleNum || '';
- commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred, email, level, password);
+ commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred, email, level, password);
  return true;
  }
  }
@@ -2207,7 +2212,7 @@
  }
  }
 
- commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred, email, level, password);
+ commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred, email, level, password);
  }
 
  function exportElementsOnlyJSON() {
@@ -2255,6 +2260,7 @@
  const category = String(rawEl?.category || 'Guarda').trim();
  const scaleNum = String(rawEl?.scaleNum || '').trim();
  const scaleName = String(rawEl?.scaleName || rawEl?.nomeEscala || '').trim();
+ const usualName = String(rawEl?.usualName || rawEl?.nomeHabitual || '').trim();
  const srh = String(rawEl?.srh || '').trim();
  const email = String(rawEl?.email || '').trim().toLowerCase();
  const level = normalizeAccessLevel(rawEl?.level || '3');
@@ -2270,6 +2276,7 @@
  existing.category = category;
  existing.scaleNum = scaleNum;
  if (scaleName) existing.scaleName = scaleName;
+ if (usualName) existing.usualName = usualName;
  existing.srh = srh;
  if (email) existing.email = email;
  if (rawEl?.level !== undefined) existing.level = level;
@@ -2282,6 +2289,7 @@
  category,
  scaleNum,
  scaleName,
+ usualName,
  srh,
  email,
  level,
@@ -2441,7 +2449,7 @@
  }
 
  const elObj = getElementById(sch.elementId);
- const elName = elObj ? getFirstAndLastName(elObj.name) : 'Elemento';
+ const elName = elObj ? getElementDisplayName(elObj) : 'Elemento';
  document.getElementById('scheduleEditTitle').textContent = `A editar: ${elName} (${formatDatePT(sch.startDate)})`;
  document.getElementById('scheduleEditBanner').classList.remove('hidden');
 
@@ -2527,7 +2535,7 @@
 
  container.innerHTML = sortedSchedules.map((sch) => {
  const el = getElementById(sch.elementId);
- const elLabel = el ? `${getFirstAndLastName(el.name)}${el.scaleNum ? ` [${el.scaleNum}]` : ''}` : 'Elemento';
+ const elLabel = el ? `${getElementDisplayName(el)}${el.scaleNum ? ` [${el.scaleNum}]` : ''}` : 'Elemento';
  const codeStr = String(sch.startCycleIndex).toUpperCase();
  const isAbs = isAbsenceScheduleCode(codeStr) || codeStr === 'DIURNO';
  const startLabel = cycleLabels[sch.startCycleIndex] || cycleLabels[0];
@@ -2697,7 +2705,7 @@
 
  if (overlapping.length > 0) {
  const elObj = getElementById(elementId);
- const elName = elObj ? getFirstAndLastName(elObj.name) : 'este elemento';
+ const elName = elObj ? getElementDisplayName(elObj) : 'este elemento';
  openChoiceDialog({
  title: 'Escala Coincidente Detetada',
  text: `${elName} já tem escala registada em datas coincidentes (${formatDatePT(overlapping[0].startDate)} a ${formatDatePT(overlapping[0].endDate)}). Deseja substituir as datas coincidentes?`,
@@ -3138,7 +3146,7 @@
  <button type="button" id="btnMenuTrocaCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
  <span class="text-[11px] font-extrabold text-white">
  Data da Troca • ${MONTH_NAMES[menuTrocaCalMonth]} ${menuTrocaCalYear}
- ${reqEl ? ` <span class="text-emerald-300 font-semibold">(${getFirstAndLastName(reqEl.name)})</span>` : ''}
+ ${reqEl ? ` <span class="text-emerald-300 font-semibold">(${getElementDisplayName(reqEl)})</span>` : ''}
  </span>
  <button type="button" id="btnMenuTrocaCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
  </div>
@@ -3242,7 +3250,7 @@
  <button type="button" id="btnMenuDestrocaCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
  <span class="text-[11px] font-extrabold text-white">
  Data da Destroca • ${MONTH_NAMES[menuDestrocaCalMonth]} ${menuDestrocaCalYear}
- ${previewEl ? ` <span class="text-sky-300 font-semibold">(${getFirstAndLastName(previewEl.name)})</span>` : ''}
+ ${previewEl ? ` <span class="text-sky-300 font-semibold">(${getElementDisplayName(previewEl)})</span>` : ''}
  </span>
  <button type="button" id="btnMenuDestrocaCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
  </div>
@@ -3724,7 +3732,7 @@
  } else if (acceptedEls.length > 0) {
  e2Short = `Aceite por: ${acceptedEls.map((el) => formatElementShortLabel(el)).join(', ')}`;
  } else if (targetEls.length > 1) {
- e2Short = `${targetEls.length} elegíveis (${targetEls.slice(0, 2).map((el) => getFirstAndLastName(el.name)).join(', ')}${targetEls.length > 2 ? '…' : ''})`;
+ e2Short = `${targetEls.length} elegíveis (${targetEls.slice(0, 2).map((el) => getElementDisplayName(el)).join(', ')}${targetEls.length > 2 ? '…' : ''})`;
  } else if (targetEls.length === 1) {
  e2Short = formatElementShortLabel(targetEls[0]);
  }
@@ -4162,9 +4170,9 @@
  const eA = Number(r.elA) === 0 ? null : getElementById(r.elA);
  const eB = Number(r.elB) === 0 ? null : getElementById(r.elB);
  const eC = Number(r.elC) === 0 ? null : getElementById(r.elC);
- const lblA = Number(r.elA) === 0 ? 'Elemento 0' : (eA ? getFirstAndLastName(eA.name) : 'A');
- const lblB = Number(r.elB) === 0 ? 'Elemento 0' : (eB ? getFirstAndLastName(eB.name) : 'B');
- const lblC = Number(r.elC) === 0 ? 'Elemento 0' : (eC ? getFirstAndLastName(eC.name) : 'C');
+ const lblA = Number(r.elA) === 0 ? 'Elemento 0' : (eA ? getElementDisplayName(eA) : 'A');
+ const lblB = Number(r.elB) === 0 ? 'Elemento 0' : (eB ? getElementDisplayName(eB) : 'B');
+ const lblC = Number(r.elC) === 0 ? 'Elemento 0' : (eC ? getElementDisplayName(eC) : 'C');
  const title = r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`;
  const desc = `A: ${lblA} | B: ${lblB} | C: ${lblC} • ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`;
 
@@ -4273,7 +4281,7 @@
 
  if (!directDelAllowed) {
  const reqEl = getElementById(actingUid);
- const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'O elemento';
+ const reqName = reqEl ? getElementDisplayName(reqEl) : 'O elemento';
  const cancelConfirmMsg =
  `Esta troca já tem aceitação.
 
@@ -4616,7 +4624,7 @@
 
  for (const chk of slotChecks) {
  const elObj = getElementById(chk.elId);
- const elName = elObj ? getFirstAndLastName(elObj.name) : chk.label;
+ const elName = elObj ? getElementDisplayName(elObj) : chk.label;
  if (!hasLaunchedScheduleCoveringDate(chk.elId, startDate)) {
  showToast(`${chk.label} (${elName}) não tem escala lançada em ${formatDatePT(startDate)}.`);
  return;
@@ -4720,7 +4728,7 @@
  ? `Troca Certa ${tipoCertasLbl} aplicada e autorizada automaticamente (sem notificação)!`
  : (certasStatus === 'pending'
  ? (certasNotifiedIds.length === 1
- ? `Pedido de Trocas ${tipoCertasLbl} enviado apenas para ${getFirstAndLastName(getElementById(certasNotifiedIds[0])?.name || '')}!`
+ ? `Pedido de Trocas ${tipoCertasLbl} enviado apenas para ${getElementDisplayName(getElementById(certasNotifiedIds[0]))}!`
  : `Pedido de Trocas ${tipoCertasLbl} enviado! Aguarda confirmação dos restantes elementos.`)
  : `Rotação Trocas ${tipoCertasLbl} autorizada e aplicada ao calendário!`);
 
@@ -5939,7 +5947,7 @@
  match = opts.find((o) => {
  const el = getElementById(o.value);
  if (!el) return o.textContent.toLowerCase().includes(q);
- const full = `${el.scaleNum || ''} ${el.name || ''} ${el.scaleName || ''}`.toLowerCase();
+ const full = `${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${el.scaleName || ''}`.toLowerCase();
  return full.includes(q);
  });
  }

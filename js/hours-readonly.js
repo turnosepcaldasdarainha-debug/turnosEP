@@ -1,4 +1,4 @@
-/* ==================== MAPA DE HORAS — MODO SÓ DE LEITURA (Turnos EP v9.14.00) ==================== */
+/* ==================== MAPA DE HORAS — MODO SÓ DE LEITURA (Turnos EP v9.14.05) ==================== */
 (function () {
   'use strict';
 
@@ -68,6 +68,13 @@
       return window.HorasEPTurnosReader.getFirstAndLastName(fullName);
     }
     return String(fullName || '').trim();
+  }
+
+  function getElementDisplayNameRo(el) {
+    if (!el) return '';
+    if (typeof getElementDisplayName === 'function') return getElementDisplayName(el);
+    if (el.usualName && String(el.usualName).trim()) return String(el.usualName).trim();
+    return getElementDisplayNameRo(el);
   }
 
   async function fetchHoursOverridesFromDrive() {
@@ -159,7 +166,7 @@
     if (sub) {
       const shortLbl = typeof formatElementShortLabel === 'function'
         ? formatElementShortLabel(el)
-        : getFirstAndLastRo(el.name);
+        : getElementDisplayNameRo(el);
       sub.textContent = `${shortLbl}${el.srh ? ` • SRH ${el.srh}` : ''}`;
     }
 
@@ -221,7 +228,7 @@
                 <span class="text-[11px] font-semibold text-slate-300">${escapeHtmlRo(blk.label)}</span>
                 ${patNoteBadge}
                 ${deltaBadge}
-                ${blk.swapped ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold">↻ Troca${blk.ownerEl ? ` (${escapeHtmlRo(getFirstAndLastRo(blk.ownerEl.name))})` : ''}</span>` : ''}
+                ${blk.swapped ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold">↻ Troca${blk.ownerEl ? ` (${escapeHtmlRo(getElementDisplayNameRo(blk.ownerEl))})` : ''}</span>` : ''}
                 ${blk.isEdited ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40 font-bold">✏️ Editado no Horas EP</span>` : ''}
               </div>
               <div class="text-[11px] font-mono">

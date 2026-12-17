@@ -156,7 +156,7 @@
             <div class="flex items-center justify-between gap-1">
               <button type="button" class="sch-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
               <span class="text-[10px] font-extrabold text-white">
-                ${headingTitle}${elObj ? ` <span class="${isStart ? 'text-emerald-300' : 'text-sky-300'} font-semibold">• ${getFirstAndLastName(elObj.name)}</span>` : ''}
+                ${headingTitle}${elObj ? ` <span class="${isStart ? 'text-emerald-300' : 'text-sky-300'} font-semibold">• ${getElementDisplayName(elObj)}</span>` : ''}
               </span>
               <button type="button" class="sch-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
             </div>
@@ -326,7 +326,7 @@
 
         const matchesQuery = (el) => {
           if (!q) return true;
-          const hay = normalizeSearchText(`${el.scaleNum || ''} ${el.name || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''}`);
+          const hay = normalizeSearchText(`${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''}`);
           return hay.includes(q);
         };
 
@@ -1068,7 +1068,7 @@
           }
 
           const titleAttr = canDo
-            ? `Elegível: ${prefEl ? getFirstAndLastName(prefEl.name) : 'Pref.'} (${prefShiftLabel}) + ${partnersLabel}`
+            ? `Elegível: ${prefEl ? getElementDisplayName(prefEl) : 'Pref.'} (${prefShiftLabel}) + ${partnersLabel}`
             : 'Dia não elegível (requer T0, T1 e T3 distribuídos pelos 3 elementos, sem Trocas Certas nem Trocas Normais)';
 
           cellsHtml += `<button type="button" data-date="${dateISO}" data-can-certas="${canDo ? '1' : '0'}" title="${titleAttr.replace(/"/g, '&quot;')}" class="certas-mini-day ${cls}">
@@ -1082,7 +1082,7 @@
             <div class="flex items-center justify-between gap-1">
               <button type="button" class="certas-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
               <span class="text-[10px] font-extrabold text-white truncate">
-                Data Inicial (1/2 e 2/4) • ${MONTH_NAMES[monthIndex]} ${year}${prefEl ? ` <span class="text-emerald-300 font-semibold">• ${getFirstAndLastName(prefEl.name)}</span>` : ''}
+                Data Inicial (1/2 e 2/4) • ${MONTH_NAMES[monthIndex]} ${year}${prefEl ? ` <span class="text-emerald-300 font-semibold">• ${getElementDisplayName(prefEl)}</span>` : ''}
               </span>
               <button type="button" class="certas-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
             </div>
