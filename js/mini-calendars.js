@@ -625,7 +625,7 @@
         return true;
       }
 
-      // Verifica se todos os dias no intervalo [startISO, endISO] estão livres de conflitos e com escalas válidas para os 3 elementos
+      // Verifica se todos os dias no intervalo [startISO, endISO] estão livres de conflitos e com escalas válidas para os 3 elementos (ou 2 elementos + Elemento 0 nas Trocas 1/2)
       function isCertasRangeCleanForTrio(prefId, startISO, endISO) {
         if (!startISO || !endISO || endISO <= startISO) return false;
 
@@ -650,12 +650,12 @@
 
         const chosenPartialIds = [selA, selB, selC].filter((id) => id > 0 && id !== prefId);
         const filterGroupByChosen = (group) => {
-          const matching = group.filter((p) => chosenPartialIds.includes(Number(p.el.id)));
+          const matching = group.filter((p) => p && chosenPartialIds.includes(Number(p.el.id)));
           return matching.length > 0 ? matching : group;
         };
 
-        const g1Candidates = filterGroupByChosen(startCheck.allGroup1 || [startCheck.partners[0]]);
-        const g2Candidates = filterGroupByChosen(startCheck.allGroup2 || [startCheck.partners[1]]);
+        const g1Candidates = filterGroupByChosen(startCheck.allGroup1 || (startCheck.partners[0] ? [startCheck.partners[0]] : []));
+        const g2Candidates = filterGroupByChosen(startCheck.allGroup2 || (startCheck.partners[1] ? [startCheck.partners[1]] : []));
 
         const hasCleanG1 = g1Candidates.some((p) =>
           p && isMemberRangeCleanForCertas(Number(p.el.id), startISO, endISO, allowedNormalCodes)
@@ -663,6 +663,11 @@
         const hasCleanG2 = g2Candidates.some((p) =>
           p && isMemberRangeCleanForCertas(Number(p.el.id), startISO, endISO, allowedNormalCodes)
         );
+
+        // Quando é Troca Certa 1/2 (Admin) e um dos lugares é o Elemento 0, basta um dos grupos estar limpo
+        if (allowEl0) {
+          return hasCleanG1 || hasCleanG2;
+        }
 
         return hasCleanG1 && hasCleanG2;
       }
