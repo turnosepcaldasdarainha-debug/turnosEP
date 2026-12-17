@@ -158,10 +158,6 @@
       const elId = Number(el.id);
       sets.all.add(elId);
 
-      if (!sets.certas_12.has(elId) && !sets.certas_24.has(elId)) {
-        sets.sem_certas.add(elId);
-      }
-
       const stat = {
         T0: 0, T1: 0, T2: 0, T3: 0, DIURNO: 0,
         O: 0, F: 0, A: 0, OUTROS: 0, SEM: 0, TROCAS: 0
@@ -201,6 +197,11 @@
 
       if (!hasAnyShiftInMonth) {
         sets.sem_escala.add(elId);
+      }
+
+      const hasWorkShiftT0toT3 = (stat.T0 + stat.T1 + stat.T2 + stat.T3) > 0;
+      if (hasWorkShiftT0toT3 && !sets.certas_12.has(elId) && !sets.certas_24.has(elId)) {
+        sets.sem_certas.add(elId);
       }
 
       // Estado no dia em foco (para os filtros diários Diurno / Ausência / Folga / Férias)
@@ -332,7 +333,7 @@
       { key: 'all', title: 'Todos', count: metrics.sets.all.size, cls: 'border-slate-600 text-white' },
       { key: 'certas_12', title: 'Certas 1/2', count: metrics.sets.certas_12.size, cls: 'border-amber-500/60 text-amber-300' },
       { key: 'certas_24', title: 'Certas 2/4', count: metrics.sets.certas_24.size, cls: 'border-orange-500/60 text-orange-300' },
-      { key: 'sem_certas', title: 'Sem Certas', count: metrics.sets.sem_certas.size, cls: 'border-slate-500/60 text-slate-300' },
+      { key: 'sem_certas', title: 'Sem Trocas Certas', count: metrics.sets.sem_certas.size, cls: 'border-slate-500/60 text-slate-300' },
       { key: 'normais', title: 'Trocas Normais', count: metrics.sets.normais.size, cls: 'border-rose-500/60 text-rose-300' },
       { key: 'diurno', title: 'Diurno (dia)', count: metrics.sets.diurno.size, cls: 'border-sky-500/60 text-sky-300' },
       { key: 'folga', title: 'Folga O (dia)', count: metrics.sets.folga.size, cls: 'border-emerald-500/60 text-emerald-300' },
