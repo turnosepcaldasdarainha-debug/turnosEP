@@ -84,8 +84,18 @@
   function getSectorTotalBucket(el) {
     const raw = getSectorName(el);
     const norm = normText(raw);
-    if (norm === 'guarda' || norm === 'guarda principal' || norm === 'guardas' || norm === 'guardas principais') {
-      return 'Guarda Principal / Guarda';
+    if (
+      norm.includes('guarda') ||
+      norm.includes('instruendo') ||
+      norm === 'g'
+    ) {
+      return 'Guarda Principal/Guarda';
+    }
+    if (norm.includes('graduado')) {
+      return 'Graduado';
+    }
+    if (norm.includes('chefe')) {
+      return 'Chefe';
     }
     return raw;
   }
@@ -487,8 +497,19 @@
           `;
         }).join('');
 
-    // Totais por sector no dia em foco
-    const sectorRowsHtml = Array.from(metrics.sectorTotals.entries()).map(([secName, s]) => `
+    // Totais por sector no dia em foco (ordem: Guarda Principal/Guarda, Graduado, Chefe, restantes)
+    const sectorOrderMap = {
+      'Guarda Principal/Guarda': 1,
+      'Graduado': 2,
+      'Chefe': 3
+    };
+    const sortedSectorEntries = Array.from(metrics.sectorTotals.entries()).sort((a, b) => {
+      const oa = sectorOrderMap[a[0]] ?? 99;
+      const ob = sectorOrderMap[b[0]] ?? 99;
+      if (oa !== ob) return oa - ob;
+      return String(a[0]).localeCompare(String(b[0]), 'pt', { sensitivity: 'base' });
+    });
+    const sectorRowsHtml = sortedSectorEntries.map(([secName, s]) => `
       <tr class="border-t border-slate-800 hover:bg-slate-800/40">
         <td class="px-2.5 py-1.5 font-bold text-white">${escapeHtml(secName)}</td>
         <td class="px-2 py-1.5 text-center font-extrabold text-slate-200">${s.total}</td>
