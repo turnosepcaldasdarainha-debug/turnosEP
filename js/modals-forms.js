@@ -47,8 +47,13 @@
  `<option value="${el.id}" ${Number(el.id) === Number(elId) ? 'selected' : ''}>${formatElementShortLabel(el)}</option>`
  ).join('');
 
- const allKeys = getAllShiftKeys();
- const toggleShiftButtons = allKeys.map((code) => {
+ const restrictedCustomOnly = typeof isRestrictedToCustomShiftsOnly === 'function' && isRestrictedToCustomShiftsOnly();
+ const allKeys = restrictedCustomOnly
+   ? getAllShiftKeys().filter((k) => !CORE_SHIFT_KEYS.includes(k))
+   : getAllShiftKeys();
+ const toggleShiftButtons = allKeys.length === 0
+   ? `<p class="col-span-full text-[11px] text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-2 text-center">Ainda não tem turnos personalizados criados. Pode criá-los no menu <strong>Personalizar</strong>.</p>`
+   : allKeys.map((code) => {
  const cfg = getShiftConfig(code);
  const countInDay = currentItems.filter((it) => it.code === code).length;
  const isPresent = countInDay > 0;
@@ -237,7 +242,7 @@
 
  ${normalSwapSectionHtml}
 
- ${hasManual ? `
+ ${(hasManual && !restrictedCustomOnly) ? `
  <button id="btnResetManualDay" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600">
  Repor Turno Original da Escala / Trocas
  </button>
@@ -306,6 +311,10 @@
  body.querySelectorAll('.btn-toggle-shift').forEach((btn) => {
  btn.addEventListener('click', () => {
  const code = btn.dataset.code;
+ if (restrictedCustomOnly && CORE_SHIFT_KEYS.includes(code)) {
+ showToast('Apenas pode adicionar turnos personalizados criados por si.');
+ return;
+ }
  const prevSnap = snapshotCalendarDiffState(appState);
 
  // Turnos criados pelo utilizador acumulam livremente com todos os turnos,

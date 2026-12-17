@@ -57,6 +57,12 @@
       return !isGuest();
     }
 
+    function isRestrictedToCustomShiftsOnly() {
+      if (!currentUser) return false;
+      const lvl = normalizeAccessLevel(currentUser.level);
+      return lvl === '3' || lvl === '4' || lvl === '5';
+    }
+
     function getGuestById(id) {
       return (appState.guests || []).find((g) => Number(g.id) === Number(id)) || null;
     }
