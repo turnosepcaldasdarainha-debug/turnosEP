@@ -352,3 +352,22 @@
     #loginConfirmPasswordInput {
       text-transform: none;
     }
+
+
+/* ==================== MODO PC ESCALADOR (v9.14.10) ==================== */
+.pc-matrix-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+.pc-matrix-table .pc-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+}
+.pc-matrix-table thead .pc-sticky-corner {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 25;
+}

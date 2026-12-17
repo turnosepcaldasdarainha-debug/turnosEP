@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Turnos EP" />
-  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.14.06" />
-  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.14.06" />
-  <link rel="manifest" href="./manifest.webmanifest?v=9.14.06" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v9.14.07)</title>
+  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.14.10" />
+  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.14.10" />
+  <link rel="manifest" href="./manifest.webmanifest?v=9.14.10" />
+  <title>Turnos EP — Gestão de Escalas e Trocas (v9.14.10)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -145,7 +145,7 @@
     <div class="flex flex-col items-center text-center max-w-xs w-full space-y-6">
       <div class="w-56 sm:w-64 max-w-[72vw] flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=9.14.06"
+          src="./LogoTurnosEP.png?v=9.14.10"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-full h-auto object-contain drop-shadow-[0_16px_36px_rgba(0,0,0,0.72)] animate-[fadeInScale_0.6s_ease-out]"
         />
@@ -163,7 +163,7 @@
     </div>
 
     <div class="text-center space-y-0.5 text-[11px] text-slate-400">
-      <div class="font-bold text-slate-300">v9.14.07</div>
+      <div class="font-bold text-slate-300">v9.14.10</div>
       <div>Corpo da Guarda Prisional • Caldas da Rainha</div>
     </div>
   </div>
@@ -175,7 +175,7 @@
       <!-- Cabeçalho com o novo logo transparente LogoTurnosEP.png -->
       <div class="login-logo-hero w-full border-b border-sky-900/60 px-5 pt-4 pb-3.5 flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=9.14.06"
+          src="./LogoTurnosEP.png?v=9.14.10"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-40 h-40 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)] mx-auto block"
         />
@@ -252,7 +252,7 @@
           </button>
 
           <div class="pt-1 text-center text-[10px] text-slate-400">
-            v9.14.07 • Corpo da Guarda Prisional • Caldas da Rainha
+            v9.14.10 • Corpo da Guarda Prisional • Caldas da Rainha
           </div>
         </form>
       </div>
@@ -391,6 +391,7 @@
           Hoje
         </button>
 
+        <span id="escaladorPcToggleHost" class="hidden inline-flex items-center"></span>
         <span id="driveConnectionLed" role="status" aria-label="Estado da ligação ao Drive"
           title="Estado da ligação ao Drive"
           class="w-3 h-3 rounded-full bg-rose-500 ring-2 ring-rose-400/40 shrink-0 transition-colors duration-200"></span>
@@ -408,6 +409,9 @@
 
     <!-- Vista Dia (Rolo Vertical Contínuo) -->
     <div id="dayViewContainer" class="hidden max-w-3xl mx-auto p-3 pb-16"></div>
+
+    <!-- Vista PC Escalador (Todos — Nível 1 e Nível 1a) -->
+    <div id="escaladorPcView" class="hidden w-full"></div>
   </main>
 
   <!-- ==================== DRAWER LATERAL (MENU) ==================== -->
@@ -1488,17 +1492,18 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=9.14.06"></script>
-  <script src="./js/shifts-engine.js?v=9.14.06"></script>
-  <script src="./js/auth-notifications.js?v=9.14.06"></script>
-  <script src="./js/drive-sync.js?v=9.14.06"></script>
-  <script src="./js/pdf-exports.js?v=9.14.06"></script>
-  <script src="./js/calendar-views.js?v=9.14.06"></script>
-  <script src="./js/modals-forms.js?v=9.14.06"></script>
-  <script src="./js/mini-calendars.js?v=9.14.06"></script>
-  <script src="./js/turnos-reader.js?v=9.14.06"></script>
-  <script src="./js/hours-engine.js?v=9.14.06"></script>
-  <script src="./js/hours-readonly.js?v=9.14.06"></script>
+  <script src="./js/state.js?v=9.14.10"></script>
+  <script src="./js/shifts-engine.js?v=9.14.10"></script>
+  <script src="./js/auth-notifications.js?v=9.14.10"></script>
+  <script src="./js/drive-sync.js?v=9.14.10"></script>
+  <script src="./js/pdf-exports.js?v=9.14.10"></script>
+  <script src="./js/calendar-views.js?v=9.14.10"></script>
+  <script src="./js/modals-forms.js?v=9.14.10"></script>
+  <script src="./js/mini-calendars.js?v=9.14.10"></script>
+  <script src="./js/turnos-reader.js?v=9.14.10"></script>
+  <script src="./js/hours-engine.js?v=9.14.10"></script>
+  <script src="./js/hours-readonly.js?v=9.14.10"></script>
+  <script src="./js/escalador-pc.js?v=9.14.10"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;

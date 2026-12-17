@@ -999,10 +999,24 @@
       const mView = document.getElementById('monthContinuousView');
       const wView = document.getElementById('weekViewContainer');
       const dView = document.getElementById('dayViewContainer');
+      const pcView = document.getElementById('escaladorPcView');
 
       mView.classList.add('hidden');
       wView.classList.add('hidden');
       dView.classList.add('hidden');
+      if (pcView) pcView.classList.add('hidden');
+
+      if (typeof renderEscaladorTogglePill === 'function') {
+        renderEscaladorTogglePill();
+      }
+
+      if (typeof isEscaladorPcActive === 'function' && isEscaladorPcActive() && pcView) {
+        pcView.classList.remove('hidden');
+        if (typeof renderEscaladorPcDashboard === 'function') {
+          renderEscaladorPcDashboard();
+        }
+        return;
+      }
 
       if (appState.viewMode === 'month') {
         mView.classList.remove('hidden');
