@@ -738,85 +738,14 @@
     });
 
     container.querySelectorAll('.pc-matrix-cell').forEach((td) => {
-      const elId = Number(td.dataset.elId);
-      const dateISO = td.dataset.date;
-      if (!elId || !dateISO) return;
-
-      let pressTimer = null;
-      let longPressTriggered = false;
-      let startX = 0;
-      let startY = 0;
-
-      const cancelPress = () => {
-        if (pressTimer) {
-          clearTimeout(pressTimer);
-          pressTimer = null;
-        }
-      };
-
-      const openLongPress = () => {
+      td.addEventListener('click', () => {
+        const elId = Number(td.dataset.elId);
+        const dateISO = td.dataset.date;
+        if (!elId || !dateISO) return;
         appState.selectedElement = elId;
         if (typeof openQuickShiftEditModal === 'function') {
           openQuickShiftEditModal(dateISO);
-          const qeBody = document.getElementById('quickEditBody');
-          const infoHtml = buildSwapOwnershipSummaryHtml(elId, dateISO);
-          if (qeBody && infoHtml && !qeBody.querySelector('.pc-swap-ownership-box')) {
-            const box = document.createElement('div');
-            box.className = 'pc-swap-ownership-box';
-            box.innerHTML = infoHtml;
-            qeBody.prepend(box);
-          }
-          if (qeBody && !qeBody.dataset.pcNoteHooked) {
-            qeBody.dataset.pcNoteHooked = '1';
-            qeBody.addEventListener('click', (ev) => {
-              const shiftBtn = ev.target && ev.target.closest ? ev.target.closest('.btn-toggle-shift') : null;
-              if (!shiftBtn) return;
-              const code = shiftBtn.dataset.code || '';
-              setTimeout(() => injectEscaladorNoteBoxInQuickEdit(elId, dateISO, code), 40);
-            });
-          }
         }
-      };
-
-      td.addEventListener('pointerdown', (e) => {
-        if (e.button !== undefined && e.button !== 0) return;
-        longPressTriggered = false;
-        startX = e.clientX;
-        startY = e.clientY;
-        cancelPress();
-        pressTimer = setTimeout(() => {
-          longPressTriggered = true;
-          if (navigator.vibrate) {
-            try { navigator.vibrate(25); } catch (err) {}
-          }
-          openLongPress();
-        }, 520);
-      });
-
-      td.addEventListener('pointermove', (e) => {
-        if (!pressTimer) return;
-        if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
-          cancelPress();
-        }
-      });
-
-      td.addEventListener('pointerup', cancelPress);
-      td.addEventListener('pointercancel', cancelPress);
-      td.addEventListener('pointerleave', cancelPress);
-      td.addEventListener('contextmenu', (ev) => {
-        ev.preventDefault();
-        cancelPress();
-        openLongPress();
-      });
-
-      td.addEventListener('click', (ev) => {
-        if (longPressTriggered) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          longPressTriggered = false;
-          return;
-        }
-        if (typeof openEscaladorNoteModal === 'function') openEscaladorNoteModal(elId, dateISO);
       });
     });
   }
@@ -834,7 +763,5 @@
   window.canUseEscaladorPcLayout = canUseEscaladorPcLayout;
   window.isEscaladorPcActive = isEscaladorPcActive;
   window.renderEscaladorTogglePill = renderEscaladorTogglePill;
-  window.openEscaladorNoteModal = openEscaladorNoteModal;
-  window.injectEscaladorNoteBoxInQuickEdit = injectEscaladorNoteBoxInQuickEdit;
   window.renderEscaladorPcDashboard = renderEscaladorPcDashboard;
 })();

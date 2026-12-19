@@ -1,4 +1,4 @@
-/* Horas EP — Motor de Leitura de Escalas e Trocas da Turnos EP (v1.4.0) */
+/* Horas EP / Turnos EP — Motor de Leitura de Escalas e Trocas (v1.4.6 — Alinhado com suporte a Elemento 0) */
 (function (global) {
   'use strict';
 
@@ -137,11 +137,10 @@
     return `${parts[0]} ${parts[parts.length - 1]}`;
   }
 
-  function getHabitualName(el) {
+  function getElementDisplayName(el) {
     if (!el) return '';
-    const sn = String(el.scaleName || '').trim();
-    if (sn) return sn;
-    return getFirstAndLastName(el.name || '');
+    if (el.usualName && String(el.usualName).trim()) return String(el.usualName).trim();
+    return getElementDisplayName(el);
   }
 
   function createTurnosReader(turnosState) {
@@ -287,21 +286,22 @@
     }
 
     function applyCertaRuleToItems(rule, elId, dateISO, currentItems) {
-      const elA = Number(rule.elA);
-      const elB = Number(rule.elB);
-      const elC = Number(rule.elC);
-      if (elId !== elA && elId !== elB && elId !== elC) return currentItems;
+      const elA = Number(rule.elA || 0);
+      const elB = Number(rule.elB || 0);
+      const elC = Number(rule.elC || 0);
+      if (elId <= 0 || (elId !== elA && elId !== elB && elId !== elC)) return currentItems;
 
       let items = [];
       const d = diffDays(rule.startDate, dateISO);
       const phase = mod(d, 6);
 
-      const objA = getElementById(elA);
-      const objB = getElementById(elB);
-      const objC = getElementById(elC);
-      const nameA = objA ? getHabitualName(objA) : 'A';
-      const nameB = objB ? getHabitualName(objB) : 'B';
-      const nameC = objC ? getHabitualName(objC) : 'C';
+      const placeholder0 = { id: 0, name: 'Elemento 0', scaleNum: '', scaleName: 'Elemento 0' };
+      const objA = elA === 0 ? placeholder0 : getElementById(elA);
+      const objB = elB === 0 ? placeholder0 : getElementById(elB);
+      const objC = elC === 0 ? placeholder0 : getElementById(elC);
+      const nameA = elA === 0 ? 'Elemento 0' : (objA ? getElementDisplayName(objA) : 'A');
+      const nameB = elB === 0 ? 'Elemento 0' : (objB ? getElementDisplayName(objB) : 'B');
+      const nameC = elC === 0 ? 'Elemento 0' : (objC ? getElementDisplayName(objC) : 'C');
       const curElObj = getElementById(elId);
 
       const setRestFromSwap = (noteText, coveringEl = null, ownerEl = curElObj, swappedShiftCode = '') => {
@@ -506,6 +506,19 @@
     function ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, excludeCode = null) {
       if (items.some((it) => WORK_SHIFT_CODES.includes(it.code))) return items;
       if (getManualItemsForElement(elId, dateISO) !== null) return items;
+
+      // Se já existe Folga atribuída por Troca Certa (ou outra troca) neste dia, não repor o turno da escala base
+      if (items.some((it) => it.swapFolga || String(it.code || '').toUpperCase() === 'O')) {
+        return items;
+      }
+      const swapRules = Array.isArray(state.swapRules) ? state.swapRules : [];
+      const hasCertasOnDate = swapRules.some((rule) =>
+        rule && rule.category === 'certas' && isRuleApproved(rule) &&
+        dateISO >= rule.startDate && dateISO <= rule.endDate &&
+        [Number(rule.elA), Number(rule.elB), Number(rule.elC)].includes(Number(elId))
+      );
+      if (hasCertasOnDate) return items;
+
       const schedules = Array.isArray(state.schedules) ? state.schedules : [];
       for (let i = schedules.length - 1; i >= 0; i--) {
         const sch = schedules[i];
@@ -538,8 +551,8 @@
 
         const e1Obj = getElementById(el1);
         const e2Obj = getElementById(el2);
-        const name1 = e1Obj ? getHabitualName(e1Obj) : 'El.1';
-        const name2 = e2Obj ? getHabitualName(e2Obj) : 'El.2';
+        const name1 = e1Obj ? getElementDisplayName(e1Obj) : 'El.1';
+        const name2 = e2Obj ? getElementDisplayName(e2Obj) : 'El.2';
 
         const dataTroca = rule.startDate;
         const dataDestroca = rule.endDate;
@@ -726,6 +739,6 @@
     getHolidayName,
     isWeekendOrHolidayDate,
     getFirstAndLastName,
-    getHabitualName
+    getElementDisplayName
   };
 })(window);
