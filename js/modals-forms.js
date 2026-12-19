@@ -5709,12 +5709,18 @@
  });
 
  const applyDisplayMode = (mode) => {
- const lockedDate = /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate || '')
+ let lockedDate = /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate || '')
  ? appState.focusedDate
  : formatDateISO(new Date());
+ if (typeof isEscaladorPcActive === 'function' && isEscaladorPcActive() && typeof window.getEscaladorPcFocusDate === 'function') {
+ const pcDate = window.getEscaladorPcFocusDate();
+ if (/^\d{4}-\d{2}-\d{2}$/.test(pcDate || '')) {
+ lockedDate = pcDate;
+ }
+ }
  appState.focusedDate = lockedDate;
  appState.displayMode = mode;
- window.__turnosEpProgrammaticScrollUntil = Date.now() + 700;
+ window.__turnosEpProgrammaticScrollUntil = Date.now() + 900;
  saveState(false, true);
  syncControlsUI();
  renderActiveView();

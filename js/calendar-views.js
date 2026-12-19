@@ -444,23 +444,30 @@
     }
     window.setProgrammaticScrollGuard = setProgrammaticScrollGuard;
 
+    function scrollElementToTopOfCalendar(scrollEl, target, behavior = 'auto') {
+      if (!scrollEl || !target) return;
+      setProgrammaticScrollGuard(900);
+      const applyExactTop = () => {
+        const rectTarget = target.getBoundingClientRect();
+        const rectScroll = scrollEl.getBoundingClientRect();
+        const exactTop = Math.max(0, scrollEl.scrollTop + (rectTarget.top - rectScroll.top));
+        scrollEl.scrollTop = exactTop;
+      };
+      if (behavior === 'smooth') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        applyExactTop();
+        requestAnimationFrame(applyExactTop);
+        setTimeout(applyExactTop, 60);
+      }
+    }
+
     function scrollToMonth(year, monthIndex, behavior = 'auto') {
       const scrollEl = document.getElementById('calendarScrollContainer');
       const container = document.getElementById('monthContinuousView');
       const target = container && container.querySelector(`.month-block[data-year="${year}"][data-month="${monthIndex}"]`);
       if (!scrollEl || !target) return;
-
-      setProgrammaticScrollGuard(450);
-      const top = Math.max(0, target.offsetTop - container.offsetTop);
-
-      if (behavior === 'smooth') {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else {
-        scrollEl.scrollTop = top;
-        requestAnimationFrame(() => {
-          scrollEl.scrollTop = top;
-        });
-      }
+      scrollElementToTopOfCalendar(scrollEl, target, behavior);
     }
 
     /* ==================== VISTA SEMANA (ROLO VERTICAL CONTÍNUO) ==================== */
@@ -658,12 +665,7 @@
       const scrollEl = document.getElementById('calendarScrollContainer');
       const target = container.querySelector(`.week-block[data-monday="${centerMonday}"]`);
       if (target && scrollEl) {
-        setProgrammaticScrollGuard(450);
-        const top = Math.max(0, target.offsetTop - container.offsetTop);
-        scrollEl.scrollTop = top;
-        requestAnimationFrame(() => {
-          scrollEl.scrollTop = top;
-        });
+        scrollElementToTopOfCalendar(scrollEl, target, 'auto');
       }
     }
 
@@ -888,12 +890,7 @@
       const scrollEl = document.getElementById('calendarScrollContainer');
       const target = container.querySelector(`.day-block[data-date="${centerDateISO}"]`);
       if (target && scrollEl) {
-        setProgrammaticScrollGuard(450);
-        const top = Math.max(0, target.offsetTop - container.offsetTop);
-        scrollEl.scrollTop = top;
-        requestAnimationFrame(() => {
-          scrollEl.scrollTop = top;
-        });
+        scrollElementToTopOfCalendar(scrollEl, target, 'auto');
       }
     }
 

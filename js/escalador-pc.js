@@ -1107,4 +1107,7 @@
   window.renderEscaladorPcDashboard = renderEscaladorPcDashboard;
   window.openEscaladorCellNoteModal = openEscaladorCellNoteModal;
   window.getEscalaDiariaObservacoesForDate = getEscalaDiariaObservacoesForDate;
+  window.getEscaladorPcFocusDate = function () {
+    return pcFocusDate || `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
+  };
 })();
