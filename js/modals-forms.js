@@ -9,6 +9,40 @@
  let swapsFilterElementId = null;
  /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
+ function getEscaladorQuickEditNoteKey(dateISO, elId, code) {
+ const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dateISO) : [];
+ const idx = Math.max(0, items.findIndex((it) => String((it && it.code) || '').toUpperCase() === String(code || '').toUpperCase()));
+ return `${dateISO}|${Number(elId)}|${String(code || '').toUpperCase()}_${idx}`;
+ }
+
+ function saveEscaladorNoteFromQuickEdit(dateISO, elId, shiftCode) {
+ if (typeof canViewEscaladorNotes !== 'function' || !canViewEscaladorNotes()) return false;
+ const noteInp = document.getElementById('qeEscNoteInput');
+ const sendChk = document.getElementById('qeEscSendToDiariaChk');
+ if (!noteInp) return false;
+
+ const text = String(noteInp.value || '').trim();
+ const sendToEscalaDiaria = Boolean(sendChk && sendChk.checked);
+ if (!appState.escaladorNotes || typeof appState.escaladorNotes !== 'object') {
+ appState.escaladorNotes = {};
+ }
+
+ const key = getEscaladorQuickEditNoteKey(dateISO, elId, shiftCode);
+ if (!text) {
+ delete appState.escaladorNotes[key];
+ return true;
+ }
+
+ appState.escaladorNotes[key] = {
+ text,
+ sendToEscalaDiaria,
+ shiftCode: String(shiftCode || '').toUpperCase(),
+ authorId: typeof getCurrentUserId === 'function' ? getCurrentUserId() : null,
+ updatedAt: new Date().toISOString()
+ };
+ return true;
+ }
+
  function openQuickShiftEditModal(dateISO) {
  if (isGuest()) {
  showToast('Modo de leitura: convidados não podem alterar turnos.');
@@ -252,6 +286,28 @@
  ${toggleShiftButtons}
  </div>
  <p class="text-[11px] text-slate-400">Clicar no mesmo turno (<span class="text-amber-300 font-bold">✓</span>) retira-o; clicar noutro turno acrescenta-o.</p>
+ ${(typeof canViewEscaladorNotes === 'function' && canViewEscaladorNotes()) ? `
+ <div class="mt-2 bg-slate-900/90 border border-amber-500/40 rounded-xl p-2.5 space-y-2">
+ <div class="flex items-center justify-between gap-2">
+ <label for="qeEscNoteInput" class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+ Nota do Escalador ao inserir/acrescentar turno
+ </label>
+ <span class="text-[10px] text-slate-400">Privada (Nível 1a)</span>
+ </div>
+ <textarea id="qeEscNoteInput" rows="2" placeholder="Opcional: nota para o turno que vai inserir ou acrescentar..."
+ class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"></textarea>
+ <div class="flex flex-wrap items-center justify-between gap-2">
+ <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200">
+ <input id="qeEscSendToDiariaChk" type="checkbox" class="w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" />
+ <span>Incluir nas <strong>"Observações"</strong> da <strong>Escala Diária</strong> (Escala EP)</span>
+ </label>
+ <button id="btnQeSaveEscNoteOnly" type="button"
+ class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-bold text-[10.5px] transition">
+ 💾 Guardar Nota
+ </button>
+ </div>
+ </div>
+ ` : ''}
  </div>
 
  ${normalSwapSectionHtml}
@@ -322,6 +378,18 @@
  });
  });
 
+ document.getElementById('btnQeSaveEscNoteOnly')?.addEventListener('click', () => {
+ const curItems = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dateISO) : [];
+ const targetCode = (curItems[curItems.length - 1] && curItems[curItems.length - 1].code) || 'SEM';
+ saveEscaladorNoteFromQuickEdit(dateISO, elId, targetCode);
+ saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+ if (typeof renderEscaladorPcDashboard === 'function' && typeof isEscaladorPcActive === 'function' && isEscaladorPcActive()) {
+ renderEscaladorPcDashboard();
+ }
+ showToast('Nota do Escalador guardada.');
+ });
+
  body.querySelectorAll('.btn-toggle-shift').forEach((btn) => {
  btn.addEventListener('click', () => {
  const code = btn.dataset.code;
@@ -352,6 +420,10 @@
  : [...existingRaw.filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code)), newCustomItem];
 
  const totalCustomCount = updatedList.filter((it) => it.code === code).length;
+ saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
+ if (!alreadyExists) {
+ saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
+ }
  appState.manualOverrides[manualKey] = updatedList;
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') {
@@ -377,6 +449,11 @@
  const PARTIAL_OFF_CODES = ['GF', 'GT', 'DC', 'AS', 'A'];
  const WORK_OR_DIURNO_CODES = [...WORK_SHIFT_CODES, 'DIURNO'];
  const commitManualList = (listToSave, toastMsg) => {
+ const hadCodeBefore = existingBase.some((it) => it.code === code);
+ const hasCodeAfter = Array.isArray(listToSave) && listToSave.some((it) => it && it.code === code);
+ if (!hadCodeBefore && hasCodeAfter) {
+ saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
+ }
  appState.manualOverrides[manualKey] = listToSave;
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') {
