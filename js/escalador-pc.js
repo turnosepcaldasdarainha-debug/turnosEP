@@ -816,7 +816,7 @@
           longPressTriggered = false;
           return;
         }
-        openEscaladorNoteModal(elId, dateISO);
+        if (typeof openEscaladorNoteModal === 'function') openEscaladorNoteModal(elId, dateISO);
       });
     });
   }
@@ -834,5 +834,7 @@
   window.canUseEscaladorPcLayout = canUseEscaladorPcLayout;
   window.isEscaladorPcActive = isEscaladorPcActive;
   window.renderEscaladorTogglePill = renderEscaladorTogglePill;
+  window.openEscaladorNoteModal = openEscaladorNoteModal;
+  window.injectEscaladorNoteBoxInQuickEdit = injectEscaladorNoteBoxInQuickEdit;
   window.renderEscaladorPcDashboard = renderEscaladorPcDashboard;
 })();
