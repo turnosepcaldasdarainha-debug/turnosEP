@@ -1,21 +1,75 @@
-const CACHE_NAME = 'escala-ep-v1-2-12';
-const ASSETS = [
+/* Service Worker — Turnos EP (v9.14.10) */
+const CACHE_NAME = 'turnos-ep-cache-v9-14-10';
+
+const CORE_ASSETS = [
   './',
   './index.html',
+  './manifest.webmanifest',
+  './manifest.webmanifest?v=9.14.10',
   './css/app.css',
-  './js/turnos-reader.js',
-  './js/escala-engine.js',
-  './js/backup-excel.js',
-  './js/app.js',
-  './LogoEPCR-192.png'
+  './js/state.js?v=9.14.10',
+  './js/shifts-engine.js?v=9.14.10',
+  './js/auth-notifications.js?v=9.14.10',
+  './js/drive-sync.js?v=9.14.10',
+  './js/pdf-exports.js?v=9.14.10',
+  './js/calendar-views.js?v=9.14.10',
+  './js/modals-forms.js?v=9.14.10',
+  './js/mini-calendars.js?v=9.14.10',
+  './js/turnos-reader.js?v=9.14.10',
+  './js/hours-engine.js?v=9.14.10',
+  './js/hours-readonly.js?v=9.14.10',
+  './js/escalador-pc.js?v=9.14.10',
+  './LogoEPCR.png',
+  './LogoEPCR.png?v=9.14.10',
+  './LogoEPCR-192.png',
+  './LogoEPCR-192.png?v=9.14.10',
+  './LogoTurnosEP.png',
+  './LogoTurnosEP.png?v=9.14.10'
 ];
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return Promise.allSettled(
+        CORE_ASSETS.map((url) => cache.add(url).catch(() => null))
+      );
+    }).then(() => self.skipWaiting())
+  );
 });
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    ).then(() => self.clients.claim())
+  );
 });
-self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+
+  // Nunca interceptar pedidos para Google Apps Script / APIs externas
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Network-first para HTML e scripts locais, com fallback para cache offline
+  event.respondWith(
+    fetch(req)
+      .then((networkRes) => {
+        if (networkRes && networkRes.status === 200) {
+          const clone = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return networkRes;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+  );
 });
