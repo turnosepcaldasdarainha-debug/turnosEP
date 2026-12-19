@@ -60,7 +60,8 @@
         schedules: [], // { id, elementId, startDate, endDate, startCycleIndex }
         swapRules: [], // Trocas Normais e Trocas Certas (1/2 e 2/4)
         manualOverrides: {}, // { "YYYY-MM-DD|elementId": [{ code, swapped, note }] }
-        notes: {} // { "uX|YYYY-MM-DD|elementId": "texto" }
+        notes: {}, // { "uX|YYYY-MM-DD|elementId": "texto" }
+        escaladorShiftNotes: {} // { "YYYY-MM-DD|elementId|shiftKey": { text, sendToEscalaEp, updatedAt, byUserId } }
       };
     }
 
@@ -551,6 +552,7 @@
         swapRules: Array.isArray(migrated.swapRules) ? migrated.swapRules : [],
         manualOverrides: (migrated.manualOverrides && typeof migrated.manualOverrides === 'object') ? migrated.manualOverrides : {},
         notes: (migrated.notes && typeof migrated.notes === 'object') ? migrated.notes : {},
+        escaladorShiftNotes: (migrated.escaladorShiftNotes && typeof migrated.escaladorShiftNotes === 'object') ? migrated.escaladorShiftNotes : {},
         entryMeta: (migrated.entryMeta && typeof migrated.entryMeta === 'object') ? migrated.entryMeta : {
           manualOverrides: {},
           notes: {},

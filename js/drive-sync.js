@@ -207,6 +207,10 @@
         Object.entries(stateObj.notes || {}).forEach(([k, v]) => {
           notes[k] = JSON.stringify(v);
         });
+        const escaladorShiftNotes = {};
+        Object.entries(stateObj.escaladorShiftNotes || {}).forEach(([k, v]) => {
+          escaladorShiftNotes[k] = JSON.stringify(v);
+        });
         const schedules = {};
         (Array.isArray(stateObj.schedules) ? stateObj.schedules : []).forEach((s) => {
           if (s && s.id !== undefined && s.id !== null) {
@@ -219,7 +223,7 @@
             swaps[String(r.id)] = JSON.stringify(r);
           }
         });
-        return { manualOverrides: manual, notes, schedules, swaps };
+        return { manualOverrides: manual, notes, escaladorShiftNotes, schedules, swaps };
       }
 
       function stampChangedEntriesMeta(stateObj) {
@@ -227,7 +231,7 @@
         const nowTs = touchStateUpdatedAt(stateObj);
         const meta = ensureEntryMetaObj(stateObj);
         const curSnap = captureSimpleStateSnapshot(stateObj);
-        const prevSnap = lastStampedSnapshot || { manualOverrides: {}, notes: {}, schedules: {}, swaps: {} };
+        const prevSnap = lastStampedSnapshot || { manualOverrides: {}, notes: {}, escaladorShiftNotes: {}, schedules: {}, swaps: {} };
 
         const stampMap = (curMap, prevMap, tsMap, deletedMap = null) => {
           const keys = new Set([...Object.keys(curMap), ...Object.keys(prevMap)]);
@@ -251,6 +255,7 @@
 
         stampMap(curSnap.manualOverrides, prevSnap.manualOverrides, meta.manualOverrides, meta.deletedManualOverrides);
         stampMap(curSnap.notes, prevSnap.notes, meta.notes, meta.deletedNotes);
+        stampMap(curSnap.escaladorShiftNotes || {}, prevSnap.escaladorShiftNotes || {}, meta.notes, meta.deletedNotes);
         stampMap(curSnap.schedules, prevSnap.schedules, meta.schedules, meta.deletedSchedules);
         stampMap(curSnap.swaps, prevSnap.swaps, meta.swaps, meta.deletedSwaps);
 
@@ -819,6 +824,7 @@
                 swapRules: appState.swapRules || [],
                 manualOverrides: appState.manualOverrides || {},
                 notes: appState.notes || {},
+                escaladorShiftNotes: appState.escaladorShiftNotes || {},
                 deletedElements: (appState.entryMeta && appState.entryMeta.deletedElements) || {},
                 deletedSchedules: (appState.entryMeta && appState.entryMeta.deletedSchedules) || {},
                 deletedSwaps: (appState.entryMeta && appState.entryMeta.deletedSwaps) || {},
@@ -833,6 +839,7 @@
                 swapRules: normalized.swapRules || [],
                 manualOverrides: normalized.manualOverrides || {},
                 notes: normalized.notes || {},
+                escaladorShiftNotes: normalized.escaladorShiftNotes || {},
                 deletedElements: (normalized.entryMeta && normalized.entryMeta.deletedElements) || {},
                 deletedSchedules: (normalized.entryMeta && normalized.entryMeta.deletedSchedules) || {},
                 deletedSwaps: (normalized.entryMeta && normalized.entryMeta.deletedSwaps) || {},
