@@ -628,6 +628,17 @@
             : (Array.isArray(normLocal.guests) ? normLocal.guests : []),
           manualOverrides: manualMerged.merged,
           notes: notesMerged.merged,
+          escaladorNotes: (() => {
+            const rEsc = (normRemote.escaladorNotes && typeof normRemote.escaladorNotes === 'object') ? normRemote.escaladorNotes : {};
+            const lEsc = (normLocal.escaladorNotes && typeof normLocal.escaladorNotes === 'object') ? normLocal.escaladorNotes : {};
+            const out = { ...rEsc };
+            Object.keys(lEsc).forEach((k) => {
+              const lTs = Date.parse((lEsc[k] && lEsc[k].updatedAt) || '') || localFallbackTs || 0;
+              const rTs = Date.parse((rEsc[k] && rEsc[k].updatedAt) || '') || remoteFallbackTs || 0;
+              if (!rEsc[k] || lTs >= rTs) out[k] = lEsc[k];
+            });
+            return out;
+          })(),
           schedules: schedulesMerged.merged,
           swapRules: swapsMerged.merged,
           entryMeta: {
@@ -1134,6 +1145,9 @@
           swapRules: finalSwaps,
           manualOverrides: mergedManual,
           notes: mergedNotes,
+          escaladorNotes: (normRemote.escaladorNotes && typeof normRemote.escaladorNotes === 'object')
+            ? normRemote.escaladorNotes
+            : {},
           userPrefs: mergedUserPrefs,
           entryMeta: {
             manualOverrides: { ...rMeta.manualOverrides, ...lMeta.manualOverrides },

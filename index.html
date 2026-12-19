@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Turnos EP" />
-  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.14.10" />
-  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.14.10" />
-  <link rel="manifest" href="./manifest.webmanifest?v=9.14.10" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v9.14.10)</title>
+  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=9.14.11" />
+  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=9.14.11" />
+  <link rel="manifest" href="./manifest.webmanifest?v=9.14.11" />
+  <title>Turnos EP — Gestão de Escalas e Trocas (v9.14.11)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -145,7 +145,7 @@
     <div class="flex flex-col items-center text-center max-w-xs w-full space-y-6">
       <div class="w-56 sm:w-64 max-w-[72vw] flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=9.14.10"
+          src="./LogoTurnosEP.png?v=9.14.11"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-full h-auto object-contain drop-shadow-[0_16px_36px_rgba(0,0,0,0.72)] animate-[fadeInScale_0.6s_ease-out]"
         />
@@ -163,7 +163,7 @@
     </div>
 
     <div class="text-center space-y-0.5 text-[11px] text-slate-400">
-      <div class="font-bold text-slate-300">v9.14.10</div>
+      <div class="font-bold text-slate-300">v9.14.11</div>
       <div>Corpo da Guarda Prisional • Caldas da Rainha</div>
     </div>
   </div>
@@ -175,7 +175,7 @@
       <!-- Cabeçalho com o novo logo transparente LogoTurnosEP.png -->
       <div class="login-logo-hero w-full border-b border-sky-900/60 px-5 pt-4 pb-3.5 flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=9.14.10"
+          src="./LogoTurnosEP.png?v=9.14.11"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-40 h-40 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)] mx-auto block"
         />
@@ -252,7 +252,7 @@
           </button>
 
           <div class="pt-1 text-center text-[10px] text-slate-400">
-            v9.14.10 • Corpo da Guarda Prisional • Caldas da Rainha
+            v9.14.11 • Corpo da Guarda Prisional • Caldas da Rainha
           </div>
         </form>
       </div>
@@ -1095,6 +1095,34 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: NOTAS DO ESCALADOR (PC ESCALADOR — NÍVEL 1 / 1a) ==================== -->
+  <div id="escaladorCellNoteModal" class="fixed inset-0 bg-black/75 z-[68] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-amber-500/50 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 id="escNoteModalTitle" class="font-extrabold text-sm sm:text-base text-white truncate">Notas do Escalador</h3>
+          <p id="escNoteModalSubtitle" class="text-[11px] text-amber-300 font-semibold truncate">Visível apenas para o Escalador (Nível 1a)</p>
+        </div>
+        <button id="btnCloseEscNoteModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white shrink-0">✕</button>
+      </div>
+
+      <div id="escNoteModalBody" class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm"></div>
+
+      <div class="px-4 py-3 border-t border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60 shrink-0">
+        <button id="btnEscNoteOpenQuickEdit" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 font-bold text-xs transition">
+          ✏️ Alterar Turno / Troca Normal
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btnCancelEscNote" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">Fechar</button>
+          <button id="btnSaveEscNote" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow transition">
+            💾 Guardar Notas
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL 7: FOLHAS DE TROCAS (PDF / TRANSFERIR / PARTILHAR) ==================== -->
   <div id="swapPdfModal" class="fixed inset-0 bg-black/80 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-4xl rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
@@ -1492,18 +1520,18 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=9.14.10"></script>
-  <script src="./js/shifts-engine.js?v=9.14.10"></script>
-  <script src="./js/auth-notifications.js?v=9.14.10"></script>
-  <script src="./js/drive-sync.js?v=9.14.10"></script>
-  <script src="./js/pdf-exports.js?v=9.14.10"></script>
-  <script src="./js/calendar-views.js?v=9.14.10"></script>
-  <script src="./js/modals-forms.js?v=9.14.10"></script>
-  <script src="./js/mini-calendars.js?v=9.14.10"></script>
-  <script src="./js/turnos-reader.js?v=9.14.10"></script>
-  <script src="./js/hours-engine.js?v=9.14.10"></script>
-  <script src="./js/hours-readonly.js?v=9.14.10"></script>
-  <script src="./js/escalador-pc.js?v=9.14.10"></script>
+  <script src="./js/state.js?v=9.14.11"></script>
+  <script src="./js/shifts-engine.js?v=9.14.11"></script>
+  <script src="./js/auth-notifications.js?v=9.14.11"></script>
+  <script src="./js/drive-sync.js?v=9.14.11"></script>
+  <script src="./js/pdf-exports.js?v=9.14.11"></script>
+  <script src="./js/calendar-views.js?v=9.14.11"></script>
+  <script src="./js/modals-forms.js?v=9.14.11"></script>
+  <script src="./js/mini-calendars.js?v=9.14.11"></script>
+  <script src="./js/turnos-reader.js?v=9.14.11"></script>
+  <script src="./js/hours-engine.js?v=9.14.11"></script>
+  <script src="./js/hours-readonly.js?v=9.14.11"></script>
+  <script src="./js/escalador-pc.js?v=9.14.11"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;
