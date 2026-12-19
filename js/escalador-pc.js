@@ -92,7 +92,8 @@
     ausencia: 'Em Ausência (A)',
     folga: 'De Folga (O)',
     ferias: 'Em Férias (F)',
-    sem_escala: 'Sem escala atribuída'
+    sem_escala: 'Sem escala atribuída',
+    por_validar: 'Por Validar (Escalador)'
   };
 
   function loadPcPref() {
@@ -331,7 +332,8 @@
       ausencia: new Set(),
       folga: new Set(),
       ferias: new Set(),
-      sem_escala: new Set()
+      sem_escala: new Set(),
+      por_validar: new Set()
     };
 
     const normalSwapDatesByEl = new Map();
@@ -339,6 +341,12 @@
 
     swapRules.forEach((rule) => {
       if (!rule || rule.status === 'rejected') return;
+      if (rule.status === 'awaiting_escalador') {
+        const inv = rule.category === 'certas'
+          ? [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => n > 0)
+          : [Number(rule.el1), Number(rule.el2)].filter((n) => n > 0);
+        inv.forEach((id) => sets.por_validar.add(id));
+      }
       if (rule.category === 'certas') {
         if (!rule.startDate || !rule.endDate) return;
         if (rule.endDate < monthStart || rule.startDate > monthEnd) return;
@@ -588,6 +596,71 @@
       }).join('');
     }
 
+    // Secção de validação rápida do Escalador dentro do modal da célula (PC Escalador)
+    const awaitingCellSwaps = (appState.swapRules || []).filter((r) => {
+      if (!r || r.status !== 'awaiting_escalador') return false;
+      const involvesEl = r.category === 'certas'
+        ? [Number(r.elA), Number(r.elB), Number(r.elC)].includes(Number(elId))
+        : (Number(r.el1) === Number(elId) || Number(r.el2) === Number(elId));
+      if (!involvesEl) return false;
+      if (r.category === 'certas') return dateISO >= r.startDate && dateISO <= r.endDate;
+      return r.startDate === dateISO || r.endDate === dateISO;
+    });
+
+    if (awaitingCellSwaps.length > 0 && typeof window.escaladorValidateSwap === 'function') {
+      const valSection = awaitingCellSwaps.map((r) => {
+        const tipo = r.category === 'certas'
+          ? (r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`)
+          : 'Troca Normal';
+        const dates = r.endDate && r.endDate !== r.startDate
+          ? `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`
+          : formatDatePT(r.startDate);
+        return `
+          <div class="bg-amber-950/40 border-2 border-amber-500/60 rounded-2xl p-3 space-y-2 mt-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold text-amber-300 text-xs">⏳ Validação do Escalador • ${tipo}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">${dates}</span>
+            </div>
+            <textarea data-rule-id="${r.id}" rows="1" placeholder="Motivo / observação (opcional)..."
+              class="pc-esc-val-reason w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"></textarea>
+            <div class="flex gap-2">
+              <button type="button" data-rule-id="${r.id}" class="btn-pc-esc-validate flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+                ✓ Validar Troca
+              </button>
+              <button type="button" data-rule-id="${r.id}" class="btn-pc-esc-reject flex-1 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
+                ✕ Recusar Troca
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      body.insertAdjacentHTML('afterbegin', valSection);
+
+      body.querySelectorAll('.btn-pc-esc-validate').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rId = Number(btn.dataset.ruleId);
+          const note = body.querySelector(`.pc-esc-val-reason[data-rule-id="${rId}"]`)?.value || '';
+          if (window.escaladorValidateSwap(rId, note)) {
+            closeEscaladorCellNoteModal();
+            renderEscaladorPcDashboard();
+            if (typeof showToast === 'function') showToast('Troca validada! Os elementos foram notificados na app.');
+          }
+        });
+      });
+
+      body.querySelectorAll('.btn-pc-esc-reject').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rId = Number(btn.dataset.ruleId);
+          const reason = body.querySelector(`.pc-esc-val-reason[data-rule-id="${rId}"]`)?.value || '';
+          if (window.escaladorRejectSwap(rId, reason)) {
+            closeEscaladorCellNoteModal();
+            renderEscaladorPcDashboard();
+            if (typeof showToast === 'function') showToast('Troca recusada e revertida. Os elementos foram notificados na app.');
+          }
+        });
+      });
+    }
+
     modal.classList.remove('hidden');
   }
 
@@ -815,7 +888,8 @@
       { key: 'folga', title: 'Folga O (dia)', count: metrics.sets.folga.size, cls: 'border-emerald-500/60 text-emerald-300' },
       { key: 'ferias', title: 'Férias F (dia)', count: metrics.sets.ferias.size, cls: 'border-amber-400/60 text-amber-200' },
       { key: 'ausencia', title: 'Ausência A (dia)', count: metrics.sets.ausencia.size, cls: 'border-red-500/60 text-red-300' },
-      { key: 'sem_escala', title: 'Sem Escala', count: metrics.sets.sem_escala.size, cls: metrics.sets.sem_escala.size > 0 ? 'border-rose-500 bg-rose-950/50 text-rose-200' : 'border-slate-700 text-slate-400' }
+      { key: 'sem_escala', title: 'Sem Escala', count: metrics.sets.sem_escala.size, cls: metrics.sets.sem_escala.size > 0 ? 'border-rose-500 bg-rose-950/50 text-rose-200' : 'border-slate-700 text-slate-400' },
+      { key: 'por_validar', title: 'Por Validar', count: metrics.sets.por_validar.size, cls: metrics.sets.por_validar.size > 0 ? 'border-amber-400 bg-amber-950/50 text-amber-200' : 'border-slate-700 text-slate-400' }
     ];
 
     const cardsHtml = cards.map((c) => `

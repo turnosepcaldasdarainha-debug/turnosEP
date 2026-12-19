@@ -3,7 +3,7 @@
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
     const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v3.4.0'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
-    let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
+    let swapVisibilityMode = 'all_with_pending'; // Mantido por compatibilidade (trocas pendentes sempre visíveis)
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
     let lastNotifCount = 0;
     let lastAcceptedResponsesSignature = '';
@@ -164,19 +164,11 @@
       if (!rule) return false;
       const status = rule.status || 'approved';
       if (status === 'rejected') return false;
-      if (status === 'approved') return true;
-      if (swapVisibilityMode === 'all_with_pending') {
-        if (isAdmin()) return true;
-        const uid = getCurrentUserId();
-        if (!uid) return false;
-        const participants = getSwapParticipants(rule);
-        return participants.includes(uid);
-      }
-      return false;
+      return status === 'approved' || status === 'pending' || status === 'awaiting_escalador';
     }
 
     function isSwapRulePending(rule) {
-      return Boolean(rule && rule.status === 'pending');
+      return Boolean(rule && (rule.status === 'pending' || rule.status === 'awaiting_escalador'));
     }
 
     function getSwapParticipants(rule) {
@@ -411,6 +403,91 @@
         return pendingFor.includes(uid);
       });
     }
+
+
+    function getSwapsAwaitingEscalador() {
+      if (!isAdmin()) return [];
+      return (appState.swapRules || []).filter((r) => r && r.status === 'awaiting_escalador');
+    }
+
+    function getEscaladorDecisionNotificationsForMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return (appState.swapRules || []).filter((r) => {
+        if (!r || !Array.isArray(r.escaladorDecisionNotifications)) return false;
+        return r.escaladorDecisionNotifications.some(
+          (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
+        );
+      });
+    }
+
+    function addEscaladorDecisionNotifications(rule, decision, reason = '') {
+      if (!rule) return;
+      const parts = getSwapParticipants(rule);
+      if (!Array.isArray(rule.escaladorDecisionNotifications)) {
+        rule.escaladorDecisionNotifications = [];
+      }
+      const nowISO = new Date().toISOString();
+      parts.forEach((pid) => {
+        rule.escaladorDecisionNotifications.push({
+          id: Date.now() + Math.floor(Math.random() * 10000) + Number(pid),
+          recipientId: Number(pid),
+          decision, // 'approved' | 'rejected'
+          reason: String(reason || '').trim(),
+          decidedById: Number(getCurrentUserId() || 0),
+          startDate: rule.startDate || '',
+          endDate: rule.endDate || '',
+          createdAt: nowISO,
+          dismissed: false
+        });
+      });
+    }
+
+    function escaladorValidateSwap(ruleId, note = '') {
+      if (!isAdmin()) return false;
+      const rule = (appState.swapRules || []).find((r) => Number(r.id) === Number(ruleId));
+      if (!rule) return false;
+
+      rule.status = 'approved';
+      rule.validatedBy = Number(getCurrentUserId() || 0);
+      rule.validatedAt = new Date().toISOString();
+      if (String(note || '').trim()) {
+        rule.escaladorNote = String(note).trim();
+      }
+      addEscaladorDecisionNotifications(rule, 'approved', note);
+
+      saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+      updateNotificationsBadge(false);
+      if (typeof renderActiveView === 'function') renderActiveView();
+      return true;
+    }
+
+    function escaladorRejectSwap(ruleId, reason = '') {
+      if (!isAdmin()) return false;
+      const rule = (appState.swapRules || []).find((r) => Number(r.id) === Number(ruleId));
+      if (!rule) return false;
+
+      const cleanReason = String(reason || '').trim();
+      rule.status = 'rejected';
+      rule.rejectedByEscalador = {
+        id: Number(getCurrentUserId() || 0),
+        reason: cleanReason,
+        at: new Date().toISOString()
+      };
+      addEscaladorDecisionNotifications(rule, 'rejected', cleanReason);
+
+      saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+      updateNotificationsBadge(false);
+      if (typeof renderActiveView === 'function') renderActiveView();
+      return true;
+    }
+
+    window.getSwapsAwaitingEscalador = getSwapsAwaitingEscalador;
+    window.getEscaladorDecisionNotificationsForMe = getEscaladorDecisionNotificationsForMe;
+    window.escaladorValidateSwap = escaladorValidateSwap;
+    window.escaladorRejectSwap = escaladorRejectSwap;
 
     function loadSession() {
       try {
@@ -1158,7 +1235,9 @@
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
       const rejectedForMe = getRejectedSwapNotificationsForMe();
-      const count = cancelReqsForMe.length + awaitingMe.length + certasAcceptances.length + finalizedForMe.length + rejectedForMe.length;
+      const awaitingEscalador = getSwapsAwaitingEscalador();
+      const escaladorDecisionsForMe = getEscaladorDecisionNotificationsForMe();
+      const count = cancelReqsForMe.length + awaitingMe.length + certasAcceptances.length + finalizedForMe.length + rejectedForMe.length + awaitingEscalador.length + escaladorDecisionsForMe.length;
       const badge = document.getElementById('notifBadgeCount');
       const bellIcon = document.getElementById('notifBellIcon');
       const bellBtn = document.getElementById('btnOpenNotifications');
@@ -1227,7 +1306,9 @@
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
       const rejectedForMe = getRejectedSwapNotificationsForMe();
-      if (cancelReqsForMe.length > 0 || awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0 || rejectedForMe.length > 0) {
+      const awaitingEscalador = getSwapsAwaitingEscalador();
+      const escaladorDecisionsForMe = getEscaladorDecisionNotificationsForMe();
+      if (cancelReqsForMe.length > 0 || awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0 || rejectedForMe.length > 0 || awaitingEscalador.length > 0 || escaladorDecisionsForMe.length > 0) {
         autoOpenedNotifModalForUser = uid;
         openNotificationsModal();
       }
@@ -1284,9 +1365,7 @@
       document.querySelectorAll('[data-nav="notifications-history"]').forEach((btn) => {
         btn.classList.toggle('hidden', guest);
       });
-      const swapFilterWrap = document.getElementById('btnSwapFilterApproved')?.parentElement;
-      if (swapFilterWrap) swapFilterWrap.classList.toggle('hidden', guest);
-      if (guest) swapVisibilityMode = 'approved';
+      // Botões Autoriz. / + Pend. removidos — trocas pendentes permanecem sempre visíveis com auréola e ⏳
 
       // Controlo de acesso a outros elementos no cabeçalho para Nível 3
       const guestPrefId = guest && currentUser.preferredElementId ? Number(currentUser.preferredElementId) : null;
@@ -2006,6 +2085,8 @@
       const certasAcceptancesForMe = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
       const rejectedForMe = getRejectedSwapNotificationsForMe();
+      const awaitingEscalador = getSwapsAwaitingEscalador();
+      const escaladorDecisionsForMe = getEscaladorDecisionNotificationsForMe();
       const canShowBrowserPermBtn = Boolean(
         typeof window !== 'undefined' &&
         'Notification' in window &&
@@ -2024,9 +2105,65 @@
         `;
       }
 
-      if (cancelReqsForMe.length === 0 && rejectedForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
+      if (cancelReqsForMe.length === 0 && rejectedForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0 && awaitingEscalador.length === 0 && escaladorDecisionsForMe.length === 0) {
         html += `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
       } else {
+        if (awaitingEscalador.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">A aguardar validação do Escalador (${awaitingEscalador.length})</h4>`;
+          awaitingEscalador.forEach((r) => {
+            const info = describeRule(r);
+            html += `
+              <div class="bg-amber-950/35 border-2 border-amber-500/60 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold text-amber-300 text-xs">${info.tipo}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">⏳ Aceite pelos elementos</span>
+                </div>
+                <div class="text-xs text-white font-semibold">${info.resumo}</div>
+                <div class="text-[11px] text-slate-300">${info.datas}</div>
+                <textarea data-id="${r.id}" rows="1" placeholder="Motivo / observação (opcional)..."
+                  class="escalador-decision-reason w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white"></textarea>
+                <div class="flex gap-2">
+                  <button type="button" data-id="${r.id}" class="btn-escalador-validate flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+                    ✓ Validar Troca
+                  </button>
+                  <button type="button" data-id="${r.id}" class="btn-escalador-reject flex-1 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
+                    ✕ Recusar Troca
+                  </button>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        if (escaladorDecisionsForMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Decisão do Escalador (${escaladorDecisionsForMe.length})</h4>`;
+          escaladorDecisionsForMe.forEach((r) => {
+            const info = describeRule(r);
+            const activeDec = (r.escaladorDecisionNotifications || []).filter(
+              (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
+            );
+            activeDec.forEach((n) => {
+              const ok = n.decision === 'approved';
+              html += `
+                <div class="${ok ? 'bg-emerald-950/45 border-emerald-500/60' : 'bg-rose-950/45 border-rose-500/60'} border-2 rounded-2xl p-3 space-y-2">
+                  <div class="font-extrabold text-xs ${ok ? 'text-emerald-300' : 'text-rose-300'}">
+                    ${ok ? '✅ Troca Validada pelo Escalador' : '❌ Troca Recusada pelo Escalador'} • ${info.tipo}
+                  </div>
+                  <div class="text-xs text-slate-200">${info.datas} — ${info.resumo}</div>
+                  ${n.reason ? `<div class="text-[11px] text-slate-200 bg-slate-900/70 border border-slate-700 rounded-xl px-2.5 py-1.5"><strong>Observação:</strong> ${n.reason}</div>` : ''}
+                  <button type="button" data-id="${r.id}" data-dec-id="${n.id}" class="btn-dismiss-esc-decision w-full py-1.5 rounded-xl ${ok ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'} text-white font-extrabold text-xs transition">
+                    ✓ Tomar Conhecimento
+                  </button>
+                </div>
+              `;
+            });
+          });
+          html += `</div>`;
+        }
+
         if (cancelReqsForMe.length > 0) {
           html += `<div class="space-y-2">
             <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">Pedidos de Anulação de Troca — Reverte Escala (${cancelReqsForMe.length})</h4>`;
@@ -2456,6 +2593,47 @@
 
       body.innerHTML = html;
 
+      body.querySelectorAll('.btn-escalador-validate').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const note = body.querySelector(`.escalador-decision-reason[data-id="${id}"]`)?.value || '';
+          if (escaladorValidateSwap(id, note)) {
+            openNotificationsModal();
+            showToast('Troca validada! Os elementos foram notificados na app.');
+          }
+        });
+      });
+
+      body.querySelectorAll('.btn-escalador-reject').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const reason = body.querySelector(`.escalador-decision-reason[data-id="${id}"]`)?.value || '';
+          if (escaladorRejectSwap(id, reason)) {
+            openNotificationsModal();
+            showToast('Troca recusada e revertida. Os elementos foram notificados na app.');
+          }
+        });
+      });
+
+      body.querySelectorAll('.btn-dismiss-esc-decision').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const decId = String(btn.dataset.decId || '');
+          const rule = (appState.swapRules || []).find((r) => Number(r.id) === ruleId);
+          if (rule && Array.isArray(rule.escaladorDecisionNotifications)) {
+            rule.escaladorDecisionNotifications.forEach((n) => {
+              if (n && Number(n.recipientId) === Number(uid) && String(n.id) === decId) {
+                n.dismissed = true;
+              }
+            });
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          }
+          updateNotificationsBadge(false);
+          openNotificationsModal();
+        });
+      });
+
       body.querySelectorAll('.btn-agree-cancel-swap').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = Number(btn.dataset.id);
@@ -2841,7 +3019,7 @@
             rule.shiftCode2 = finalShiftCode2;
           }
           rule.approvals = { [Number(rule.el1)]: true, [chosenCandId]: true };
-          rule.status = 'approved';
+          rule.status = 'awaiting_escalador';
           rule.finalConfirmationNotification = {
             recipientId: chosenCandId,
             requesterId: Number(rule.el1),
@@ -2968,7 +3146,7 @@
             rule.targetIds = [uid];
             rule.isBroadcast = false;
             rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
-            rule.status = 'approved';
+            rule.status = 'awaiting_escalador';
             saveState();
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
             if (requesterTargetId > 0) {
@@ -3012,8 +3190,9 @@
           }
 
           if (allApproved) {
-            rule.status = 'approved';
+            rule.status = 'awaiting_escalador';
             if (rule.category === 'certas') {
+              const requesterId = Number(rule.requestedBy || rule.elA || 0);
               const recipientsWithEmail = parts.filter((pid) => Number(pid) !== requesterId && elementHasEmail(pid));
               rule.certasFinalNotifications = recipientsWithEmail.length > 0
                 ? parts.filter((pid) => elementHasEmail(pid)).map((pid) => ({

@@ -1295,7 +1295,7 @@
  showToast(skipNotif
  ? 'Troca Normal aplicada e autorizada automaticamente (sem notificação)!'
  : (normStatus === 'pending'
- ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
+ ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento.'
  : (!elementHasEmail(el2) && !isAdmin()
  ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
  : 'Troca Normal aplicada no calendário!')));
@@ -4875,7 +4875,7 @@
  showToast(skipNotif
  ? 'Troca Normal aplicada e autorizada automaticamente (sem notificação)!'
  : (normStatus === 'pending'
- ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
+ ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento.'
  : (!elementHasEmail(el2) && !isAdmin()
  ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
  : 'Troca Normal aplicada (prioritária sobre escala e trocas certas)!')));
@@ -6359,27 +6359,6 @@
  document.getElementById('notificationsModal').classList.add('hidden');
  });
 
- document.getElementById('btnSwapFilterApproved')?.addEventListener('click', () => {
- swapVisibilityMode = 'approved';
- syncSwapVisibilityFilterUI();
- renderActiveView();
- showToast('A mostrar apenas trocas autorizadas por todos.');
- });
- document.getElementById('btnSwapFilterPending')?.addEventListener('click', () => {
- swapVisibilityMode = 'all_with_pending';
- syncSwapVisibilityFilterUI();
- const firstPendingDate = typeof getFirstPendingSwapDateForCurrentUser === 'function'
- ? getFirstPendingSwapDateForCurrentUser()
- : null;
- if (firstPendingDate && typeof jumpCalendarToSwapDate === 'function') {
- const dtObj = parseDateISO(firstPendingDate);
- jumpCalendarToSwapDate(firstPendingDate, true);
- showToast(`A mostrar trocas pendentes (⏳) — ${MONTH_NAMES[dtObj.getMonth()]} ${dtObj.getFullYear()} (${formatDatePT(firstPendingDate)}).`);
- } else {
- renderActiveView();
- showToast('A mostrar trocas autorizadas e trocas por autorizar (⏳).');
- }
- });
 
  advanceRollingSchedulesToToday(false);
  checkLoginOnStartup();
