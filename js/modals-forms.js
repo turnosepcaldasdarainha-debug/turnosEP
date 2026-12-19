@@ -5756,7 +5756,11 @@
  appState.focusedDate = todayISO;
  window.__turnosEpProgrammaticScrollUntil = Date.now() + 450;
  saveState(false, true);
+ if (typeof isEscaladorPcActive === 'function' && isEscaladorPcActive() && typeof window.focusEscaladorPcToday === 'function') {
+ window.focusEscaladorPcToday();
+ } else {
  renderActiveView();
+ }
  closeDrawer();
  };
  document.getElementById('btnToday').addEventListener('click', jumpToToday);

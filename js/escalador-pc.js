@@ -888,8 +888,7 @@
       { key: 'folga', title: 'Folga O (dia)', count: metrics.sets.folga.size, cls: 'border-emerald-500/60 text-emerald-300' },
       { key: 'ferias', title: 'Férias F (dia)', count: metrics.sets.ferias.size, cls: 'border-amber-400/60 text-amber-200' },
       { key: 'ausencia', title: 'Ausência A (dia)', count: metrics.sets.ausencia.size, cls: 'border-red-500/60 text-red-300' },
-      { key: 'sem_escala', title: 'Sem Escala', count: metrics.sets.sem_escala.size, cls: metrics.sets.sem_escala.size > 0 ? 'border-rose-500 bg-rose-950/50 text-rose-200' : 'border-slate-700 text-slate-400' },
-      { key: 'por_validar', title: 'Por Validar', count: metrics.sets.por_validar.size, cls: metrics.sets.por_validar.size > 0 ? 'border-amber-400 bg-amber-950/50 text-amber-200' : 'border-slate-700 text-slate-400' }
+      { key: 'sem_escala', title: 'Sem Escala', count: metrics.sets.sem_escala.size, cls: metrics.sets.sem_escala.size > 0 ? 'border-rose-500 bg-rose-950/50 text-rose-200' : 'border-slate-700 text-slate-400' }
     ];
 
     const cardsHtml = cards.map((c) => `
@@ -1036,25 +1035,32 @@
     }).join('') : '';
 
     container.innerHTML = `
-      <div class="p-3 space-y-3 max-w-[1920px] mx-auto pb-16">
-        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold">
-              🖥️ Vista PC Escalador • Todos
+      <div class="p-2 space-y-1.5 max-w-[1920px] mx-auto pb-10">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold whitespace-nowrap">
+              🖥️ Vista PC Escalador
             </span>
-            <button type="button" id="btnPcPrevMonth" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">◀</button>
-            <span class="text-sm font-extrabold text-white min-w-[130px] text-center">${MONTH_NAMES[pcMonth]} ${pcYear}</span>
-            <button type="button" id="btnPcNextMonth" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">▶</button>
-            <span class="text-xs text-slate-300 ml-1">Dia em foco: <strong class="text-sky-300">${formatDatePT(pcFocusDate)}</strong></span>
+            <button type="button" id="btnPcPrevMonth" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">◀</button>
+            <span class="text-xs sm:text-sm font-extrabold text-white min-w-[116px] text-center whitespace-nowrap">${MONTH_NAMES[pcMonth]} ${pcYear}</span>
+            <button type="button" id="btnPcNextMonth" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">▶</button>
+            <span class="text-[11px] text-slate-300 whitespace-nowrap ml-0.5">Dia em foco: <strong class="text-sky-300">${formatDatePT(pcFocusDate)}</strong></span>
+            <button type="button" data-pc-filter="por_validar" id="btnPcTopPorValidar"
+              class="pc-filter-card ml-1 px-2.5 py-1 rounded-lg border text-xs font-extrabold transition whitespace-nowrap flex items-center gap-1 ${metrics.sets.por_validar.size > 0
+                ? 'border-amber-400 bg-amber-500/25 hover:bg-amber-500/35 text-amber-200'
+                : 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300'} ${pcActiveFilter === 'por_validar' ? 'ring-2 ring-sky-400' : ''}">
+              <span>⏳ Por Validar</span>
+              <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black ${metrics.sets.por_validar.size > 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200'}">${metrics.sets.por_validar.size}</span>
+            </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
             <input id="pcEscaladorSearch" type="text" value="${escapeHtml(pcSearchQuery)}" placeholder="🔎 Procurar nome, nr. escala ou sector..."
-              class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white w-56 focus:outline-none focus:border-sky-400" />
-            <button type="button" id="btnPcToggleStats" class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${pcShowStats ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">
+              class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1 text-xs text-white w-48 xl:w-56 focus:outline-none focus:border-sky-400" />
+            <button type="button" id="btnPcToggleStats" class="px-2.5 py-1 rounded-xl border text-xs font-bold transition whitespace-nowrap ${pcShowStats ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">
               📊 ${pcShowStats ? 'Ocultar Estatística' : 'Ver Estatística'}
             </button>
-            <button type="button" id="btnPcExportCsv" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">
+            <button type="button" id="btnPcExportCsv" class="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition whitespace-nowrap">
               ⬇️ Exportar CSV
             </button>
           </div>
@@ -1079,7 +1085,7 @@
           <span>Clique: Notas privadas (Nível 1a) &amp; Trocas • Segure: Alterar turno / Troca Normal</span>
         </div>
 
-        <div class="bg-slate-950 border border-slate-700 rounded-2xl overflow-auto max-h-[60vh] shadow-xl">
+        <div id="pcMatrixScrollWrap" class="bg-slate-950 border border-slate-700 rounded-2xl overflow-auto max-h-[64vh] shadow-xl">
           <table class="pc-matrix-table border-collapse w-full">
             <thead>
               <tr>
@@ -1215,7 +1221,8 @@
 
     container.querySelectorAll('.pc-filter-card').forEach((btn) => {
       btn.addEventListener('click', () => {
-        pcActiveFilter = btn.dataset.pcFilter || 'all';
+        const picked = btn.dataset.pcFilter || 'all';
+        pcActiveFilter = (picked === 'por_validar' && pcActiveFilter === 'por_validar') ? 'all' : picked;
         renderEscaladorPcDashboard();
       });
     });
@@ -1233,6 +1240,24 @@
 
     container.querySelectorAll('.pc-matrix-cell').forEach((td) => {
       bindPcMatrixCellGestures(td);
+    });
+
+    // Garante que ao abrir o PC Escalador (ou clicar em "Hoje") mostra a parte de cima primeiro
+    // e centra horizontalmente a coluna do dia em foco no meio do monitor.
+    requestAnimationFrame(() => {
+      const outerScroll = document.getElementById('calendarScrollContainer');
+      if (outerScroll) {
+        outerScroll.scrollTop = 0;
+      }
+      const matrixWrap = document.getElementById('pcMatrixScrollWrap');
+      const focusTh = matrixWrap && matrixWrap.querySelector(`.pc-day-th[data-focus-date="${pcFocusDate}"]`);
+      if (matrixWrap && focusTh) {
+        const targetScrollLeft = Math.max(
+          0,
+          focusTh.offsetLeft - (matrixWrap.clientWidth / 2) + (focusTh.offsetWidth / 2)
+        );
+        matrixWrap.scrollLeft = targetScrollLeft;
+      }
     });
   }
 
@@ -1273,6 +1298,19 @@
   window.renderEscaladorPcDashboard = renderEscaladorPcDashboard;
   window.openEscaladorCellNoteModal = openEscaladorCellNoteModal;
   window.getEscalaDiariaObservacoesForDate = getEscalaDiariaObservacoesForDate;
+  window.focusEscaladorPcToday = function () {
+    const todayISO = formatDateISO(new Date());
+    const dt = parseDateISO(todayISO);
+    pcYear = dt.getFullYear();
+    pcMonth = dt.getMonth();
+    pcFocusDate = todayISO;
+    if (typeof appState === 'object' && appState) {
+      appState.focusedDate = todayISO;
+    }
+    if (isEscaladorPcActive()) {
+      renderEscaladorPcDashboard();
+    }
+  };
   window.getEscaladorPcFocusDate = function () {
     return pcFocusDate || `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
   };
