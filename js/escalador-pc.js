@@ -1,4 +1,4 @@
-/* Turnos EP — v9.14.12 — Modo Todos (PC Escalador) com Notas Privadas do Escalador (Nível 1a),
+/* Turnos EP — v9.14.13 — Modo Todos (PC Escalador) com Notas Privadas do Escalador (Nível 1a),
    envio opcional para "Observações:" da Escala Diária (Escala EP), detalhe de Trocas (clique simples)
    e edição/troca rápida (clique prolongado). */
 (function () {
@@ -278,7 +278,9 @@
       ? getDayItemsForElement(elId, focusDateISO)
       : [];
     if (!items || items.length === 0) return 99;
-    const codes = items.map((it) => String((it && it.code) || '').trim().toUpperCase());
+    const codes = items
+      .filter((it) => it && !it.isCededNormalCard)
+      .map((it) => String(it.code || '').trim().toUpperCase());
     if (codes.includes('T0')) return 0;
     if (codes.includes('T1')) return 1;
     if (codes.includes('T2')) return 2;
@@ -390,19 +392,30 @@
         }
         hasAnyShiftInMonth = true;
         let countedSwapDay = false;
+        const effectiveDayItems = items.filter((it) => it && !it.isCededNormalCard);
+        const dayHasWorkShift = effectiveDayItems.some((it) => {
+          const c = String(it.code || '').trim().toUpperCase();
+          return c === 'T0' || c === 'T1' || c === 'T2' || c === 'T3' || c === 'DIURNO' || c === 'DIA';
+        });
+
         items.forEach((it) => {
           if (!it) return;
           if (!countedSwapDay && (it.swapped || it.swapFolga || it.isNormalSwap || it.isCededNormalCard)) {
             stat.TROCAS++;
             countedSwapDay = true;
           }
+          // Ignora cartões de turno cedido a outro colega na contabilização de turnos efetuados
+          if (it.isCededNormalCard) return;
+
           const c = String(it.code || '').trim().toUpperCase();
           if (c === 'T0') stat.T0++;
           else if (c === 'T1') stat.T1++;
           else if (c === 'T2') stat.T2++;
           else if (c === 'T3') stat.T3++;
           else if (c === 'DIURNO' || c === 'DIA') stat.DIURNO++;
-          else if (c === 'O' || c === 'O +SE' || c === 'FOLGA') stat.O++;
+          else if (c === 'O' || c === 'O +SE' || c === 'FOLGA') {
+            if (!dayHasWorkShift) stat.O++;
+          }
           else if (c === 'F' || c === 'FÉRIAS' || c === 'FERIAS') stat.F++;
           else if (c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA') stat.A++;
           else stat.OUTROS++;
@@ -421,10 +434,18 @@
       const focusItems = typeof getDayItemsForElement === 'function'
         ? getDayItemsForElement(elId, focusDateISO)
         : [];
-      const focusCodes = (focusItems || []).map((it) => String((it && it.code) || '').trim().toUpperCase());
+      const effectiveFocusItems = (focusItems || []).filter((it) => it && !it.isCededNormalCard);
+      const focusCodes = effectiveFocusItems.map((it) => String(it.code || '').trim().toUpperCase());
+      const hasFocusWorkShift = focusCodes.some((c) =>
+        c === 'T0' || c === 'T1' || c === 'T2' || c === 'T3' || c === 'DIURNO' || c === 'DIA'
+      );
+      const hasFocusFolga = !hasFocusWorkShift && focusCodes.some((c) =>
+        c === 'O' || c === 'O +SE' || c === 'FOLGA'
+      );
+
       if (focusCodes.some((c) => c === 'DIURNO' || c === 'DIA')) sets.diurno.add(elId);
       if (focusCodes.some((c) => c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA')) sets.ausencia.add(elId);
-      if (focusCodes.some((c) => c === 'O' || c === 'O +SE' || c === 'FOLGA')) sets.folga.add(elId);
+      if (hasFocusFolga) sets.folga.add(elId);
       if (focusCodes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) sets.ferias.add(elId);
 
       const sec = getSectorTotalBucket(el);
@@ -439,7 +460,7 @@
         if (focusCodes.includes('T2')) stSec.T2++;
         if (focusCodes.includes('T3')) stSec.T3++;
         if (focusCodes.some((c) => c === 'DIURNO' || c === 'DIA')) stSec.DIURNO++;
-        if (focusCodes.some((c) => c === 'O' || c === 'O +SE' || c === 'FOLGA')) stSec.O++;
+        if (hasFocusFolga) stSec.O++;
         if (focusCodes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) stSec.F++;
         if (focusCodes.some((c) => c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA')) stSec.A++;
       }
