@@ -5554,6 +5554,9 @@
  const scrollContainer = document.getElementById('calendarScrollContainer');
 
  function updateFocusedDateFromScroll() {
+ if (Date.now() < (window.__turnosEpProgrammaticScrollUntil || 0)) {
+ return;
+ }
  const containerRect = scrollContainer.getBoundingClientRect();
  const anchorY = containerRect.top + 36;
 
@@ -5683,24 +5686,20 @@
  renderActiveView();
  });
 
- document.getElementById('btnModeIndividual').addEventListener('click', () => {
- appState.displayMode = 'individual';
+ const applyDisplayMode = (mode) => {
+ const lockedDate = /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate || '')
+ ? appState.focusedDate
+ : formatDateISO(new Date());
+ appState.focusedDate = lockedDate;
+ appState.displayMode = mode;
+ window.__turnosEpProgrammaticScrollUntil = Date.now() + 450;
  saveState(false, true);
  syncControlsUI();
  renderActiveView();
- });
- document.getElementById('btnModeElTrocas').addEventListener('click', () => {
- appState.displayMode = 'el_trocas';
- saveState(false, true);
- syncControlsUI();
- renderActiveView();
- });
- document.getElementById('btnModeAll').addEventListener('click', () => {
- appState.displayMode = 'all';
- saveState(false, true);
- syncControlsUI();
- renderActiveView();
- });
+ };
+ document.getElementById('btnModeIndividual').addEventListener('click', () => applyDisplayMode('individual'));
+ document.getElementById('btnModeElTrocas').addEventListener('click', () => applyDisplayMode('el_trocas'));
+ document.getElementById('btnModeAll').addEventListener('click', () => applyDisplayMode('all'));
 
  document.getElementById('btnViewMonth').addEventListener('click', () => {
  updateFocusedDateFromScroll();
@@ -5725,7 +5724,9 @@
  });
 
  const jumpToToday = () => {
- appState.focusedDate = formatDateISO(new Date());
+ const todayISO = formatDateISO(new Date());
+ appState.focusedDate = todayISO;
+ window.__turnosEpProgrammaticScrollUntil = Date.now() + 450;
  saveState(false, true);
  renderActiveView();
  closeDrawer();

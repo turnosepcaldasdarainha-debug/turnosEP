@@ -439,12 +439,26 @@
       }
     }
 
-    function scrollToMonth(year, monthIndex, behavior = 'smooth') {
+    function setProgrammaticScrollGuard(ms = 450) {
+      window.__turnosEpProgrammaticScrollUntil = Date.now() + ms;
+    }
+    window.setProgrammaticScrollGuard = setProgrammaticScrollGuard;
+
+    function scrollToMonth(year, monthIndex, behavior = 'auto') {
+      const scrollEl = document.getElementById('calendarScrollContainer');
       const container = document.getElementById('monthContinuousView');
-      const target = container.querySelector(`.month-block[data-year="${year}"][data-month="${monthIndex}"]`);
-      if (target) {
+      const target = container && container.querySelector(`.month-block[data-year="${year}"][data-month="${monthIndex}"]`);
+      if (!scrollEl || !target) return;
+
+      setProgrammaticScrollGuard(450);
+      const top = Math.max(0, target.offsetTop - container.offsetTop);
+
+      if (behavior === 'smooth') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        scrollEl.scrollTop = top;
         requestAnimationFrame(() => {
-          target.scrollIntoView({ behavior, block: 'start' });
+          scrollEl.scrollTop = top;
         });
       }
     }
@@ -641,8 +655,16 @@
         container.appendChild(buildWeekBlock(mon));
       }
 
+      const scrollEl = document.getElementById('calendarScrollContainer');
       const target = container.querySelector(`.week-block[data-monday="${centerMonday}"]`);
-      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      if (target && scrollEl) {
+        setProgrammaticScrollGuard(450);
+        const top = Math.max(0, target.offsetTop - container.offsetTop);
+        scrollEl.scrollTop = top;
+        requestAnimationFrame(() => {
+          scrollEl.scrollTop = top;
+        });
+      }
     }
 
     function prependEarlierWeeks(count = 2) {
@@ -863,8 +885,16 @@
         container.appendChild(buildDayBlock(dISO));
       }
 
+      const scrollEl = document.getElementById('calendarScrollContainer');
       const target = container.querySelector(`.day-block[data-date="${centerDateISO}"]`);
-      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      if (target && scrollEl) {
+        setProgrammaticScrollGuard(450);
+        const top = Math.max(0, target.offsetTop - container.offsetTop);
+        scrollEl.scrollTop = top;
+        requestAnimationFrame(() => {
+          scrollEl.scrollTop = top;
+        });
+      }
     }
 
     function prependEarlierDays(count = 7) {

@@ -806,8 +806,10 @@
               ? normalizeAppState(finalStateToApply)
               : finalStateToApply;
 
-            if (forceApply && currentLocal) {
-              normalized.focusedDate = currentLocal.focusedDate || formatDateISO(new Date());
+            if (currentLocal && /^\d{4}-\d{2}-\d{2}$/.test(currentLocal.focusedDate || '')) {
+              normalized.focusedDate = currentLocal.focusedDate;
+            } else if (forceApply && currentLocal) {
+              normalized.focusedDate = formatDateISO(new Date());
               if (currentLocal.userPrefs) {
                 normalized.userPrefs = cfg.pendingPush
                   ? { ...(normalized.userPrefs || {}), ...(currentLocal.userPrefs || {}) }
