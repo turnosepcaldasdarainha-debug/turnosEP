@@ -9,6 +9,19 @@
  let swapsFilterElementId = null;
  /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
+ function getExistingEscaladorQuickNote(dateISO, elId) {
+ const store = (appState && appState.escaladorNotes && typeof appState.escaladorNotes === 'object')
+ ? appState.escaladorNotes
+ : {};
+ const prefix = `${dateISO}|${Number(elId)}|`;
+ const matchKey = Object.keys(store).find((k) => k.startsWith(prefix) && store[k] && String(store[k].text || '').trim());
+ if (!matchKey) return { text: '', sendToEscalaDiaria: false };
+ return {
+ text: String(store[matchKey].text || ''),
+ sendToEscalaDiaria: Boolean(store[matchKey].sendToEscalaDiaria)
+ };
+ }
+
  function getEscaladorQuickEditNoteKey(dateISO, elId, code) {
  const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dateISO) : [];
  const idx = Math.max(0, items.findIndex((it) => String((it && it.code) || '').toUpperCase() === String(code || '').toUpperCase()));
@@ -41,6 +54,14 @@
  updatedAt: new Date().toISOString()
  };
  return true;
+ }
+
+ function escapeHtml(str) {
+ return String(str || '')
+ .replace(/&/g, '&amp;')
+ .replace(/</g, '&lt;')
+ .replace(/>/g, '&gt;')
+ .replace(/"/g, '&quot;');
  }
 
  function openQuickShiftEditModal(dateISO) {
@@ -295,10 +316,10 @@
  <span class="text-[10px] text-slate-400">Privada (Nível 1a)</span>
  </div>
  <textarea id="qeEscNoteInput" rows="2" placeholder="Opcional: nota para o turno que vai inserir ou acrescentar..."
- class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"></textarea>
+ class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(getExistingEscaladorQuickNote(dateISO, elId).text)}</textarea>
  <div class="flex flex-wrap items-center justify-between gap-2">
  <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200">
- <input id="qeEscSendToDiariaChk" type="checkbox" class="w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" />
+ <input id="qeEscSendToDiariaChk" type="checkbox" ${getExistingEscaladorQuickNote(dateISO, elId).sendToEscalaDiaria ? 'checked' : ''} class="w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" />
  <span>Incluir nas <strong>"Observações"</strong> da <strong>Escala Diária</strong> (Escala EP)</span>
  </label>
  <button id="btnQeSaveEscNoteOnly" type="button"
@@ -421,9 +442,6 @@
 
  const totalCustomCount = updatedList.filter((it) => it.code === code).length;
  saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
- if (!alreadyExists) {
- saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
- }
  appState.manualOverrides[manualKey] = updatedList;
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') {
