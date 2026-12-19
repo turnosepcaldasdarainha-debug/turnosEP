@@ -968,13 +968,15 @@
  return swappedCodes.includes('T0');
  });
 
+ const t0Sig = getCustomShiftSigla('T0');
+ const hasPreservedCardsToday = items.some((it) => it.isCededNormalCard || (it.swapFolga && it.isNormalSwap));
+
  if (nextAutoT1Items.length > 0) {
  if (useComputedToday) {
- items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga));
+ items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga) || Boolean(it.isCededNormalCard));
  }
  nextAutoT1Items.forEach((t1It) => {
  const baseNote = t1It.note ? `${t1It.note} • ` : '';
- const t0Sig = getCustomShiftSigla('T0');
  items.push({
  ...t1It,
  isShiftedT1: true,
@@ -984,10 +986,9 @@
  }
 
  if (nextShiftedT0CededCards.length > 0 && useComputedToday) {
- items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga));
+ items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga) || Boolean(it.isCededNormalCard));
  nextShiftedT0CededCards.forEach((cCard) => {
  const baseNote = cCard.note ? `${cCard.note} • ` : '';
- const t0Sig = getCustomShiftSigla('T0');
  items.push({
  ...cCard,
  isShiftedT1: true,
@@ -995,26 +996,26 @@
  });
  });
  } else if (nextShiftedT0SwapFolgaItems.length > 0 && useComputedToday) {
- const sf = nextShiftedT0SwapFolgaItems[0];
- const baseNote = sf.note ? `${sf.note} • ` : '';
- const t0Sig = getCustomShiftSigla('T0');
  const hasWorkToday = items.some((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard);
- if (!hasWorkToday) {
+ nextShiftedT0SwapFolgaItems.forEach((sf) => {
+ const baseNote = sf.note ? `${sf.note} • ` : '';
+ const otherCodes = parseShiftCodesList(sf.swappedShiftCode || '').filter((c) => c !== 'T0');
+ if (!hasWorkToday && !hasPreservedCardsToday && otherCodes.length === 0) {
  items = [{
  ...sf,
  isShiftedT1Folga: true,
  note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
  }];
  } else {
- items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga));
+ items = items.filter((it) => it.code !== 'O' || Boolean(it.swapFolga) || Boolean(it.isCededNormalCard));
  items.push({
  code: 'T0',
  swapped: false,
  swapFolga: false,
  isNormalSwap: true,
  isCededNormalCard: true,
- cededShiftCode: 'T0',
- cededSigla: t0Sig,
+ cededShiftCode: otherCodes.length > 0 ? `${otherCodes.join('+')}+T0` : 'T0',
+ cededSigla: otherCodes.length > 0 ? `${otherCodes.map((c) => getCustomShiftSigla(c)).join('+')}+${t0Sig}` : t0Sig,
  doerEl: sf.doerEl,
  ownerEl: sf.ownerEl,
  pending: Boolean(sf.pending),
@@ -1022,11 +1023,11 @@
  note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
  });
  }
+ });
  } else if (hadAutoT1RemovedToday && items.length === 0) {
  if (shiftedT0ReplacementFolga) {
  items = [shiftedT0ReplacementFolga];
  } else {
- const t0Sig = getCustomShiftSigla('T0');
  items = [{ code: 'O', swapped: false, note: `${t0Sig} antecipado para o dia anterior (${t0Sig}-1)` }];
  }
  }
