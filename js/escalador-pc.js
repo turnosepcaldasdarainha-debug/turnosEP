@@ -1,4 +1,6 @@
-/* Turnos EP — v9.14.10 — Modo Todos (PC Escalador) para Nível 1 e Nível 1a */
+/* Turnos EP — v9.14.11 — Modo Todos (PC Escalador) com Notas Privadas do Escalador (Nível 1a),
+   envio opcional para "Observações:" da Escala Diária (Escala EP), detalhe de Trocas (clique simples)
+   e edição/troca rápida (clique prolongado). */
 (function () {
   'use strict';
 
@@ -11,6 +13,10 @@
   let pcSearchQuery = '';
   let pcShowStats = false;
   let pcSortMode = 'scale'; // 'scale' | 'shift' | 'alpha'
+
+  // Contexto atual do modal de notas do Escalador
+  let activeEscNoteElId = null;
+  let activeEscNoteDateISO = null;
 
   const FILTER_LABELS = {
     all: 'Todos os elementos',
@@ -44,6 +50,113 @@
     if (typeof isLevel1a === 'function' && isLevel1a()) return true;
     if (typeof isAdmin === 'function' && isAdmin()) return true;
     return false;
+  }
+
+  function canViewEscaladorNotes() {
+    // Notas exclusivas do Escalador (Nível 1a) — mantém também acesso a Nível 1 se necessário
+    if (typeof isLevel1a === 'function' && isLevel1a()) return true;
+    if (typeof isSuperAdmin === 'function' && isSuperAdmin()) return true;
+    return false;
+  }
+
+  function ensureEscaladorNotesStore() {
+    if (typeof appState !== 'object' || !appState) return {};
+    if (!appState.escaladorNotes || typeof appState.escaladorNotes !== 'object') {
+      appState.escaladorNotes = {};
+    }
+    return appState.escaladorNotes;
+  }
+
+  function getEscaladorNoteKey(dateISO, elementId, shiftKey) {
+    return `${dateISO}|${Number(elementId)}|${shiftKey}`;
+  }
+
+  function getEscaladorNoteEntry(dateISO, elementId, shiftKey) {
+    if (!canViewEscaladorNotes()) return null;
+    const store = ensureEscaladorNotesStore();
+    const raw = store[getEscaladorNoteKey(dateISO, elementId, shiftKey)];
+    if (!raw || typeof raw !== 'object') return null;
+    return {
+      text: String(raw.text || ''),
+      sendToEscalaDiaria: Boolean(raw.sendToEscalaDiaria),
+      shiftCode: String(raw.shiftCode || ''),
+      updatedAt: String(raw.updatedAt || ''),
+      authorId: raw.authorId ? Number(raw.authorId) : null
+    };
+  }
+
+  function getEscaladorNotesSummaryForCell(elementId, dateISO) {
+    if (!canViewEscaladorNotes()) return { hasAny: false, hasEscalaDiaria: false, count: 0 };
+    const store = ensureEscaladorNotesStore();
+    const prefix = `${dateISO}|${Number(elementId)}|`;
+    let count = 0;
+    let hasEscalaDiaria = false;
+    Object.keys(store).forEach((k) => {
+      if (!k.startsWith(prefix)) return;
+      const entry = store[k];
+      if (entry && String(entry.text || '').trim()) {
+        count++;
+        if (entry.sendToEscalaDiaria) hasEscalaDiaria = true;
+      }
+    });
+    return { hasAny: count > 0, hasEscalaDiaria, count };
+  }
+
+  /**
+   * Payload pronto a consumir pela app Escala EP para preencher "Observações:" da Escala Diária.
+   */
+  function getEscalaDiariaObservacoesForDate(dateISO) {
+    const store = ensureEscaladorNotesStore();
+    const prefix = `${dateISO}|`;
+    const items = [];
+
+    Object.keys(store).forEach((key) => {
+      if (!key.startsWith(prefix)) return;
+      const entry = store[key];
+      if (!entry || !entry.sendToEscalaDiaria) return;
+      const text = String(entry.text || '').trim();
+      if (!text) return;
+
+      const parts = key.split('|');
+      const elId = Number(parts[1] || 0);
+      const shiftKey = parts[2] || '';
+      const el = typeof getElementById === 'function' ? getElementById(elId) : null;
+      const scaleNum = el && el.scaleNum ? String(el.scaleNum).trim() : '';
+      const elementName = el ? (typeof getElementDisplayName === 'function' ? getElementDisplayName(el) : el.name) : `Elemento ${elId}`;
+      const shiftCode = entry.shiftCode || shiftKey.split('_')[0] || '';
+
+      items.push({
+        dateISO,
+        elementId: elId,
+        scaleNum,
+        elementName,
+        shiftKey,
+        shiftCode,
+        text,
+        sendToEscalaDiaria: true,
+        updatedAt: entry.updatedAt || ''
+      });
+    });
+
+    items.sort((a, b) => {
+      const nA = Number(a.scaleNum) || 999999;
+      const nB = Number(b.scaleNum) || 999999;
+      if (nA !== nB) return nA - nB;
+      return a.elementName.localeCompare(b.elementName, 'pt', { sensitivity: 'base' });
+    });
+
+    const observacoesTexto = items.map((it) => {
+      const nrTag = it.scaleNum ? `[${it.scaleNum}] ` : '';
+      const shTag = it.shiftCode ? ` (${it.shiftCode})` : '';
+      return `${nrTag}${it.elementName}${shTag}: ${it.text}`;
+    }).join('\n');
+
+    return {
+      dateISO,
+      generatedAt: new Date().toISOString(),
+      observacoesTexto,
+      items
+    };
   }
 
   function isDesktopViewport() {
@@ -84,19 +197,11 @@
   function getSectorTotalBucket(el) {
     const raw = getSectorName(el);
     const norm = normText(raw);
-    if (
-      norm.includes('guarda') ||
-      norm.includes('instruendo') ||
-      norm === 'g'
-    ) {
+    if (norm.includes('guarda') || norm.includes('instruendo') || norm === 'g') {
       return 'Guarda Principal/Guarda';
     }
-    if (norm.includes('graduado')) {
-      return 'Graduado';
-    }
-    if (norm.includes('chefe')) {
-      return 'Chefe';
-    }
+    if (norm.includes('graduado')) return 'Graduado';
+    if (norm.includes('chefe')) return 'Chefe';
     return raw;
   }
 
@@ -162,7 +267,6 @@
     const normalSwapDatesByEl = new Map();
     const certasTypeByEl = new Map();
 
-    // Analisar regras de troca que tocam o mês selecionado
     swapRules.forEach((rule) => {
       if (!rule || rule.status === 'rejected') return;
       if (rule.category === 'certas') {
@@ -238,20 +342,14 @@
       });
 
       elStats.set(elId, stat);
-
-      if (!hasAnyShiftInMonth) {
-        sets.sem_escala.add(elId);
-      }
+      if (!hasAnyShiftInMonth) sets.sem_escala.add(elId);
 
       const hasWorkShiftT0toT3 = (stat.T0 + stat.T1 + stat.T2 + stat.T3) > 0;
-      if (hasWorkShiftT0toT3) {
-        sets.t0_t3.add(elId);
-      }
+      if (hasWorkShiftT0toT3) sets.t0_t3.add(elId);
       if (hasWorkShiftT0toT3 && !sets.certas_12.has(elId) && !sets.certas_24.has(elId)) {
         sets.sem_certas.add(elId);
       }
 
-      // Estado no dia em foco (para os filtros diários Diurno / Ausência / Folga / Férias)
       const focusItems = typeof getDayItemsForElement === 'function'
         ? getDayItemsForElement(elId, focusDateISO)
         : [];
@@ -261,11 +359,8 @@
       if (focusCodes.some((c) => c === 'O' || c === 'O +SE' || c === 'FOLGA')) sets.folga.add(elId);
       if (focusCodes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) sets.ferias.add(elId);
 
-      // Totais por sector no dia em foco (soma Guardas Principais + Guardas)
       const sec = getSectorTotalBucket(el);
-      if (!sectorTotals.has(sec)) {
-        sectorTotals.set(sec, emptySecCounts());
-      }
+      if (!sectorTotals.has(sec)) sectorTotals.set(sec, emptySecCounts());
       const stSec = sectorTotals.get(sec);
       stSec.total++;
       if (focusCodes.length === 0) {
@@ -291,6 +386,226 @@
       normalSwapDatesByEl,
       certasTypeByEl
     };
+  }
+
+  /* ==================== MODAL DE NOTAS DO ESCALADOR (CLIQUE SIMPLES) ==================== */
+
+  function formatSwapDetailHTML(it, currentEl) {
+    const isSwap = Boolean(it && (it.swapped || it.swapFolga || it.isNormalSwap || it.isCededNormalCard || it.pending));
+    if (!isSwap) return '';
+
+    const doerObj = it.doerEl || null;
+    const ownerObj = it.ownerEl || currentEl || null;
+    const doerText = doerObj ? formatElementShortLabel(doerObj) : (it.pending ? 'Por definir / Pendente' : '—');
+    const ownerText = ownerObj ? formatElementShortLabel(ownerObj) : '—';
+    const noteLine = it.note ? `<div class="text-[10.5px] text-amber-200/90 mt-1">${escapeHtml(it.note)}</div>` : '';
+    const tipoBadge = it.pending
+      ? '<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-200 border border-orange-400/40 text-[9.5px] font-extrabold">⏳ Pendente</span>'
+      : (it.isNormalSwap || it.isCededNormalCard
+        ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/40 text-[9.5px] font-extrabold">↻ Troca Normal</span>'
+        : '<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/40 text-[9.5px] font-extrabold">↻ Troca Certa</span>');
+
+    return `
+      <div class="bg-slate-950/85 border border-amber-500/35 rounded-xl px-2.5 py-2 text-[11px] space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-amber-300">Informação da Troca</span>
+          ${tipoBadge}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-slate-200">
+          <div><span class="text-slate-400">Quem faz o serviço:</span> <strong class="text-emerald-300">${escapeHtml(doerText)}</strong></div>
+          <div><span class="text-slate-400">A quem pertence:</span> <strong class="text-sky-300">${escapeHtml(ownerText)}</strong></div>
+        </div>
+        ${noteLine}
+      </div>
+    `;
+  }
+
+  function openEscaladorCellNoteModal(elId, dateISO) {
+    if (!canViewEscaladorNotes()) {
+      if (typeof showToast === 'function') showToast('Notas exclusivas do Escalador (Nível 1a).');
+      return;
+    }
+    const modal = document.getElementById('escaladorCellNoteModal');
+    const body = document.getElementById('escNoteModalBody');
+    const titleEl = document.getElementById('escNoteModalTitle');
+    const subEl = document.getElementById('escNoteModalSubtitle');
+    if (!modal || !body) return;
+
+    const el = typeof getElementById === 'function' ? getElementById(elId) : null;
+    if (!el) return;
+
+    activeEscNoteElId = Number(elId);
+    activeEscNoteDateISO = dateISO;
+
+    const dObj = parseDateISO(dateISO);
+    const wdName = WEEKDAY_SHORT[(dObj.getDay() + 6) % 7];
+    const holidayName = typeof getHolidayName === 'function' ? getHolidayName(dateISO) : null;
+
+    if (titleEl) titleEl.textContent = `${formatElementShortLabel(el)} • ${wdName}, ${formatDatePT(dateISO)}`;
+    if (subEl) {
+      subEl.textContent = `Notas privadas do Escalador (Nível 1a)${holidayName ? ` • 🎉 ${holidayName}` : ''}`;
+    }
+
+    const items = typeof getDayItemsForElement === 'function'
+      ? getDayItemsForElement(elId, dateISO)
+      : [];
+
+    if (!items || items.length === 0) {
+      const shiftKey = 'SEM_0';
+      const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false };
+      body.innerHTML = `
+        <div class="bg-slate-800/75 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${shiftKey}" data-shift-code="SEM">
+          <div class="text-xs text-slate-300 font-semibold">Sem escala atribuída neste dia.</div>
+          <textarea rows="2" placeholder="Nota privada do Escalador..."
+            class="esc-note-textarea w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(saved.text)}</textarea>
+          <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
+            <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
+            <span>Colocar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (app Escala EP)</span>
+          </label>
+        </div>
+      `;
+    } else {
+      body.innerHTML = items.map((it, idx) => {
+        const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(it.code) : { code: it.code, bg: '#334155', text: '#fff', hours: '' };
+        const shiftKey = `${String(it.code || '').toUpperCase()}_${idx}`;
+        const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false };
+        const swapHtml = formatSwapDetailHTML(it, el);
+
+        return `
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${escapeHtml(shiftKey)}" data-shift-code="${escapeHtml(cfg.code)}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="inline-flex items-center justify-center font-extrabold rounded-md text-xs px-2.5 py-1 shrink-0"
+                  style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(cfg.code)}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white truncate">${escapeHtml(cfg.label || cfg.code)}</div>
+                  ${cfg.hours ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(cfg.hours)}</div>` : ''}
+                </div>
+              </div>
+              ${saved.sendToEscalaDiaria ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40 font-bold shrink-0">📋 Escala EP</span>' : ''}
+            </div>
+
+            ${swapHtml}
+
+            <textarea rows="2" placeholder="Nota privada do Escalador para o turno ${escapeHtml(cfg.code)}..."
+              class="esc-note-textarea w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(saved.text)}</textarea>
+
+            <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
+              <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
+              <span>Colocar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (app Escala EP)</span>
+            </label>
+          </div>
+        `;
+      }).join('');
+    }
+
+    modal.classList.remove('hidden');
+  }
+
+  function closeEscaladorCellNoteModal() {
+    const modal = document.getElementById('escaladorCellNoteModal');
+    if (modal) modal.classList.add('hidden');
+    activeEscNoteElId = null;
+    activeEscNoteDateISO = null;
+  }
+
+  function saveEscaladorNotesFromModal() {
+    if (!canViewEscaladorNotes() || !activeEscNoteElId || !activeEscNoteDateISO) return;
+    const body = document.getElementById('escNoteModalBody');
+    if (!body) return;
+
+    const store = ensureEscaladorNotesStore();
+    const authorId = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
+    const nowISO = new Date().toISOString();
+
+    body.querySelectorAll('.esc-note-shift-card').forEach((card) => {
+      const shiftKey = card.dataset.shiftKey || '';
+      const shiftCode = card.dataset.shiftCode || '';
+      const txt = (card.querySelector('.esc-note-textarea')?.value || '').trim();
+      const sendChk = Boolean(card.querySelector('.esc-note-send-chk')?.checked);
+      const key = getEscaladorNoteKey(activeEscNoteDateISO, activeEscNoteElId, shiftKey);
+
+      if (txt) {
+        store[key] = {
+          text: txt,
+          sendToEscalaDiaria: sendChk,
+          shiftCode,
+          authorId,
+          updatedAt: nowISO
+        };
+      } else {
+        delete store[key];
+      }
+    });
+
+    if (typeof saveState === 'function') saveState();
+    if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+    closeEscaladorCellNoteModal();
+    renderEscaladorPcDashboard();
+    if (typeof showToast === 'function') {
+      showToast('Notas do Escalador guardadas (privadas Nível 1a).');
+    }
+  }
+
+  function bindPcMatrixCellGestures(td) {
+    let pressTimer = null;
+    let longPressFired = false;
+    let startX = 0;
+    let startY = 0;
+
+    const clearTimer = () => {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+    };
+
+    td.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      longPressFired = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      clearTimer();
+      pressTimer = setTimeout(() => {
+        longPressFired = true;
+        const elId = Number(td.dataset.elId);
+        const dateISO = td.dataset.date;
+        if (!elId || !dateISO) return;
+        if (navigator.vibrate) {
+          try { navigator.vibrate(25); } catch (_) {}
+        }
+        appState.selectedElement = elId;
+        if (typeof syncControlsUI === 'function') syncControlsUI();
+        if (typeof openQuickShiftEditModal === 'function') {
+          openQuickShiftEditModal(dateISO);
+        }
+      }, 520);
+    });
+
+    td.addEventListener('pointermove', (e) => {
+      if (!pressTimer) return;
+      if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+        clearTimer();
+      }
+    });
+
+    td.addEventListener('pointerup', clearTimer);
+    td.addEventListener('pointercancel', clearTimer);
+    td.addEventListener('pointerleave', clearTimer);
+    td.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    td.addEventListener('click', (e) => {
+      if (longPressFired) {
+        e.preventDefault();
+        e.stopPropagation();
+        longPressFired = false;
+        return;
+      }
+      const elId = Number(td.dataset.elId);
+      const dateISO = td.dataset.date;
+      if (!elId || !dateISO) return;
+      openEscaladorCellNoteModal(elId, dateISO);
+    });
   }
 
   function renderEscaladorTogglePill() {
@@ -454,8 +769,13 @@
           const dayCells = monthDates.map((dISO) => {
             const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(id, dISO) : [];
             const isFocusCol = dISO === pcFocusDate;
+            const noteMeta = getEscaladorNotesSummaryForCell(id, dISO);
+            const noteIcon = noteMeta.hasAny
+              ? `<span class="ml-0.5 text-[8px]" title="${noteMeta.hasEscalaDiaria ? 'Nota enviada para Observações da Escala Diária' : 'Nota privada do Escalador'}">${noteMeta.hasEscalaDiaria ? '📋' : '📌'}</span>`
+              : '';
+
             if (!items || items.length === 0) {
-              return `<td data-el-id="${id}" data-date="${dISO}" class="pc-matrix-cell cursor-pointer border border-slate-800/90 text-center text-[9px] text-slate-600 hover:bg-slate-800 ${isFocusCol ? 'ring-1 ring-inset ring-sky-500/50 bg-sky-950/20' : ''}">—</td>`;
+              return `<td data-el-id="${id}" data-date="${dISO}" class="pc-matrix-cell cursor-pointer border border-slate-800/90 text-center text-[9px] text-slate-600 hover:bg-slate-800 ${isFocusCol ? 'ring-1 ring-inset ring-sky-500/50 bg-sky-950/20' : ''}">—${noteIcon}</td>`;
             }
             const primary = items[0];
             const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(primary.code) : { code: primary.code, bg: '#334155', text: '#fff' };
@@ -468,10 +788,10 @@
             const swapDot = isPend ? '⏳' : (hasSwap ? '↻' : '');
             return `
               <td data-el-id="${id}" data-date="${dISO}"
-                title="${escapeHtml(formatElementShortLabel(el))} • ${formatDatePT(dISO)} • ${escapeHtml(codesTxt)}${swapDot ? ' (Troca)' : ''}"
+                title="${escapeHtml(formatElementShortLabel(el))} • ${formatDatePT(dISO)} • ${escapeHtml(codesTxt)}${swapDot ? ' (Troca)' : ''} • Clique: Notas/Trocas | Segure: Alterar Turno"
                 class="pc-matrix-cell cursor-pointer border border-slate-800/90 p-0.5 text-center align-middle hover:brightness-110 ${isFocusCol ? 'ring-1 ring-inset ring-sky-400' : ''}">
-                <div class="rounded text-[10.5px] font-extrabold leading-tight px-1 py-1 truncate"
-                  style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(codesTxt)}${swapDot ? `<span class="ml-0.5 text-[8px]">${swapDot}</span>` : ''}</div>
+                <div class="rounded text-[10.5px] font-extrabold leading-tight px-1 py-1 truncate ${noteMeta.hasEscalaDiaria ? 'ring-1 ring-sky-300' : ''}"
+                  style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(codesTxt)}${swapDot ? `<span class="ml-0.5 text-[8px]">${swapDot}</span>` : ''}${noteIcon}</div>
               </td>
             `;
           }).join('');
@@ -502,18 +822,14 @@
           `;
         }).join('');
 
-    // Totais por sector no dia em foco (ordem: Guarda Principal/Guarda, Graduado, Chefe, restantes)
-    const sectorOrderMap = {
-      'Guarda Principal/Guarda': 1,
-      'Graduado': 2,
-      'Chefe': 3
-    };
+    const sectorOrderMap = { 'Guarda Principal/Guarda': 1, 'Graduado': 2, 'Chefe': 3 };
     const sortedSectorEntries = Array.from(metrics.sectorTotals.entries()).sort((a, b) => {
       const oa = sectorOrderMap[a[0]] ?? 99;
       const ob = sectorOrderMap[b[0]] ?? 99;
       if (oa !== ob) return oa - ob;
       return String(a[0]).localeCompare(String(b[0]), 'pt', { sensitivity: 'base' });
     });
+
     const sectorRowsHtml = sortedSectorEntries.map(([secName, s]) => `
       <tr class="border-t border-slate-800 hover:bg-slate-800/40">
         <td class="px-2.5 py-1.5 font-bold text-white">${escapeHtml(secName)}</td>
@@ -551,7 +867,6 @@
 
     container.innerHTML = `
       <div class="p-3 space-y-3 max-w-[1920px] mx-auto pb-16">
-        <!-- Cabeçalho de controlo PC Escalador -->
         <div class="bg-slate-900 border border-slate-700 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold">
@@ -575,7 +890,6 @@
           </div>
         </div>
 
-        <!-- Faixa de Indicadores / Filtros rápidos -->
         <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-11 gap-1.5">
           ${cardsHtml}
         </div>
@@ -592,10 +906,9 @@
               </select>
             </label>
           </div>
-          <span>Clique numa célula para editar turno/troca rapidamente • Clique no número do dia para alterar o dia em foco</span>
+          <span>Clique: Notas privadas (Nível 1a) &amp; Trocas • Segure: Alterar turno / Troca Normal</span>
         </div>
 
-        <!-- Matriz Principal Fixa (Sticky) -->
         <div class="bg-slate-950 border border-slate-700 rounded-2xl overflow-auto max-h-[60vh] shadow-xl">
           <table class="pc-matrix-table border-collapse w-full">
             <thead>
@@ -618,7 +931,6 @@
           </table>
         </div>
 
-        <!-- Totais por Sector (Dia em Foco) -->
         <div class="bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden">
           <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
             <h3 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Totais por Sector — Dia ${formatDatePT(pcFocusDate)}</h3>
@@ -738,17 +1050,30 @@
     });
 
     container.querySelectorAll('.pc-matrix-cell').forEach((td) => {
-      td.addEventListener('click', () => {
-        const elId = Number(td.dataset.elId);
-        const dateISO = td.dataset.date;
-        if (!elId || !dateISO) return;
+      bindPcMatrixCellGestures(td);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('btnCloseEscNoteModal')?.addEventListener('click', closeEscaladorCellNoteModal);
+    document.getElementById('btnCancelEscNote')?.addEventListener('click', closeEscaladorCellNoteModal);
+    document.getElementById('btnSaveEscNote')?.addEventListener('click', saveEscaladorNotesFromModal);
+    document.getElementById('escaladorCellNoteModal')?.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'escaladorCellNoteModal') closeEscaladorCellNoteModal();
+    });
+    document.getElementById('btnEscNoteOpenQuickEdit')?.addEventListener('click', () => {
+      const elId = activeEscNoteElId;
+      const dateISO = activeEscNoteDateISO;
+      closeEscaladorCellNoteModal();
+      if (elId && dateISO) {
         appState.selectedElement = elId;
+        if (typeof syncControlsUI === 'function') syncControlsUI();
         if (typeof openQuickShiftEditModal === 'function') {
           openQuickShiftEditModal(dateISO);
         }
-      });
+      }
     });
-  }
+  });
 
   let resizeTimer = null;
   window.addEventListener('resize', () => {
@@ -764,4 +1089,6 @@
   window.isEscaladorPcActive = isEscaladorPcActive;
   window.renderEscaladorTogglePill = renderEscaladorTogglePill;
   window.renderEscaladorPcDashboard = renderEscaladorPcDashboard;
+  window.openEscaladorCellNoteModal = openEscaladorCellNoteModal;
+  window.getEscalaDiariaObservacoesForDate = getEscalaDiariaObservacoesForDate;
 })();
