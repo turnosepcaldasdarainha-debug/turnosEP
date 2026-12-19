@@ -5557,6 +5557,16 @@
  if (Date.now() < (window.__turnosEpProgrammaticScrollUntil || 0)) {
  return;
  }
+ if (typeof isEscaladorPcActive === 'function' && isEscaladorPcActive()) {
+ return;
+ }
+ const activeContainerId = appState.viewMode === 'month'
+ ? 'monthContinuousView'
+ : (appState.viewMode === 'week' ? 'weekViewContainer' : 'dayViewContainer');
+ const activeContainerEl = document.getElementById(activeContainerId);
+ if (!activeContainerEl || activeContainerEl.classList.contains('hidden')) {
+ return;
+ }
  const containerRect = scrollContainer.getBoundingClientRect();
  const anchorY = containerRect.top + 36;
 
@@ -5654,10 +5664,22 @@
 
  let scrollDebounce = null;
  scrollContainer.addEventListener('scroll', () => {
+ if (typeof isEscaladorPcActive === 'function' && isEscaladorPcActive()) {
+ return;
+ }
+ if (Date.now() < (window.__turnosEpProgrammaticScrollUntil || 0)) {
+ return;
+ }
  updateFocusedDateFromScroll();
  if (scrollDebounce) return;
  scrollDebounce = setTimeout(() => {
  scrollDebounce = null;
+ if (typeof isEscaladorPcActive === 'function' && isEscaladorPcActive()) {
+ return;
+ }
+ if (Date.now() < (window.__turnosEpProgrammaticScrollUntil || 0)) {
+ return;
+ }
  const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
 
  if (appState.viewMode === 'month') {
