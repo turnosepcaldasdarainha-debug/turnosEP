@@ -742,6 +742,18 @@
       const dateISO = td.dataset.date;
       if (!elId || !dateISO) return;
 
+      let pressTimer = null;
+      let longPressTriggered = false;
+      let startX = 0;
+      let startY = 0;
+
+      const cancelPress = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+
       const openLongPress = () => {
         appState.selectedElement = elId;
         if (typeof openQuickShiftEditModal === 'function') {
@@ -754,191 +766,59 @@
             box.innerHTML = infoHtml;
             qeBody.prepend(box);
           }
+          if (qeBody && !qeBody.dataset.pcNoteHooked) {
+            qeBody.dataset.pcNoteHooked = '1';
+            qeBody.addEventListener('click', (ev) => {
+              const shiftBtn = ev.target && ev.target.closest ? ev.target.closest('.btn-toggle-shift') : null;
+              if (!shiftBtn) return;
+              const code = shiftBtn.dataset.code || '';
+              setTimeout(() => injectEscaladorNoteBoxInQuickEdit(elId, dateISO, code), 40);
+            });
+          }
         }
       };
 
-      if (typeof attachPressHandlers === 'function') {
-        attachPressHandlers(td, () => openEscaladorNoteModal(elId, dateISO), openLongPress);
-      } else {
-        td.addEventListener('click', () => openEscaladorNoteModal(elId, dateISO));
-        td.addEventListener('contextmenu', (ev) => { ev.preventDefault(); openLongPress(); });
-      }
-    });
-  }
+      td.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        longPressTriggered = false;
+        startX = e.clientX;
+        startY = e.clientY;
+        cancelPress();
+        pressTimer = setTimeout(() => {
+          longPressTriggered = true;
+          if (navigator.vibrate) {
+            try { navigator.vibrate(25); } catch (err) {}
+          }
+          openLongPress();
+        }, 520);
+      });
 
-
-  function canUseEscaladorNotes() {
-    if (typeof isAdmin === 'function' && isAdmin()) return true;
-    return typeof isLevel1a === 'function' && isLevel1a();
-  }
-
-  function getEscaladorNoteEntry(dateISO, elementId, shiftKey = '') {
-    const map = (typeof appState === 'object' && appState && appState.escaladorShiftNotes) || {};
-    if (shiftKey) {
-      const k = `${dateISO}|${elementId}|${shiftKey}`;
-      if (map[k] && typeof map[k] === 'object') return map[k];
-    }
-    const baseK = `${dateISO}|${elementId}`;
-    return (map[baseK] && typeof map[baseK] === 'object')
-      ? map[baseK]
-      : { text: '', sendToEscalaEp: false };
-  }
-
-  function setEscaladorNoteEntry(dateISO, elementId, shiftKey, text, sendToEscalaEp) {
-    if (!appState.escaladorShiftNotes || typeof appState.escaladorShiftNotes !== 'object') {
-      appState.escaladorShiftNotes = {};
-    }
-    const key = shiftKey ? `${dateISO}|${elementId}|${shiftKey}` : `${dateISO}|${elementId}`;
-    const clean = String(text || '').trim();
-    const flag = Boolean(sendToEscalaEp);
-    const prevSnap = typeof snapshotCalendarDiffState === 'function' ? snapshotCalendarDiffState(appState) : null;
-
-    if (!clean && !flag) {
-      delete appState.escaladorShiftNotes[key];
-      if (typeof window.recordDeletedEntity === 'function') {
-        window.recordDeletedEntity('note', `esc|${key}`);
-      }
-    } else {
-      appState.escaladorShiftNotes[key] = {
-        text: clean,
-        sendToEscalaEp: flag,
-        updatedAt: Date.now(),
-        byUserId: typeof getCurrentUserId === 'function' ? getCurrentUserId() : null
-      };
-    }
-
-    if (typeof saveState === 'function') saveState();
-    if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-    if (typeof applyCalendarUpdateAfterDiff === 'function' && prevSnap) {
-      applyCalendarUpdateAfterDiff(prevSnap);
-    }
-  }
-
-  function buildSwapOwnershipSummaryHtml(elId, dateISO) {
-    const rules = Array.isArray(appState.swapRules) ? appState.swapRules : [];
-    const targetId = Number(elId);
-    const lines = [];
-
-    rules.forEach((rule) => {
-      if (!rule || rule.status === 'rejected') return;
-      if (typeof isSwapRuleVisibleInCalendar === 'function' && !isSwapRuleVisibleInCalendar(rule)) return;
-
-      const pendTag = rule.status === 'pending' ? ' <span class="text-orange-300 font-bold">[Por autorizar]</span>' : '';
-
-      if (rule.category === 'certas') {
-        if (dateISO < rule.startDate || dateISO > rule.endDate) return;
-        const ids = [Number(rule.elA), Number(rule.elB), Number(rule.elC)];
-        if (!ids.includes(targetId)) return;
-
-        const items = typeof getComputedDayItemsForElement === 'function'
-          ? getComputedDayItemsForElement(targetId, dateISO)
-          : [];
-        const tipo = rule.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${rule.elevador || '16-00'})`;
-        const swapItems = items.filter((it) => it && (it.swapped || it.swapFolga));
-
-        if (swapItems.length === 0) {
-          lines.push(`<div>• <strong>${escapeHtml(tipo)}</strong>${pendTag}: sem alteração de titularidade neste dia.</div>`);
-        } else {
-          swapItems.forEach((it) => {
-            const doerName = it.doerEl ? formatElementShortLabel(it.doerEl) : '—';
-            const ownerName = it.ownerEl ? formatElementShortLabel(it.ownerEl) : '—';
-            const sig = typeof getShiftConfig === 'function' ? getShiftConfig(it.code).code : it.code;
-            lines.push(`<div>• <strong>${escapeHtml(tipo)}</strong>${pendTag} [${escapeHtml(sig)}]: faz <strong>${escapeHtml(doerName)}</strong> • pertence a <strong>${escapeHtml(ownerName)}</strong>.</div>`);
-          });
+      td.addEventListener('pointermove', (e) => {
+        if (!pressTimer) return;
+        if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+          cancelPress();
         }
-      } else if (rule.category === 'normal') {
-        const isStart = rule.startDate === dateISO;
-        const isEnd = rule.endDate === dateISO;
-        if (!isStart && !isEnd) return;
-        const el1 = Number(rule.el1);
-        const el2 = Number(rule.el2);
-        const inTargets = Array.isArray(rule.targetIds) && rule.targetIds.map(Number).includes(targetId);
-        if (targetId !== el1 && targetId !== el2 && !inTargets) return;
+      });
 
-        const e1Obj = getElementById(el1);
-        const e2Obj = el2 ? getElementById(el2) : null;
-        const lbl1 = e1Obj ? formatElementShortLabel(e1Obj) : `El.${el1}`;
-        const lbl2 = e2Obj ? formatElementShortLabel(e2Obj) : 'A aguardar aceitação';
-        const papel = isStart ? 'Troca' : 'Destroca';
-        const shiftRaw = isStart ? (rule.shiftCode1 || rule.shiftCode || '') : (rule.shiftCode2 || rule.shiftCode || '');
-        const sig = String(shiftRaw).split('|')[0] || '—';
+      td.addEventListener('pointerup', cancelPress);
+      td.addEventListener('pointercancel', cancelPress);
+      td.addEventListener('pointerleave', cancelPress);
+      td.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        cancelPress();
+        openLongPress();
+      });
 
-        lines.push(`<div>• <strong>Troca Normal (${papel})</strong>${pendTag} [${escapeHtml(sig)}]: faz <strong>${escapeHtml(lbl2)}</strong> • pertence a <strong>${escapeHtml(lbl1)}</strong>.</div>`);
-      }
-    });
-
-    if (lines.length === 0) return '';
-    return `
-      <div class="bg-amber-500/10 border border-amber-400/50 rounded-2xl p-3 space-y-1 text-xs text-amber-100">
-        <div class="font-extrabold uppercase tracking-wider text-[10px] text-amber-300">Serviços / Trocas neste dia</div>
-        ${lines.join('')}
-      </div>
-    `;
-  }
-
-  function openEscaladorNoteModal(elId, dateISO) {
-    if (!canUseEscaladorNotes()) {
-      if (typeof showToast === 'function') showToast('Notas do Escalador reservadas a Nível 1a / 1.');
-      return;
-    }
-    const modal = document.getElementById('escaladorNoteModal');
-    const body = document.getElementById('escaladorNoteBody');
-    const el = typeof getElementById === 'function' ? getElementById(elId) : null;
-    if (!modal || !body || !el) return;
-
-    const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dateISO) : [];
-    const titleEl = document.getElementById('escaladorNoteTitle');
-    const subEl = document.getElementById('escaladorNoteSubtitle');
-    if (titleEl) titleEl.textContent = `${formatElementShortLabel(el)} • ${formatDatePT(dateISO)}`;
-    if (subEl) subEl.textContent = 'Notas privadas do Escalador (1a) • Visto envia para "Observações:" da Escala Diária (Escala EP)';
-
-    const rows = items.length > 0
-      ? items.map((it, idx) => ({ shiftKey: `${it.code}_${idx}`, code: it.code }))
-      : [{ shiftKey: '', code: '' }];
-
-    body.innerHTML = rows.map((row) => {
-      const entry = getEscaladorNoteEntry(dateISO, elId, row.shiftKey);
-      const cfg = row.code && typeof getShiftConfig === 'function' ? getShiftConfig(row.code) : null;
-      const badgeHtml = cfg
-        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold" style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(cfg.code)}</span>`
-        : `<span class="text-[11px] font-bold text-slate-400">Dia</span>`;
-
-      return `
-        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 space-y-2" data-shift-key="${escapeHtml(row.shiftKey)}">
-          <div class="flex items-center justify-between gap-2">
-            ${badgeHtml}
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 cursor-pointer select-none">
-              <input type="checkbox" class="esc-send-checkbox w-4 h-4 rounded accent-emerald-400 cursor-pointer" ${entry.sendToEscalaEp ? 'checked' : ''} />
-              <span>✓ Enviar para Observações (Escala EP)</span>
-            </label>
-          </div>
-          <textarea rows="2" class="esc-note-textarea w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-400"
-            placeholder="Nota do escalador para este turno...">${escapeHtml(entry.text || '')}</textarea>
-          <button type="button" class="btn-save-esc-note w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs transition">
-            Guardar Nota
-          </button>
-        </div>
-      `;
-    }).join('');
-
-    body.querySelectorAll('.btn-save-esc-note').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const card = btn.closest('[data-shift-key]');
-        const shiftKey = card ? (card.dataset.shiftKey || '') : '';
-        const txt = card ? card.querySelector('.esc-note-textarea')?.value || '' : '';
-        const flag = Boolean(card && card.querySelector('.esc-send-checkbox')?.checked);
-        setEscaladorNoteEntry(dateISO, elId, shiftKey, txt, flag);
-        if (typeof showToast === 'function') {
-          showToast(flag ? 'Nota guardada e marcada para "Observações:" da Escala EP.' : 'Nota do escalador guardada.');
+      td.addEventListener('click', (ev) => {
+        if (longPressTriggered) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          longPressTriggered = false;
+          return;
         }
-        renderEscaladorPcDashboard();
+        openEscaladorNoteModal(elId, dateISO);
       });
     });
-
-    const closeBtn = document.getElementById('btnCloseEscaladorNoteModal');
-    if (closeBtn) closeBtn.onclick = () => modal.classList.add('hidden');
-    modal.onclick = (ev) => { if (ev.target === modal) modal.classList.add('hidden'); };
-    modal.classList.remove('hidden');
   }
 
   let resizeTimer = null;
