@@ -567,6 +567,20 @@
       let certasEndCalYear = null;
       let certasEndCalMonth = null;
 
+      window.resetCertasMiniCalState = function (refDateISO = '') {
+        const startInp = document.getElementById('swapStartDate');
+        const endInp = document.getElementById('swapEndDate');
+        const baseStart = refDateISO || (startInp && startInp.value) || appState.focusedDate || formatDateISO(new Date());
+        const dStart = parseDateISO(baseStart);
+        certasCalYear = dStart.getFullYear();
+        certasCalMonth = dStart.getMonth();
+
+        const baseEnd = (endInp && endInp.value) || baseStart;
+        const dEnd = parseDateISO(baseEnd);
+        certasEndCalYear = dEnd.getFullYear();
+        certasEndCalMonth = dEnd.getMonth();
+      };
+
       function syncCertasMiniCalButtonVisibility() {
         const startMiniBtn = document.getElementById('btnToggleMenuTrocaMiniCal');
         const endMiniBtn = document.getElementById('btnToggleMenuDestrocaMiniCal');
@@ -1357,7 +1371,8 @@
       });
 
       document.getElementById('swapsFilterElementSelect')?.addEventListener('change', () => {
-        if (isAdmin() && isCertasPanelActive()) {
+        if (isCertasPanelActive()) {
+          window.resetCertasMiniCalState();
           renderCertasStartMiniCalendar();
           renderCertasEndMiniCalendar();
         }

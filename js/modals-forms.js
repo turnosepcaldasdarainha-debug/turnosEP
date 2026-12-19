@@ -3612,6 +3612,49 @@
  const chkCertNoNotif = document.getElementById('chkAdminCertasSwapNoNotif');
  if (chkCertNoNotif) chkCertNoNotif.checked = false;
 
+ resetNormalMiniCalState(appState.focusedDate || formatDateISO(new Date()));
+ if (typeof window.resetCertasMiniCalState === 'function') {
+ window.resetCertasMiniCalState(appState.focusedDate || formatDateISO(new Date()));
+ }
+
+ updateSwapButtonsDisabledState();
+ }
+
+ function resetNormalMiniCalState(refDateISO = '') {
+ const baseISO = refDateISO || document.getElementById('swapStartDate')?.value || appState.focusedDate || formatDateISO(new Date());
+ const d = parseDateISO(baseISO);
+ menuTrocaCalYear = d.getFullYear();
+ menuTrocaCalMonth = d.getMonth();
+ menuDestrocaCalYear = d.getFullYear();
+ menuDestrocaCalMonth = d.getMonth();
+ }
+
+ function syncSwapContextWithHeaderElement(newElId) {
+ const id = Number(newElId) || null;
+ swapsFilterElementId = id;
+ selectedNormalSwapId = null;
+ menuNormalSelectedTargets = new Set();
+
+ const refISO = document.getElementById('swapStartDate')?.value || appState.focusedDate || formatDateISO(new Date());
+ resetNormalMiniCalState(refISO);
+ if (typeof window.resetCertasMiniCalState === 'function') {
+ window.resetCertasMiniCalState(refISO);
+ }
+
+ if (activeSwapCategory === 'normal') {
+ refreshNormalSwapSelectors();
+ const el1Sel = document.getElementById('normalEl1');
+ if (el1Sel && id && Array.from(el1Sel.options).some((o) => Number(o.value) === id)) {
+ el1Sel.value = String(id);
+ updateNormalEl1ShiftsDropdown('');
+ refreshNormalEl2Dropdown('', '');
+ }
+ renderMenuTrocaMiniCal();
+ renderMenuDestrocaMiniCal();
+ } else {
+ refreshCertasElementSelectors();
+ }
+ renderActiveSwapsList();
  updateSwapButtonsDisabledState();
  }
 
@@ -3968,6 +4011,12 @@
  document.getElementById('adminNormalSwapNoNotifWrap')?.classList.toggle('hidden', !isAdmin());
  document.getElementById('adminCertasSwapNoNotifWrap')?.classList.toggle('hidden', !isAdmin());
  updateSwapCategoryUI();
+ selectedNormalSwapId = null;
+ menuNormalSelectedTargets = new Set();
+ resetNormalMiniCalState(appState.focusedDate || formatDateISO(new Date()));
+ if (typeof window.resetCertasMiniCalState === 'function') {
+ window.resetCertasMiniCalState(appState.focusedDate || formatDateISO(new Date()));
+ }
  document.getElementById('swapsModal').classList.remove('hidden');
  }
 
@@ -6018,18 +6067,7 @@
  });
 
  document.getElementById('swapsFilterElementSelect').addEventListener('change', (e) => {
- swapsFilterElementId = Number(e.target.value);
- selectedNormalSwapId = null;
- if (isAdmin()) {
- if (activeSwapCategory === 'normal') {
- refreshNormalSwapSelectors();
- renderMenuTrocaMiniCal();
- renderMenuDestrocaMiniCal();
- } else {
- refreshCertasElementSelectors();
- }
- }
- renderActiveSwapsList();
+ syncSwapContextWithHeaderElement(e.target.value);
  });
  document.getElementById('btnSwapsFilterIndividual').addEventListener('click', () => {
  swapsFilterMode = 'individual';

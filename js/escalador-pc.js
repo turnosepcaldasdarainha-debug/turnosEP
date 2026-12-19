@@ -663,12 +663,15 @@
     const container = document.getElementById('escaladorPcView');
     if (!container) return;
 
-    if (!pcFocusDate) {
-      pcFocusDate = (appState && appState.focusedDate) || formatDateISO(new Date());
-      const dt = parseDateISO(pcFocusDate);
-      pcYear = dt.getFullYear();
-      pcMonth = dt.getMonth();
+    if (appState && appState.focusedDate && /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate)) {
+      pcFocusDate = appState.focusedDate;
+    } else if (!pcFocusDate) {
+      pcFocusDate = formatDateISO(new Date());
+      if (appState) appState.focusedDate = pcFocusDate;
     }
+    const dt = parseDateISO(pcFocusDate);
+    pcYear = dt.getFullYear();
+    pcMonth = dt.getMonth();
 
     const monthDates = getMonthDates(pcYear, pcMonth);
     if (!monthDates.includes(pcFocusDate)) {
@@ -994,6 +997,10 @@
       pcYear = prev.getFullYear();
       pcMonth = prev.getMonth();
       pcFocusDate = `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
+      if (appState) {
+        appState.focusedDate = pcFocusDate;
+        if (typeof saveState === 'function') saveState(false, true);
+      }
       renderEscaladorPcDashboard();
     });
     document.getElementById('btnPcNextMonth')?.addEventListener('click', () => {
@@ -1001,6 +1008,10 @@
       pcYear = next.getFullYear();
       pcMonth = next.getMonth();
       pcFocusDate = `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
+      if (appState) {
+        appState.focusedDate = pcFocusDate;
+        if (typeof saveState === 'function') saveState(false, true);
+      }
       renderEscaladorPcDashboard();
     });
     document.getElementById('pcEscaladorSearch')?.addEventListener('input', (e) => {
@@ -1045,6 +1056,10 @@
     container.querySelectorAll('.pc-day-th').forEach((th) => {
       th.addEventListener('click', () => {
         pcFocusDate = th.dataset.focusDate;
+        if (appState && pcFocusDate) {
+          appState.focusedDate = pcFocusDate;
+          if (typeof saveState === 'function') saveState(false, true);
+        }
         renderEscaladorPcDashboard();
       });
     });
