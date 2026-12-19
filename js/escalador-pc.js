@@ -1,4 +1,4 @@
-/* Turnos EP — v9.14.11 — Modo Todos (PC Escalador) com Notas Privadas do Escalador (Nível 1a),
+/* Turnos EP — v9.14.12 — Modo Todos (PC Escalador) com Notas Privadas do Escalador (Nível 1a),
    envio opcional para "Observações:" da Escala Diária (Escala EP), detalhe de Trocas (clique simples)
    e edição/troca rápida (clique prolongado). */
 (function () {
@@ -17,6 +17,69 @@
   // Contexto atual do modal de notas do Escalador
   let activeEscNoteElId = null;
   let activeEscNoteDateISO = null;
+
+  // Perfis da app Escala EP (para identificar "Graduado de Serviço")
+  const ESCALA_EP_LOCAL_KEY = 'escala_ep_data_v1';
+  let escalaEpProfiles = loadEscalaEpProfilesFromLocal();
+  let escalaEpProfilesFetchedAt = 0;
+  let isFetchingEscalaEpProfiles = false;
+
+  function loadEscalaEpProfilesFromLocal() {
+    try {
+      const raw = localStorage.getItem(ESCALA_EP_LOCAL_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && parsed.profiles && typeof parsed.profiles === 'object') ? parsed.profiles : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function getEscalaEpMainRole(el) {
+    if (!el || el.id === undefined || el.id === null) return '';
+    const prof = escalaEpProfiles[String(el.id)];
+    return (prof && prof.mainRole) ? String(prof.mainRole).trim() : '';
+  }
+
+  async function fetchEscalaEpProfilesIfNeeded(force = false) {
+    const now = Date.now();
+    // Atualiza no máximo de 2 em 2 minutos (a menos que seja forçado)
+    if (!force && (isFetchingEscalaEpProfiles || (now - escalaEpProfilesFetchedAt < 120000))) {
+      return;
+    }
+    const cfg = window.scriptSyncCfg;
+    if (!cfg || !cfg.execUrl || !cfg.secret) return;
+
+    isFetchingEscalaEpProfiles = true;
+    try {
+      const res = await fetch(cfg.execUrl, {
+        method: 'POST',
+        mode: 'cors',
+        redirect: 'follow',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          key: cfg.secret,
+          secret: cfg.secret,
+          action: 'getEscala'
+        })
+      });
+      const text = await res.text();
+      const json = JSON.parse(text);
+      if (json && json.ok && json.escalaData && json.escalaData.profiles) {
+        const prevSig = JSON.stringify(escalaEpProfiles);
+        escalaEpProfiles = json.escalaData.profiles;
+        escalaEpProfilesFetchedAt = Date.now();
+        if (prevSig !== JSON.stringify(escalaEpProfiles) && isEscaladorPcActive()) {
+          renderEscaladorPcDashboard();
+        }
+      }
+    } catch (e) {
+      // Em modo offline mantém a cache local
+    } finally {
+      isFetchingEscalaEpProfiles = false;
+    }
+  }
 
   const FILTER_LABELS = {
     all: 'Todos os elementos',
@@ -195,6 +258,11 @@
   }
 
   function getSectorTotalBucket(el) {
+    const escalaRole = normText(getEscalaEpMainRole(el));
+    if (escalaRole.includes('graduado')) {
+      return 'Graduado';
+    }
+
     const raw = getSectorName(el);
     const norm = normText(raw);
     if (norm.includes('guarda') || norm.includes('instruendo') || norm === 'g') {
@@ -664,6 +732,9 @@
     const container = document.getElementById('escaladorPcView');
     if (!container) return;
 
+    // Garante que os perfis da Escala EP estão atualizados em segundo plano
+    fetchEscalaEpProfilesIfNeeded();
+
     if (!pcFocusDate) {
       const seed = (appState && appState.focusedDate && /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate))
         ? appState.focusedDate
@@ -689,7 +760,7 @@
         return false;
       }
       if (q) {
-        const hay = normText(`${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${el.scaleName || ''} ${getSectorName(el)} ${el.srh || ''}`);
+        const hay = normText(`${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${el.scaleName || ''} ${getSectorName(el)} ${getEscalaEpMainRole(el)} ${el.srh || ''}`);
         if (!hay.includes(q)) return false;
       }
       return true;
