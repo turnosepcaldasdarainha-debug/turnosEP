@@ -1048,14 +1048,18 @@
         return;
       }
 
+      const anchorISO = (appState && /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate || ''))
+        ? appState.focusedDate
+        : formatDateISO(new Date());
+      setProgrammaticScrollGuard(650);
       if (appState.viewMode === 'month') {
         mView.classList.remove('hidden');
-        initContinuousMonths(appState.focusedDate);
+        initContinuousMonths(anchorISO);
       } else if (appState.viewMode === 'week') {
         wView.classList.remove('hidden');
-        initContinuousWeeks(appState.focusedDate);
+        initContinuousWeeks(anchorISO);
       } else {
         dView.classList.remove('hidden');
-        initContinuousDays(appState.focusedDate);
+        initContinuousDays(anchorISO);
       }
     }

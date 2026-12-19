@@ -5692,7 +5692,7 @@
  : formatDateISO(new Date());
  appState.focusedDate = lockedDate;
  appState.displayMode = mode;
- window.__turnosEpProgrammaticScrollUntil = Date.now() + 450;
+ window.__turnosEpProgrammaticScrollUntil = Date.now() + 700;
  saveState(false, true);
  syncControlsUI();
  renderActiveView();

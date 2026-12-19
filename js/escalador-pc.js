@@ -629,6 +629,7 @@
     `;
     document.getElementById('btnTogglePcMobileLayout')?.addEventListener('click', () => {
       savePcPref(isEscaladorPcActive() ? 'mobile' : 'pc');
+      pcFocusDate = null;
       if (typeof renderActiveView === 'function') renderActiveView();
     });
   }
@@ -663,15 +664,15 @@
     const container = document.getElementById('escaladorPcView');
     if (!container) return;
 
-    if (appState && appState.focusedDate && /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate)) {
-      pcFocusDate = appState.focusedDate;
-    } else if (!pcFocusDate) {
-      pcFocusDate = formatDateISO(new Date());
-      if (appState) appState.focusedDate = pcFocusDate;
+    if (!pcFocusDate) {
+      const seed = (appState && appState.focusedDate && /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate))
+        ? appState.focusedDate
+        : formatDateISO(new Date());
+      pcFocusDate = seed;
+      const dtSeed = parseDateISO(seed);
+      pcYear = dtSeed.getFullYear();
+      pcMonth = dtSeed.getMonth();
     }
-    const dt = parseDateISO(pcFocusDate);
-    pcYear = dt.getFullYear();
-    pcMonth = dt.getMonth();
 
     const monthDates = getMonthDates(pcYear, pcMonth);
     if (!monthDates.includes(pcFocusDate)) {
