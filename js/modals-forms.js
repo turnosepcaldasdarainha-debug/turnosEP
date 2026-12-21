@@ -532,6 +532,7 @@
  }
  }
 
+ const executeRemoveSingleDay = () => {
  const prevSnap = snapshotCalendarDiffState(appState);
  const hasBaseOverride = hasManualBaseOverrideOnDate(elId, dateISO);
  const existingRaw = Array.isArray(appState.manualOverrides[manualKey])
@@ -566,6 +567,87 @@
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  showToast(`Turno ${getShiftConfig(removedItem.code).code} removido do dia ${formatDatePT(dateISO)}.`);
+ };
+
+ const rangeId = removedItem.customRangeId || '';
+ if (rangeId && appState.manualOverrides && typeof appState.manualOverrides === 'object') {
+ const elSuffix = `|${elId}`;
+ const matchingDates = [];
+ Object.keys(appState.manualOverrides).forEach((k) => {
+ if (!k.endsWith(elSuffix)) return;
+ const arr = appState.manualOverrides[k];
+ if (!Array.isArray(arr)) return;
+ if (arr.some((it) => it && !CORE_SHIFT_KEYS.includes(it.code) && it.customRangeId === rangeId)) {
+ matchingDates.push(k.split('|')[0]);
+ }
+ });
+ matchingDates.sort();
+
+ if (matchingDates.length > 1) {
+ const cfgRem = getShiftConfig(removedItem.code);
+ const seqStart = removedItem.rangeStart || matchingDates[0];
+ const seqEnd = removedItem.rangeEnd || matchingDates[matchingDates.length - 1];
+
+ openChoiceDialog({
+ title: `Apagar Turno em Sequência (${cfgRem.code})`,
+ text: `O turno "${cfgRem.code}" faz parte de uma sequência criada de ${formatDatePT(seqStart)} a ${formatDatePT(seqEnd)} (${matchingDates.length} dias restantes).
+
+Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar todos os turnos da sequência?`,
+ buttons: [
+ {
+ label: `Só este dia (${formatDatePT(dateISO)})`,
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs',
+ onClick: () => {
+ executeRemoveSingleDay();
+ }
+ },
+ {
+ label: `Toda a sequência (${matchingDates.length} dias)`,
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs',
+ onClick: () => {
+ const prevSnap = snapshotCalendarDiffState(appState);
+ let removedCount = 0;
+ Object.keys(appState.manualOverrides).forEach((k) => {
+ if (!k.endsWith(elSuffix)) return;
+ const arr = appState.manualOverrides[k];
+ if (!Array.isArray(arr)) return;
+ const targetDayISO = k.split('|')[0];
+ const hadMatch = arr.some((it) => it && !CORE_SHIFT_KEYS.includes(it.code) && it.customRangeId === rangeId);
+ if (!hadMatch) return;
+
+ const hasBaseOv = hasManualBaseOverrideOnDate(elId, targetDayISO);
+ const filtered = arr.filter((it) => !(it && !CORE_SHIFT_KEYS.includes(it.code) && it.customRangeId === rangeId));
+ removedCount += (arr.length - filtered.length);
+
+ if (!hasBaseOv && filtered.length === 0) {
+ delete appState.manualOverrides[k];
+ if (typeof window.recordDeletedEntity === 'function') {
+ window.recordDeletedEntity('manualOverride', k);
+ }
+ } else {
+ appState.manualOverrides[k] = filtered;
+ }
+ });
+ saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') {
+ flushPendingAppsScriptSync();
+ }
+ applyCalendarUpdateAfterDiff(prevSnap);
+ renderForm(elId);
+ showToast(`Sequência do turno ${cfgRem.code} removida (${removedCount} registo(s)).`);
+ }
+ },
+ {
+ label: 'Cancelar',
+ className: 'flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs'
+ }
+ ]
+ });
+ return;
+ }
+ }
+
+ executeRemoveSingleDay();
  });
  });
 
@@ -611,6 +693,8 @@
  // quantas vezes quiser, sem alterar nem congelar a escala ou os turnos base.
  if (!CORE_SHIFT_KEYS.includes(code)) {
  const applyDates = rangeDates.length > 0 ? rangeDates : [dateISO];
+ const isMultiDaySequence = applyDates.length > 1;
+ const customRangeId = isMultiDaySequence ? `cr_${Date.now()}_${Math.floor(Math.random() * 10000)}` : null;
  let lastCustomCount = 1;
  applyDates.forEach((targetDateISO) => {
  const tKey = `${targetDateISO}|${elId}`;
@@ -622,8 +706,11 @@
  const newCustomItem = {
  code,
  swapped: false,
- note: 'Turno personalizado',
+ note: isMultiDaySequence
+ ? `Turno personalizado (${formatDatePT(dateISO)} a ${formatDatePT(qeShiftRangeEndDate)})`
+ : 'Turno personalizado',
  isManual: true,
+ ...(isMultiDaySequence ? { customRangeId, rangeStart: dateISO, rangeEnd: qeShiftRangeEndDate } : {}),
  ...(wasBaseCleared ? { baseOverridden: true } : {})
  };
  const updatedList = hasBaseOv
