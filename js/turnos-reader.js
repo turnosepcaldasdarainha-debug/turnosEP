@@ -454,6 +454,11 @@
       return items;
     }
 
+    function hasEscaladorManualOverride(manualItems) {
+      if (!Array.isArray(manualItems)) return false;
+      return manualItems.length === 0 || manualItems.some((it) => it && Boolean(it.escaladorOverride));
+    }
+
     function getItemsBeforeNormalSwaps(elementId, dateISO) {
       const elId = Number(elementId);
       const manual = getManualItemsForElement(elId, dateISO);
@@ -467,6 +472,9 @@
       let items;
       let manualWorkItems = [];
       if (manual !== null) {
+        if (hasEscaladorManualOverride(manual)) {
+          return manual.map((it) => ({ ...it }));
+        }
         if (manual.some((it) => isAbsenceScheduleCode(it.code))) {
           return manual.map((it) => ({ ...it }));
         }
@@ -541,6 +549,9 @@
       const elId = Number(elementId);
       const manualToday = getManualItemsForElement(elId, dateISO);
       if (manualToday !== null) {
+        if (hasEscaladorManualOverride(manualToday)) {
+          return manualToday.map((it) => ({ ...it }));
+        }
         const hasManualAbsence = manualToday.some((it) => isAbsenceScheduleCode(it.code));
         const isManualOnlyFolga = !manualToday.some((it) => WORK_SHIFT_CODES.includes(it.code)) &&
           manualToday.some((it) => it.code === 'O' || it.code === 'O +SE');
@@ -649,7 +660,7 @@
     function getDayItemsForElement(elementId, dateISO) {
       const manualBaseToday = getManualItemsForElement(elementId, dateISO);
       const computedToday = getComputedDayItemsForElement(elementId, dateISO);
-      const useComputedToday = manualBaseToday === null || hasSwapOverrideOnDate(elementId, dateISO);
+      const useComputedToday = !hasEscaladorManualOverride(manualBaseToday) && (manualBaseToday === null || hasSwapOverrideOnDate(elementId, dateISO));
       const list = useComputedToday ? computedToday : manualBaseToday;
       return (Array.isArray(list) ? list : []).filter(
         (it) => it && CORE_SHIFT_KEYS.includes(String(it.code || '').toUpperCase())

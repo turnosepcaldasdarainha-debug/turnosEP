@@ -345,6 +345,8 @@
     }
     #elementsModal #elInputEmail,
     #elementsModal #elInputPassword,
+    #elementsModal #elInputScaleName,
+    #elementsModal #elInputUsualName,
     #guestFormModal #guestInputEmail,
     #guestFormModal #guestInputPassword,
     #loginEmailInput,

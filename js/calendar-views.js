@@ -971,8 +971,14 @@
       const myUid = getCurrentUserId();
       const myOwnEl = myUid ? getElementById(myUid) : null;
       const isLvl2WithoutSchedule = Boolean(!isAdmin() && !isGuest() && myOwnEl && !userHasOwnSchedule(myUid));
+      const selectedElObj = appState.selectedElement ? getElementById(appState.selectedElement) : null;
+      const isAdminSelectedWithoutSchedule = Boolean(
+        isAdmin() &&
+        selectedElObj &&
+        !orderedHeaderElements.some((el) => Number(el.id) === Number(selectedElObj.id))
+      );
 
-      if (orderedHeaderElements.length === 0 && !isLvl2WithoutSchedule) {
+      if (orderedHeaderElements.length === 0 && !isLvl2WithoutSchedule && !isAdminSelectedWithoutSchedule) {
         elSelect.innerHTML = `<option value="">Sem elementos c/ escala</option>`;
         elSelect.disabled = true;
         document.getElementById('subHeaderInfo').textContent = `${appState.elements.length} registado(s) • 0 com escala`;
@@ -981,10 +987,13 @@
         const ownEmptyOption = isLvl2WithoutSchedule
           ? `<option value="${myUid}">${formatElementShortLabel(myOwnEl)} (Sem escala)</option>`
           : '';
+        const adminEmptyOption = isAdminSelectedWithoutSchedule
+          ? `<option value="${selectedElObj.id}">${formatElementShortLabel(selectedElObj)} (Sem escala)</option>`
+          : '';
         const otherScheduled = isLvl2WithoutSchedule
           ? orderedHeaderElements.filter((el) => Number(el.id) !== Number(myUid))
           : orderedHeaderElements;
-        elSelect.innerHTML = ownEmptyOption + otherScheduled.map((el) =>
+        elSelect.innerHTML = adminEmptyOption + ownEmptyOption + otherScheduled.map((el) =>
           `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
         ).join('');
 

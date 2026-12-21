@@ -143,6 +143,13 @@
 
     /* ==================== FORMATAÇÃO DE NOMES & ETIQUETAS ==================== */
 
+    function formatTitleCasePT(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/(^|[\s-])([^\s-])/g, (_, sep, ch) => sep + ch.toUpperCase());
+    }
+    window.formatTitleCasePT = formatTitleCasePT;
+
     function getFirstAndLastName(fullName) {
       const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
       if (parts.length <= 1) return parts[0] || '';
@@ -504,14 +511,31 @@
       const migrated = migrateShiftSchemaV2ToV3(migratedV2);
       const needsLevelMigration = Number(migrated.accessLevelSchemaVersion || 1) < 2;
       const rawElements = Array.isArray(migrated.elements) ? migrated.elements : [];
+      let elementsFormatChanged = false;
       const elements = rawElements.map((el) => {
         if (!el || typeof el !== 'object') return el;
+        let updated = el;
         const rawLvl = String(el.level ?? '').trim().toLowerCase();
         if (needsLevelMigration && (rawLvl === '2' || rawLvl === '')) {
-          return { ...el, level: '3' };
+          updated = { ...updated, level: '3' };
         }
-        return el;
+        const curScaleName = String(updated.scaleName || '').trim();
+        const curUsualName = String(updated.usualName || '').trim();
+        const nextScaleName = curScaleName ? formatTitleCasePT(curScaleName) : '';
+        const nextUsualName = curUsualName ? formatTitleCasePT(curUsualName) : '';
+        if (nextScaleName !== curScaleName || nextUsualName !== curUsualName) {
+          elementsFormatChanged = true;
+          updated = {
+            ...updated,
+            scaleName: nextScaleName,
+            usualName: nextUsualName
+          };
+        }
+        return updated;
       });
+      if (elementsFormatChanged) {
+        window.__turnosEpPendingElementFormatSync = true;
+      }
       const maxElemId = elements.reduce((acc, el) => Math.max(acc, Number(el && el.id) || 0), 0);
       const rawGuests = Array.isArray(migrated.guests) ? migrated.guests : [];
       const guests = rawGuests.map((g) => {

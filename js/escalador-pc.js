@@ -93,6 +93,7 @@
     folga: 'De Folga (O)',
     ferias: 'Em Férias (F)',
     sem_escala: 'Sem escala atribuída',
+    alterados_esc: 'Alterados pelo Escalador (mês)',
     por_validar: 'Por Validar (Escalador)'
   };
 
@@ -333,6 +334,7 @@
       folga: new Set(),
       ferias: new Set(),
       sem_escala: new Set(),
+      alterados_esc: new Set(),
       por_validar: new Set()
     };
 
@@ -394,6 +396,14 @@
         const items = typeof getDayItemsForElement === 'function'
           ? getDayItemsForElement(elId, dISO)
           : [];
+        const mk = `${dISO}|${elId}`;
+        const rawMan = appState && appState.manualOverrides ? appState.manualOverrides[mk] : null;
+        if (
+          (Array.isArray(items) && items.some((it) => it && it.escaladorOverride)) ||
+          (Array.isArray(rawMan) && (rawMan.length === 0 || rawMan.some((it) => it && it.escaladorOverride)))
+        ) {
+          sets.alterados_esc.add(elId);
+        }
         if (!items || items.length === 0) {
           stat.SEM++;
           return;
@@ -888,7 +898,8 @@
       { key: 'folga', title: 'Folga O (dia)', count: metrics.sets.folga.size, cls: 'border-emerald-500/60 text-emerald-300' },
       { key: 'ferias', title: 'Férias F (dia)', count: metrics.sets.ferias.size, cls: 'border-amber-400/60 text-amber-200' },
       { key: 'ausencia', title: 'Ausência A (dia)', count: metrics.sets.ausencia.size, cls: 'border-red-500/60 text-red-300' },
-      { key: 'sem_escala', title: 'Sem Escala', count: metrics.sets.sem_escala.size, cls: metrics.sets.sem_escala.size > 0 ? 'border-rose-500 bg-rose-950/50 text-rose-200' : 'border-slate-700 text-slate-400' }
+      { key: 'sem_escala', title: 'Sem Escala', count: metrics.sets.sem_escala.size, cls: metrics.sets.sem_escala.size > 0 ? 'border-rose-500 bg-rose-950/50 text-rose-200' : 'border-slate-700 text-slate-400' },
+      { key: 'alterados_esc', title: 'Alt. Escalador', count: metrics.sets.alterados_esc.size, cls: metrics.sets.alterados_esc.size > 0 ? 'border-amber-400 bg-amber-950/40 text-amber-200' : 'border-slate-700 text-slate-400' }
     ];
 
     const cardsHtml = cards.map((c) => `
@@ -943,8 +954,21 @@
               ? `<span class="ml-0.5 text-[8px]" title="${noteMeta.hasEscalaDiaria ? 'Nota enviada para Observações da Escala Diária' : 'Nota privada do Escalador'}">${noteMeta.hasEscalaDiaria ? '📋' : '📌'}</span>`
               : '';
 
+            const manualKey = `${dISO}|${id}`;
+            const rawManual = appState && appState.manualOverrides ? appState.manualOverrides[manualKey] : null;
+            const isEscaladorEdited = Boolean(
+              (Array.isArray(items) && items.some((it) => it && it.escaladorOverride)) ||
+              (Array.isArray(rawManual) && (rawManual.length === 0 || rawManual.some((it) => it && it.escaladorOverride)))
+            );
+            const editedDotHtml = isEscaladorEdited
+              ? `<span class="pointer-events-none absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-amber-400 ring-1 ring-slate-950 shadow-xs"></span>`
+              : '';
+            const editedTooltip = isEscaladorEdited ? ' • Alterado manualmente pelo Escalador' : '';
+
             if (!items || items.length === 0) {
-              return `<td data-el-id="${id}" data-date="${dISO}" class="pc-matrix-cell cursor-pointer border border-slate-800/90 text-center text-[9px] text-slate-600 hover:bg-slate-800 ${isFocusCol ? 'ring-1 ring-inset ring-sky-500/50 bg-sky-950/20' : ''}">—${noteIcon}</td>`;
+              return `<td data-el-id="${id}" data-date="${dISO}"
+                title="${escapeHtml(formatElementShortLabel(el))} • ${formatDatePT(dISO)} • Sem turno${editedTooltip} • Clique: Notas | Segure: Alterar Turno"
+                class="pc-matrix-cell relative cursor-pointer border border-slate-800/90 text-center text-[9px] text-slate-600 hover:bg-slate-800 ${isFocusCol ? 'ring-1 ring-inset ring-sky-500/50 bg-sky-950/20' : ''}">—${noteIcon}${editedDotHtml}</td>`;
             }
             const primary = items[0];
             const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(primary.code) : { code: primary.code, bg: '#334155', text: '#fff' };
@@ -957,21 +981,24 @@
             const swapDot = isPend ? '⏳' : (hasSwap ? '↻' : '');
             return `
               <td data-el-id="${id}" data-date="${dISO}"
-                title="${escapeHtml(formatElementShortLabel(el))} • ${formatDatePT(dISO)} • ${escapeHtml(codesTxt)}${swapDot ? ' (Troca)' : ''} • Clique: Notas/Trocas | Segure: Alterar Turno"
+                title="${escapeHtml(formatElementShortLabel(el))} • ${formatDatePT(dISO)} • ${escapeHtml(codesTxt)}${swapDot ? ' (Troca)' : ''}${editedTooltip} • Clique: Notas/Trocas | Segure: Alterar Turno"
                 class="pc-matrix-cell cursor-pointer border border-slate-800/90 p-0.5 text-center align-middle hover:brightness-110 ${isFocusCol ? 'ring-1 ring-inset ring-sky-400' : ''}">
-                <div class="rounded text-[10.5px] font-extrabold leading-tight px-1 py-1 truncate ${noteMeta.hasEscalaDiaria ? 'ring-1 ring-sky-300' : ''}"
-                  style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(codesTxt)}${swapDot ? `<span class="ml-0.5 text-[8px]">${swapDot}</span>` : ''}${noteIcon}</div>
+                <div class="relative rounded text-[10.5px] font-extrabold leading-tight px-1 py-1 truncate ${noteMeta.hasEscalaDiaria ? 'ring-1 ring-sky-300' : ''}"
+                  style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(codesTxt)}${swapDot ? `<span class="ml-0.5 text-[8px]">${swapDot}</span>` : ''}${noteIcon}${editedDotHtml}</div>
               </td>
             `;
           }).join('');
 
+          const isTopSelected = Boolean(appState && Number(appState.selectedElement) === id);
           return `
             <tr class="hover:bg-slate-900/80">
-              <td class="pc-sticky-col border border-slate-700/80 bg-slate-900 px-2 py-1 text-left align-middle">
+              <td data-select-el-id="${id}" title="Clique para colocar ${escapeHtml(formatElementShortLabel(el))} no topo (Trocas / Escala / Horas)"
+                class="pc-sticky-col pc-select-element-cell cursor-pointer border border-slate-700/80 px-2 py-1 text-left align-middle hover:bg-slate-800/95 transition ${isTopSelected ? 'bg-sky-950/80 ring-1 ring-inset ring-sky-400' : 'bg-slate-900'}">
                 <div class="flex items-center justify-between gap-1.5">
                   <div class="min-w-0">
-                    <div class="text-[11px] font-extrabold text-white truncate">
-                      ${el.scaleNum ? `<span class="text-sky-400 mr-1">${escapeHtml(el.scaleNum)}</span>` : ''}${escapeHtml(getElementDisplayName(el))}
+                    <div class="text-[11px] font-extrabold text-white truncate flex items-center gap-1">
+                      <span class="truncate">${el.scaleNum ? `<span class="text-sky-400 mr-1">${escapeHtml(el.scaleNum)}</span>` : ''}${escapeHtml(getElementDisplayName(el))}</span>
+                      <span class="pc-el-selected-badge shrink-0 text-[9px] text-sky-300 ${isTopSelected ? '' : 'hidden'}" title="Selecionado no topo">★</span>
                     </div>
                     <div class="text-[9.5px] text-slate-400 truncate flex items-center gap-1">
                       <span>${escapeHtml(getSectorName(el))}</span>
@@ -1066,7 +1093,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-11 gap-1.5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
           ${cardsHtml}
         </div>
 
@@ -1235,6 +1262,34 @@
           if (typeof saveState === 'function') saveState(false, true);
         }
         renderEscaladorPcDashboard();
+      });
+    });
+
+    container.querySelectorAll('.pc-select-element-cell').forEach((td) => {
+      td.addEventListener('click', () => {
+        const elId = Number(td.dataset.selectElId);
+        if (!elId) return;
+        const elObj = typeof getElementById === 'function' ? getElementById(elId) : null;
+        if (!elObj) return;
+
+        appState.selectedElement = elId;
+        if (typeof saveState === 'function') saveState(false, true);
+        if (typeof syncControlsUI === 'function') syncControlsUI();
+
+        container.querySelectorAll('.pc-select-element-cell').forEach((cell) => {
+          const isMatch = Number(cell.dataset.selectElId) === elId;
+          cell.classList.toggle('bg-sky-950/80', isMatch);
+          cell.classList.toggle('bg-slate-900', !isMatch);
+          cell.classList.toggle('ring-1', isMatch);
+          cell.classList.toggle('ring-inset', isMatch);
+          cell.classList.toggle('ring-sky-400', isMatch);
+          const badge = cell.querySelector('.pc-el-selected-badge');
+          if (badge) badge.classList.toggle('hidden', !isMatch);
+        });
+
+        if (typeof showToast === 'function') {
+          showToast(`Elemento selecionado no topo: ${formatElementShortLabel(elObj)} (pronto para Trocas / Escala).`);
+        }
       });
     });
 

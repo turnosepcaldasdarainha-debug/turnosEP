@@ -13,6 +13,20 @@
         'loginConfirmPasswordInput'
       ]);
 
+      const titleCaseIds = new Set([
+        'elInputScaleName',
+        'elInputUsualName'
+      ]);
+
+      function applyTitleCase(str) {
+        if (typeof window.formatTitleCasePT === 'function') {
+          return window.formatTitleCasePT(str);
+        }
+        return String(str || '')
+          .toLowerCase()
+          .replace(/(^|[\s-])([^\s-])/g, (_, sep, ch) => sep + ch.toUpperCase());
+      }
+
       function isTargetUppercaseInput(el) {
         if (!el || excludedIds.has(el.id)) return false;
         const type = (el.type || '').toLowerCase();
@@ -31,9 +45,11 @@
         if (!isTargetUppercaseInput(target)) return;
         const start = target.selectionStart;
         const end = target.selectionEnd;
-        const upper = target.value.toUpperCase();
-        if (target.value !== upper) {
-          target.value = upper;
+        const formatted = titleCaseIds.has(target.id)
+          ? applyTitleCase(target.value)
+          : target.value.toUpperCase();
+        if (target.value !== formatted) {
+          target.value = formatted;
           if (typeof start === 'number' && typeof end === 'number') {
             try { target.setSelectionRange(start, end); } catch (err) {}
           }
