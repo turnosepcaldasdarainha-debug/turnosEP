@@ -433,9 +433,12 @@
  return manual.map((it) => ({ ...it }));
  }
  manualWorkItems = manual.filter((it) => WORK_SHIFT_CODES.includes(it.code));
- manualOnlyFolga = manualWorkItems.length === 0 && manual.some((it) => String(it.code || '').toUpperCase() === 'O');
+ manualOnlyFolga = manualWorkItems.length === 0 && manual.some((it) => isFolgaShiftCode(it.code));
 
- if (!hasCertasOnDate && (manualOnlyFolga || manual.length === 0)) {
+ if (manualOnlyFolga) {
+ return manual.map((it) => ({ ...it }));
+ }
+ if (!hasCertasOnDate && manual.length === 0) {
  return manual.map((it) => ({ ...it }));
  }
  if (!hasCertasOnDate) {
@@ -553,8 +556,13 @@
  function getComputedDayItemsForElement(elementId, dateISO) {
  const elId = Number(elementId);
  const manualToday = getManualItemsForElement(elId, dateISO);
- if (manualToday !== null && manualToday.some((it) => isAbsenceScheduleCode(it.code))) {
+ if (manualToday !== null) {
+ const hasManualAbsence = manualToday.some((it) => isAbsenceScheduleCode(it.code));
+ const isManualOnlyFolga = !manualToday.some((it) => WORK_SHIFT_CODES.includes(it.code)) &&
+ manualToday.some((it) => isFolgaShiftCode(it.code));
+ if (hasManualAbsence || isManualOnlyFolga) {
  return manualToday.map((it) => ({ ...it }));
+ }
  }
  let items = getItemsBeforeNormalSwaps(elId, dateISO).map((it) => ({ ...it }));
 
@@ -1153,6 +1161,7 @@
  }
 
  function applyIncrementalCalendarUpdate(changedDates) {
+ if (typeof isEscaladorPcActive === 'function' && isEscaladorPcActive()) return false;
  if (!(changedDates instanceof Set) || changedDates.size === 0) return false;
 
  const scrollContainer = document.getElementById('calendarScrollContainer');
