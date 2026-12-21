@@ -162,37 +162,42 @@
       return getFirstAndLastName(el.name);
     }
 
+    function getElementDisplayNameUpper(el) {
+      if (!el) return '';
+      return getElementDisplayName(el).toUpperCase();
+    }
+
     function formatElementShortLabel(el) {
       if (!el) return '';
-      const shortName = getElementDisplayName(el);
+      const shortName = getElementDisplayNameUpper(el);
       const nr = el.scaleNum ? `[${el.scaleNum}] ` : '';
       return `${nr}${shortName}`;
     }
 
     function formatElementScaleOnly(el) {
       if (!el) return '';
-      return el.scaleNum ? String(el.scaleNum) : getElementDisplayName(el);
+      return el.scaleNum ? String(el.scaleNum) : getElementDisplayNameUpper(el);
     }
 
     function formatOwnerInParens(ownerEl) {
       if (!ownerEl) return '';
-      const ownerName = getElementDisplayName(ownerEl) || formatElementScaleOnly(ownerEl);
+      const ownerName = getElementDisplayNameUpper(ownerEl) || formatElementScaleOnly(ownerEl);
       const ownerScale = ownerEl.scaleNum ? ` #${ownerEl.scaleNum}` : '';
       return ownerName ? ` (${ownerName}${ownerScale})` : '';
     }
 
     function formatElementAbbreviatedName(el) {
       if (!el) return '';
-      if (el.scaleName && String(el.scaleName).trim()) return String(el.scaleName).trim();
+      if (el.scaleName && String(el.scaleName).trim()) return String(el.scaleName).trim().toUpperCase();
       const parts = String(el.name || '').trim().split(/\s+/).filter(Boolean);
       if (parts.length === 0) return '';
-      if (parts.length === 1) return parts[0];
-      return `${parts[0][0].toUpperCase()}. ${parts[parts.length - 1]}`;
+      if (parts.length === 1) return parts[0].toUpperCase();
+      return `${parts[0][0].toUpperCase()}. ${parts[parts.length - 1].toUpperCase()}`;
     }
 
     function formatElementFirstLastAndScale(el) {
       if (!el) return '';
-      const flName = getElementDisplayName(el);
+      const flName = getElementDisplayNameUpper(el);
       const scalePart = el.scaleNum ? `, Nr. ${el.scaleNum}` : '';
       return `${flName}${scalePart}`;
     }

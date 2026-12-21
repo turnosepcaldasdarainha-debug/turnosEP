@@ -367,6 +367,15 @@
       .trim();
   }
 
+  function getElementUsualNameUpper(el) {
+    if (!el) return '';
+    if (typeof getElementDisplayNameUpper === 'function') return getElementDisplayNameUpper(el);
+    const raw = (el.usualName && String(el.usualName).trim())
+      ? String(el.usualName).trim()
+      : getElementDisplayName(el);
+    return raw.toUpperCase();
+  }
+
   function getSectorName(el) {
     if (!el) return 'Sem sector';
     const raw = String(el.sector || el.group || el.category || 'Sem sector').trim();
@@ -1147,7 +1156,7 @@
                 <div class="flex items-center justify-between gap-1.5">
                   <div class="min-w-0">
                     <div class="text-[11px] font-extrabold text-white truncate flex items-center gap-1">
-                      <span class="truncate">${el.scaleNum ? `<span class="text-sky-400 mr-1">${escapeHtml(el.scaleNum)}</span>` : ''}${escapeHtml(getElementDisplayName(el))}</span>
+                      <span class="truncate">${el.scaleNum ? `<span class="text-sky-400 mr-1">${escapeHtml(el.scaleNum)}</span>` : ''}${escapeHtml(getElementUsualNameUpper(el))}</span>
                       <span class="pc-el-selected-badge shrink-0 text-[9px] text-sky-300 ${isTopSelected ? '' : 'hidden'}" title="Selecionado no topo">★</span>
                     </div>
                     <div class="text-[9.5px] text-slate-400 truncate flex items-center gap-1">
@@ -1236,8 +1245,14 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <input id="pcEscaladorSearch" type="text" value="${escapeHtml(pcSearchQuery)}" placeholder="🔎 Procurar nome, nr. escala ou sector..."
-              class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1 text-xs text-white w-48 xl:w-56 focus:outline-none focus:border-sky-400" />
+            <div class="relative inline-flex items-center">
+              <input id="pcEscaladorSearch" type="text" value="${escapeHtml(pcSearchQuery)}" placeholder="🔎 Procurar nome, nr. escala ou sector..."
+                class="bg-slate-950 border border-slate-700 rounded-xl pl-2.5 pr-7 py-1 text-xs text-white w-48 xl:w-56 focus:outline-none focus:border-sky-400" />
+              <button type="button" id="btnPcClearSearch" title="Limpar pesquisa" aria-label="Limpar pesquisa"
+                class="${String(pcSearchQuery || '').trim() ? '' : 'hidden '}absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center text-[11px] font-black transition">
+                ✕
+              </button>
+            </div>
             <button type="button" id="btnPcToggleStats" class="px-2.5 py-1 rounded-xl border text-xs font-bold transition whitespace-nowrap ${pcShowStats ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">
               📊 ${pcShowStats ? 'Ocultar Estatística' : 'Ver Estatística'}
             </button>
@@ -1368,6 +1383,12 @@
         if (typeof saveState === 'function') saveState(false, true);
       }
       renderEscaladorPcDashboard();
+    });
+    document.getElementById('btnPcClearSearch')?.addEventListener('click', () => {
+      pcSoloElementId = null;
+      pcSearchQuery = '';
+      renderEscaladorPcDashboard();
+      document.getElementById('pcEscaladorSearch')?.focus();
     });
     document.getElementById('pcEscaladorSearch')?.addEventListener('input', (e) => {
       pcSoloElementId = null;

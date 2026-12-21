@@ -73,7 +73,8 @@
 
   function getElementDisplayNameRo(el) {
     if (!el) return '';
-    if (typeof getElementDisplayName === 'function') return getElementDisplayName(el);
+    if (typeof getElementDisplayNameUpper === 'function') return getElementDisplayNameUpper(el);
+    if (typeof getElementDisplayName === 'function') return getElementDisplayName(el).toUpperCase();
     if (el.usualName && String(el.usualName).trim()) return String(el.usualName).trim();
     return getFirstAndLastRo(el.name);
   }

@@ -1393,7 +1393,7 @@
       const lvl = document.getElementById('drawerUserLevel');
       if (lbl) {
         lbl.textContent = guest
-          ? (guestObj ? getElementDisplayName(guestObj) : 'Convidado')
+          ? (guestObj ? getElementDisplayName(guestObj).toUpperCase() : 'CONVIDADO')
           : (el ? formatElementShortLabel(el) : 'Administrador (Inicial)');
       }
       if (lvl) {
