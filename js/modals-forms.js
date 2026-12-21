@@ -301,7 +301,7 @@
  ${currentItems.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : currentItems.map((it, itemIdx) => {
  if (CORE_SHIFT_KEYS.includes(it.code)) return createShiftBadgeHTML(it, 'normal');
  const cfg = getShiftConfig(it.code);
- return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-xs px-2 py-0.5 leading-tight" style="background-color:${cfg.bg};color:${cfg.text};"><span>${cfg.code}</span><button type="button" data-remove-idx="${itemIdx}" title="Remover este turno personalizado" class="btn-remove-custom-occurrence ml-0.5 px-1 rounded bg-black/25 hover:bg-black/45 text-[10px] leading-none">✕</button></span>`;
+ return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-xs px-2 py-1 leading-tight" style="background-color:${cfg.bg};color:${cfg.text};"><span>${cfg.code}</span><button type="button" data-remove-idx="${itemIdx}" title="Remover este turno personalizado" class="btn-remove-custom-occurrence ml-0.5 px-1.5 py-0.5 rounded bg-black/30 hover:bg-black/55 text-[11px] font-black leading-none cursor-pointer">✕</button></span>`;
  }).join('')}
  </div>
  </div>
@@ -570,27 +570,58 @@
  };
 
  const rangeId = removedItem.customRangeId || '';
- if (rangeId && appState.manualOverrides && typeof appState.manualOverrides === 'object') {
  const elSuffix = `|${elId}`;
- const matchingDates = [];
+ let seqDates = [];
+ let matchByRangeId = false;
+
+ if (appState.manualOverrides && typeof appState.manualOverrides === 'object') {
+ if (rangeId) {
  Object.keys(appState.manualOverrides).forEach((k) => {
  if (!k.endsWith(elSuffix)) return;
  const arr = appState.manualOverrides[k];
  if (!Array.isArray(arr)) return;
  if (arr.some((it) => it && !CORE_SHIFT_KEYS.includes(it.code) && it.customRangeId === rangeId)) {
- matchingDates.push(k.split('|')[0]);
+ seqDates.push(k.split('|')[0]);
  }
  });
- matchingDates.sort();
+ seqDates.sort();
+ if (seqDates.length > 1) {
+ matchByRangeId = true;
+ }
+ }
 
- if (matchingDates.length > 1) {
+ // Fallback para sequências de dias seguidos criadas antes de existir customRangeId
+ if (!matchByRangeId) {
+ seqDates = [dateISO];
+ const hasSameCodeOnDay = (dISO) => {
+ const arr = appState.manualOverrides[`${dISO}${elSuffix}`];
+ return Array.isArray(arr) && arr.some((it) => it && !CORE_SHIFT_KEYS.includes(it.code) && it.code === removedItem.code);
+ };
+ let backDate = addDaysISO(dateISO, -1);
+ let guardBack = 0;
+ while (guardBack < 366 && hasSameCodeOnDay(backDate)) {
+ seqDates.unshift(backDate);
+ backDate = addDaysISO(backDate, -1);
+ guardBack++;
+ }
+ let fwdDate = addDaysISO(dateISO, 1);
+ let guardFwd = 0;
+ while (guardFwd < 366 && hasSameCodeOnDay(fwdDate)) {
+ seqDates.push(fwdDate);
+ fwdDate = addDaysISO(fwdDate, 1);
+ guardFwd++;
+ }
+ }
+ }
+
+ if (seqDates.length > 1) {
  const cfgRem = getShiftConfig(removedItem.code);
- const seqStart = removedItem.rangeStart || matchingDates[0];
- const seqEnd = removedItem.rangeEnd || matchingDates[matchingDates.length - 1];
+ const seqStart = (matchByRangeId && removedItem.rangeStart) || seqDates[0];
+ const seqEnd = (matchByRangeId && removedItem.rangeEnd) || seqDates[seqDates.length - 1];
 
  openChoiceDialog({
  title: `Apagar Turno em Sequência (${cfgRem.code})`,
- text: `O turno "${cfgRem.code}" faz parte de uma sequência criada de ${formatDatePT(seqStart)} a ${formatDatePT(seqEnd)} (${matchingDates.length} dias restantes).
+ text: `O turno "${cfgRem.code}" faz parte de uma sequência de ${formatDatePT(seqStart)} a ${formatDatePT(seqEnd)} (${seqDates.length} dias).
 
 Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar todos os turnos da sequência?`,
  buttons: [
@@ -602,21 +633,30 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
  },
  {
- label: `Toda a sequência (${matchingDates.length} dias)`,
+ label: `Toda a sequência (${seqDates.length} dias)`,
  className: 'flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs',
  onClick: () => {
  const prevSnap = snapshotCalendarDiffState(appState);
  let removedCount = 0;
- Object.keys(appState.manualOverrides).forEach((k) => {
- if (!k.endsWith(elSuffix)) return;
+ seqDates.forEach((targetDayISO) => {
+ const k = `${targetDayISO}${elSuffix}`;
  const arr = appState.manualOverrides[k];
  if (!Array.isArray(arr)) return;
- const targetDayISO = k.split('|')[0];
- const hadMatch = arr.some((it) => it && !CORE_SHIFT_KEYS.includes(it.code) && it.customRangeId === rangeId);
- if (!hadMatch) return;
 
  const hasBaseOv = hasManualBaseOverrideOnDate(elId, targetDayISO);
- const filtered = arr.filter((it) => !(it && !CORE_SHIFT_KEYS.includes(it.code) && it.customRangeId === rangeId));
+ let filtered;
+ if (matchByRangeId) {
+ filtered = arr.filter((it) => !(it && !CORE_SHIFT_KEYS.includes(it.code) && it.customRangeId === rangeId));
+ } else {
+ let removedOne = false;
+ filtered = arr.filter((it) => {
+ if (!removedOne && it && !CORE_SHIFT_KEYS.includes(it.code) && it.code === removedItem.code) {
+ removedOne = true;
+ return false;
+ }
+ return true;
+ });
+ }
  removedCount += (arr.length - filtered.length);
 
  if (!hasBaseOv && filtered.length === 0) {
@@ -644,7 +684,6 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  ]
  });
  return;
- }
  }
 
  executeRemoveSingleDay();
@@ -760,6 +799,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
 
  const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
+ ...it,
  code: it.code,
  swapped: Boolean(it.swapped),
  swapFolga: Boolean(it.swapFolga),
