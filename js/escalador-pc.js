@@ -137,39 +137,73 @@
     return `${dateISO}|${Number(elementId)}|${shiftKey}`;
   }
 
+  function mapShiftCodeToRelatorioTurno(shiftCode) {
+    const c = String(shiftCode || '').trim().toUpperCase();
+    if (c === 'T0') return 'T0';
+    if (c === 'T1' || c === 'T2' || c === 'DIURNO' || c === 'DIA' || c === 'PAT') return 'T1_T2';
+    if (c === 'T3') return 'T3';
+    return '';
+  }
+
+  function getRelatorioTurnoDisplayLabel(turnoGroup) {
+    if (turnoGroup === 'T0') return 'T0';
+    if (turnoGroup === 'T1_T2') return 'T1 e T2';
+    if (turnoGroup === 'T3') return 'T3';
+    return 'Turno do elemento';
+  }
+
+  function appendObservacoesText(existingText, newLinesOrText) {
+    const base = String(existingText || '').trim();
+    const incomingLines = (Array.isArray(newLinesOrText) ? newLinesOrText : String(newLinesOrText || '').split(/\r?\n/))
+      .map((l) => String(l || '').trim())
+      .filter(Boolean);
+    if (incomingLines.length === 0) return base;
+
+    const existingLines = base ? base.split(/\r?\n/).map((l) => l.trim()) : [];
+    const existingSet = new Set(existingLines.map((l) => l.toLowerCase()));
+    const toAppend = incomingLines.filter((l) => !existingSet.has(l.toLowerCase()));
+    if (toAppend.length === 0) return base;
+    return base ? `${base}\n${toAppend.join('\n')}` : toAppend.join('\n');
+  }
+
   function getEscaladorNoteEntry(dateISO, elementId, shiftKey) {
     if (!canViewEscaladorNotes()) return null;
     const store = ensureEscaladorNotesStore();
     const raw = store[getEscaladorNoteKey(dateISO, elementId, shiftKey)];
     if (!raw || typeof raw !== 'object') return null;
+    const shiftCode = String(raw.shiftCode || '');
     return {
       text: String(raw.text || ''),
       sendToEscalaDiaria: Boolean(raw.sendToEscalaDiaria),
-      shiftCode: String(raw.shiftCode || ''),
+      sendToRelatorioGraduado: Boolean(raw.sendToRelatorioGraduado),
+      relatorioTurno: String(raw.relatorioTurno || mapShiftCodeToRelatorioTurno(shiftCode)),
+      shiftCode,
       updatedAt: String(raw.updatedAt || ''),
       authorId: raw.authorId ? Number(raw.authorId) : null
     };
   }
 
   function getEscaladorNotesSummaryForCell(elementId, dateISO) {
-    if (!canViewEscaladorNotes()) return { hasAny: false, hasEscalaDiaria: false, count: 0 };
+    if (!canViewEscaladorNotes()) return { hasAny: false, hasEscalaDiaria: false, hasRelatorioGraduado: false, count: 0 };
     const store = ensureEscaladorNotesStore();
     const prefix = `${dateISO}|${Number(elementId)}|`;
     let count = 0;
     let hasEscalaDiaria = false;
+    let hasRelatorioGraduado = false;
     Object.keys(store).forEach((k) => {
       if (!k.startsWith(prefix)) return;
       const entry = store[k];
       if (entry && String(entry.text || '').trim()) {
         count++;
         if (entry.sendToEscalaDiaria) hasEscalaDiaria = true;
+        if (entry.sendToRelatorioGraduado) hasRelatorioGraduado = true;
       }
     });
-    return { hasAny: count > 0, hasEscalaDiaria, count };
+    return { hasAny: count > 0, hasEscalaDiaria, hasRelatorioGraduado, count };
   }
 
   /**
-   * Payload pronto a consumir pela app Escala EP para preencher "Observações:" da Escala Diária.
+   * Payload pronto a consumir pela app Escala EP para acrescentar (sem apagar) em "Observações:" da Escala Diária.
    */
   function getEscalaDiariaObservacoesForDate(dateISO) {
     const store = ensureEscaladorNotesStore();
@@ -200,6 +234,7 @@
         shiftCode,
         text,
         sendToEscalaDiaria: true,
+        appendOnly: true,
         updatedAt: entry.updatedAt || ''
       });
     });
@@ -219,8 +254,86 @@
 
     return {
       dateISO,
+      appendOnly: true,
       generatedAt: new Date().toISOString(),
       observacoesTexto,
+      items
+    };
+  }
+
+  /**
+   * Payload pronto a consumir pela app Escala EP para acrescentar (sem apagar) na "Obs." da Pág. 1
+   * do Relatório do Graduado de Serviço, separado por turno (T0, T1_T2, T3).
+   */
+  function getRelatorioGraduadoObservacoesForDate(dateISO, turnoFilter = '') {
+    const store = ensureEscaladorNotesStore();
+    const prefix = `${dateISO}|`;
+    const items = [];
+    const byTurno = { T0: [], T1_T2: [], T3: [], OUTRO: [] };
+
+    Object.keys(store).forEach((key) => {
+      if (!key.startsWith(prefix)) return;
+      const entry = store[key];
+      if (!entry || !entry.sendToRelatorioGraduado) return;
+      const text = String(entry.text || '').trim();
+      if (!text) return;
+
+      const parts = key.split('|');
+      const elId = Number(parts[1] || 0);
+      const shiftKey = parts[2] || '';
+      const el = typeof getElementById === 'function' ? getElementById(elId) : null;
+      const scaleNum = el && el.scaleNum ? String(el.scaleNum).trim() : '';
+      const elementName = el ? (typeof getElementDisplayName === 'function' ? getElementDisplayName(el) : el.name) : `Elemento ${elId}`;
+      const rawShiftCode = String(entry.shiftCode || shiftKey.split('_')[0] || '').toUpperCase();
+      const relatorioTurno = String(entry.relatorioTurno || mapShiftCodeToRelatorioTurno(rawShiftCode) || 'OUTRO');
+
+      if (turnoFilter && relatorioTurno !== turnoFilter) return;
+
+      const item = {
+        dateISO,
+        elementId: elId,
+        scaleNum,
+        elementName,
+        shiftKey,
+        shiftCode: rawShiftCode,
+        relatorioTurno,
+        text,
+        sendToRelatorioGraduado: true,
+        appendOnly: true,
+        updatedAt: entry.updatedAt || ''
+      };
+      items.push(item);
+      if (byTurno[relatorioTurno]) byTurno[relatorioTurno].push(item);
+      else byTurno.OUTRO.push(item);
+    });
+
+    const sortItems = (arr) => arr.sort((a, b) => {
+      const nA = Number(a.scaleNum) || 999999;
+      const nB = Number(b.scaleNum) || 999999;
+      if (nA !== nB) return nA - nB;
+      return a.elementName.localeCompare(b.elementName, 'pt', { sensitivity: 'base' });
+    });
+    sortItems(items);
+    Object.values(byTurno).forEach(sortItems);
+
+    const formatList = (arr) => arr.map((it) => {
+      const nrTag = it.scaleNum ? `[${it.scaleNum}] ` : '';
+      const shTag = it.shiftCode ? ` (${it.shiftCode})` : '';
+      return `${nrTag}${it.elementName}${shTag}: ${it.text}`;
+    }).join('\n');
+
+    return {
+      dateISO,
+      appendOnly: true,
+      generatedAt: new Date().toISOString(),
+      observacoesTexto: formatList(items),
+      byTurnoTexto: {
+        T0: formatList(byTurno.T0),
+        T1_T2: formatList(byTurno.T1_T2),
+        T3: formatList(byTurno.T3),
+        OUTRO: formatList(byTurno.OUTRO)
+      },
+      byTurno,
       items
     };
   }
@@ -560,28 +673,37 @@
 
     if (!items || items.length === 0) {
       const shiftKey = 'SEM_0';
-      const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false };
+      const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false, sendToRelatorioGraduado: false };
       body.innerHTML = `
-        <div class="bg-slate-800/75 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${shiftKey}" data-shift-code="SEM">
+        <div class="bg-slate-800/75 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${shiftKey}" data-shift-code="SEM" data-relatorio-turno="">
           <div class="text-xs text-slate-300 font-semibold">Sem escala atribuída neste dia.</div>
           <textarea rows="2" placeholder="Nota privada do Escalador..."
             class="esc-note-textarea w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(saved.text)}</textarea>
-          <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
-            <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
-            <span>Colocar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (app Escala EP)</span>
-          </label>
+          <div class="space-y-1.5">
+            <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
+              <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
+              <span>Acrescentar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (app Escala EP)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-amber-200 bg-amber-950/35 border border-amber-500/30 rounded-xl px-2.5 py-2">
+              <input type="checkbox" class="esc-note-send-rel-chk w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" ${saved.sendToRelatorioGraduado ? 'checked' : ''} />
+              <span>Acrescentar na <strong>Obs. do Relatório do Graduado de Serviço</strong> (Pág. 1 • dia correspondente)</span>
+            </label>
+          </div>
         </div>
       `;
     } else {
       body.innerHTML = items.map((it, idx) => {
+        const rawCodeUpper = String(it.code || '').toUpperCase();
         const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(it.code) : { code: it.code, bg: '#334155', text: '#fff', hours: '' };
-        const shiftKey = `${String(it.code || '').toUpperCase()}_${idx}`;
-        const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false };
+        const shiftKey = `${rawCodeUpper}_${idx}`;
+        const relTurno = mapShiftCodeToRelatorioTurno(rawCodeUpper);
+        const relTurnoLbl = getRelatorioTurnoDisplayLabel(relTurno);
+        const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false, sendToRelatorioGraduado: false };
         const swapHtml = formatSwapDetailHTML(it, el);
 
         return `
-          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${escapeHtml(shiftKey)}" data-shift-code="${escapeHtml(cfg.code)}">
-            <div class="flex items-center justify-between gap-2">
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${escapeHtml(shiftKey)}" data-shift-code="${escapeHtml(rawCodeUpper)}" data-relatorio-turno="${escapeHtml(relTurno)}">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="inline-flex items-center justify-center font-extrabold rounded-md text-xs px-2.5 py-1 shrink-0"
                   style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(cfg.code)}</span>
@@ -590,7 +712,10 @@
                   ${cfg.hours ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(cfg.hours)}</div>` : ''}
                 </div>
               </div>
-              ${saved.sendToEscalaDiaria ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40 font-bold shrink-0">📋 Escala EP</span>' : ''}
+              <div class="flex items-center gap-1 shrink-0">
+                ${saved.sendToEscalaDiaria ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40 font-bold">📋 Escala</span>' : ''}
+                ${saved.sendToRelatorioGraduado ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold">📑 Rel. ${escapeHtml(relTurnoLbl)}</span>` : ''}
+              </div>
             </div>
 
             ${swapHtml}
@@ -598,10 +723,16 @@
             <textarea rows="2" placeholder="Nota privada do Escalador para o turno ${escapeHtml(cfg.code)}..."
               class="esc-note-textarea w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(saved.text)}</textarea>
 
-            <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
-              <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
-              <span>Colocar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (app Escala EP)</span>
-            </label>
+            <div class="space-y-1.5">
+              <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
+                <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
+                <span>Acrescentar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (app Escala EP)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-amber-200 bg-amber-950/35 border border-amber-500/30 rounded-xl px-2.5 py-2">
+                <input type="checkbox" class="esc-note-send-rel-chk w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" ${saved.sendToRelatorioGraduado ? 'checked' : ''} />
+                <span>Acrescentar na <strong>Obs. do Relatório do Graduado de Serviço</strong> (Pág. 1 • <strong>${escapeHtml(relTurnoLbl)}</strong>)</span>
+              </label>
+            </div>
           </div>
         `;
       }).join('');
@@ -693,16 +824,21 @@
 
     body.querySelectorAll('.esc-note-shift-card').forEach((card) => {
       const shiftKey = card.dataset.shiftKey || '';
-      const shiftCode = card.dataset.shiftCode || '';
+      const shiftCode = String(card.dataset.shiftCode || '').toUpperCase();
+      const relatorioTurno = String(card.dataset.relatorioTurno || mapShiftCodeToRelatorioTurno(shiftCode));
       const txt = (card.querySelector('.esc-note-textarea')?.value || '').trim();
       const sendChk = Boolean(card.querySelector('.esc-note-send-chk')?.checked);
+      const sendRelChk = Boolean(card.querySelector('.esc-note-send-rel-chk')?.checked);
       const key = getEscaladorNoteKey(activeEscNoteDateISO, activeEscNoteElId, shiftKey);
 
       if (txt) {
         store[key] = {
           text: txt,
           sendToEscalaDiaria: sendChk,
+          sendToRelatorioGraduado: sendRelChk,
+          relatorioTurno,
           shiftCode,
+          appendOnly: true,
           authorId,
           updatedAt: nowISO
         };
@@ -954,8 +1090,18 @@
             const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(id, dISO) : [];
             const isFocusCol = dISO === pcFocusDate;
             const noteMeta = getEscaladorNotesSummaryForCell(id, dISO);
+            const noteGlyph = noteMeta.hasEscalaDiaria && noteMeta.hasRelatorioGraduado
+              ? '📋📑'
+              : (noteMeta.hasEscalaDiaria ? '📋' : (noteMeta.hasRelatorioGraduado ? '📑' : '📌'));
+            const noteTitle = noteMeta.hasEscalaDiaria && noteMeta.hasRelatorioGraduado
+              ? 'Nota para Observações da Escala Diária + Obs. Relatório do Graduado (Pág. 1)'
+              : (noteMeta.hasEscalaDiaria
+                ? 'Nota para Observações da Escala Diária (Escala EP)'
+                : (noteMeta.hasRelatorioGraduado
+                  ? 'Nota para Obs. do Relatório do Graduado (Pág. 1)'
+                  : 'Nota privada do Escalador'));
             const noteIcon = noteMeta.hasAny
-              ? `<span class="ml-0.5 text-[8px]" title="${noteMeta.hasEscalaDiaria ? 'Nota enviada para Observações da Escala Diária' : 'Nota privada do Escalador'}">${noteMeta.hasEscalaDiaria ? '📋' : '📌'}</span>`
+              ? `<span class="ml-0.5 text-[8px]" title="${noteTitle}">${noteGlyph}</span>`
               : '';
 
             const manualKey = `${dISO}|${id}`;
@@ -1391,6 +1537,9 @@
   window.renderEscaladorPcDashboard = renderEscaladorPcDashboard;
   window.openEscaladorCellNoteModal = openEscaladorCellNoteModal;
   window.getEscalaDiariaObservacoesForDate = getEscalaDiariaObservacoesForDate;
+  window.getRelatorioGraduadoObservacoesForDate = getRelatorioGraduadoObservacoesForDate;
+  window.mapShiftCodeToRelatorioTurno = mapShiftCodeToRelatorioTurno;
+  window.appendObservacoesText = appendObservacoesText;
   window.focusEscaladorPcToday = function () {
     const todayISO = formatDateISO(new Date());
     const dt = parseDateISO(todayISO);

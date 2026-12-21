@@ -15,10 +15,11 @@
  : {};
  const prefix = `${dateISO}|${Number(elId)}|`;
  const matchKey = Object.keys(store).find((k) => k.startsWith(prefix) && store[k] && String(store[k].text || '').trim());
- if (!matchKey) return { text: '', sendToEscalaDiaria: false };
+ if (!matchKey) return { text: '', sendToEscalaDiaria: false, sendToRelatorioGraduado: false };
  return {
  text: String(store[matchKey].text || ''),
- sendToEscalaDiaria: Boolean(store[matchKey].sendToEscalaDiaria)
+ sendToEscalaDiaria: Boolean(store[matchKey].sendToEscalaDiaria),
+ sendToRelatorioGraduado: Boolean(store[matchKey].sendToRelatorioGraduado)
  };
  }
 
@@ -32,13 +33,20 @@
  if (typeof canViewEscaladorNotes !== 'function' || !canViewEscaladorNotes()) return false;
  const noteInp = document.getElementById('qeEscNoteInput');
  const sendChk = document.getElementById('qeEscSendToDiariaChk');
+ const sendRelChk = document.getElementById('qeEscSendToRelatorioChk');
  if (!noteInp) return false;
 
  const text = String(noteInp.value || '').trim();
  const sendToEscalaDiaria = Boolean(sendChk && sendChk.checked);
+ const sendToRelatorioGraduado = Boolean(sendRelChk && sendRelChk.checked);
  if (!appState.escaladorNotes || typeof appState.escaladorNotes !== 'object') {
  appState.escaladorNotes = {};
  }
+
+ const cleanCode = String(shiftCode || '').toUpperCase();
+ const relatorioTurno = typeof window.mapShiftCodeToRelatorioTurno === 'function'
+ ? window.mapShiftCodeToRelatorioTurno(cleanCode)
+ : (cleanCode === 'T0' ? 'T0' : (['T1', 'T2', 'DIURNO', 'DIA', 'PAT'].includes(cleanCode) ? 'T1_T2' : (cleanCode === 'T3' ? 'T3' : '')));
 
  const key = getEscaladorQuickEditNoteKey(dateISO, elId, shiftCode);
  if (!text) {
@@ -49,7 +57,10 @@
  appState.escaladorNotes[key] = {
  text,
  sendToEscalaDiaria,
- shiftCode: String(shiftCode || '').toUpperCase(),
+ sendToRelatorioGraduado,
+ relatorioTurno,
+ shiftCode: cleanCode,
+ appendOnly: true,
  authorId: typeof getCurrentUserId === 'function' ? getCurrentUserId() : null,
  updatedAt: new Date().toISOString()
  };
@@ -364,15 +375,21 @@
  </div>
  <textarea id="qeEscNoteInput" rows="2" placeholder="Opcional: nota para o turno que vai inserir ou acrescentar..."
  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(getExistingEscaladorQuickNote(dateISO, elId).text)}</textarea>
- <div class="flex flex-wrap items-center justify-between gap-2">
+ <div class="space-y-1.5">
  <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200">
  <input id="qeEscSendToDiariaChk" type="checkbox" ${getExistingEscaladorQuickNote(dateISO, elId).sendToEscalaDiaria ? 'checked' : ''} class="w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" />
- <span>Incluir nas <strong>"Observações"</strong> da <strong>Escala Diária</strong> (Escala EP)</span>
+ <span>Acrescentar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (Escala EP)</span>
  </label>
+ <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-amber-200">
+ <input id="qeEscSendToRelatorioChk" type="checkbox" ${getExistingEscaladorQuickNote(dateISO, elId).sendToRelatorioGraduado ? 'checked' : ''} class="w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />
+ <span>Acrescentar na <strong>Obs. do Relatório do Graduado de Serviço</strong> (Pág. 1 • Turno correspondente)</span>
+ </label>
+ <div class="flex justify-end pt-0.5">
  <button id="btnQeSaveEscNoteOnly" type="button"
  class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-bold text-[10.5px] transition">
  💾 Guardar Nota
  </button>
+ </div>
  </div>
  </div>
  ` : ''}
