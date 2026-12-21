@@ -13,6 +13,7 @@
   let pcSearchQuery = '';
   let pcShowStats = false;
   let pcSortMode = 'scale'; // 'scale' | 'shift' | 'alpha'
+  let pcSoloElementId = null; // ID do elemento isolado por 2x clique (ou null)
 
   // Contexto atual do modal de notas do Escalador
   let activeEscNoteElId = null;
@@ -860,6 +861,9 @@
 
     const visibleElements = metrics.elements.filter((el) => {
       const id = Number(el.id);
+      if (pcSoloElementId !== null) {
+        return id === Number(pcSoloElementId);
+      }
       if (pcActiveFilter !== 'all' && (!metrics.sets[pcActiveFilter] || !metrics.sets[pcActiveFilter].has(id))) {
         return false;
       }
@@ -992,7 +996,7 @@
           const isTopSelected = Boolean(appState && Number(appState.selectedElement) === id);
           return `
             <tr class="hover:bg-slate-900/80">
-              <td data-select-el-id="${id}" title="Clique para colocar ${escapeHtml(formatElementShortLabel(el))} no topo (Trocas / Escala / Horas)"
+              <td data-select-el-id="${id}" title="Clique: selecionar ${escapeHtml(formatElementShortLabel(el))} no topo • 2x clique: mostrar apenas este elemento"
                 class="pc-sticky-col pc-select-element-cell cursor-pointer border border-slate-700/80 px-2 py-1 text-left align-middle hover:bg-slate-800/95 transition ${isTopSelected ? 'bg-sky-950/80 ring-1 ring-inset ring-sky-400' : 'bg-slate-900'}">
                 <div class="flex items-center justify-between gap-1.5">
                   <div class="min-w-0">
@@ -1061,6 +1065,10 @@
       `;
     }).join('') : '';
 
+    const soloElObj = pcSoloElementId !== null && typeof getElementById === 'function'
+      ? getElementById(pcSoloElementId)
+      : null;
+
     container.innerHTML = `
       <div class="p-2 space-y-1.5 max-w-[1920px] mx-auto pb-10">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
@@ -1099,7 +1107,8 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
           <div class="flex flex-wrap items-center gap-2">
-            <span>Filtro ativo: <strong class="text-sky-300">${FILTER_LABELS[pcActiveFilter] || pcActiveFilter}</strong> (${visibleElements.length}/${metrics.elements.length} elementos)</span>
+            <span>Filtro ativo: <strong class="text-sky-300">${soloElObj ? `Apenas: ${escapeHtml(formatElementShortLabel(soloElObj))}` : (FILTER_LABELS[pcActiveFilter] || pcActiveFilter)}</strong> (${visibleElements.length}/${metrics.elements.length} elementos)</span>
+            ${soloElObj ? `<button type="button" id="btnPcClearSoloEl" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold transition">✕ Mostrar todos</button>` : ''}
             <label class="inline-flex items-center gap-1.5 text-[10.5px] text-slate-300">
               <span>Ordenar:</span>
               <select id="pcEscaladorSortSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-[10.5px] font-bold text-white focus:outline-none focus:border-sky-400">
@@ -1215,6 +1224,7 @@
       renderEscaladorPcDashboard();
     });
     document.getElementById('pcEscaladorSearch')?.addEventListener('input', (e) => {
+      pcSoloElementId = null;
       pcSearchQuery = e.target.value || '';
       renderEscaladorPcDashboard();
       const inp = document.getElementById('pcEscaladorSearch');
@@ -1248,10 +1258,16 @@
 
     container.querySelectorAll('.pc-filter-card').forEach((btn) => {
       btn.addEventListener('click', () => {
+        pcSoloElementId = null;
         const picked = btn.dataset.pcFilter || 'all';
         pcActiveFilter = (picked === 'por_validar' && pcActiveFilter === 'por_validar') ? 'all' : picked;
         renderEscaladorPcDashboard();
       });
+    });
+
+    document.getElementById('btnPcClearSoloEl')?.addEventListener('click', () => {
+      pcSoloElementId = null;
+      renderEscaladorPcDashboard();
     });
 
     container.querySelectorAll('.pc-day-th').forEach((th) => {
@@ -1290,6 +1306,28 @@
         if (typeof showToast === 'function') {
           showToast(`Elemento selecionado no topo: ${formatElementShortLabel(elObj)} (pronto para Trocas / Escala).`);
         }
+      });
+
+      td.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const elId = Number(td.dataset.selectElId);
+        if (!elId) return;
+        const elObj = typeof getElementById === 'function' ? getElementById(elId) : null;
+
+        if (Number(pcSoloElementId) === elId) {
+          pcSoloElementId = null;
+          if (typeof showToast === 'function') showToast('A mostrar todos os elementos.');
+        } else {
+          pcSoloElementId = elId;
+          appState.selectedElement = elId;
+          if (typeof saveState === 'function') saveState(false, true);
+          if (typeof syncControlsUI === 'function') syncControlsUI();
+          if (typeof showToast === 'function' && elObj) {
+            showToast(`A mostrar apenas: ${formatElementShortLabel(elObj)} (2x clique para mostrar todos).`);
+          }
+        }
+        renderEscaladorPcDashboard();
       });
     });
 
