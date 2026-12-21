@@ -140,7 +140,7 @@
   function getElementDisplayName(el) {
     if (!el) return '';
     if (el.usualName && String(el.usualName).trim()) return String(el.usualName).trim();
-    return getElementDisplayName(el);
+    return getFirstAndLastName(el.name);
   }
 
   function createTurnosReader(turnosState) {
@@ -471,8 +471,11 @@
           return manual.map((it) => ({ ...it }));
         }
         manualWorkItems = manual.filter((it) => WORK_SHIFT_CODES.includes(it.code));
-        const manualOnlyFolga = manualWorkItems.length === 0 && manual.some((it) => it.code === 'O');
-        if (!hasCertasOnDate && (manualOnlyFolga || manual.length === 0)) {
+        const manualOnlyFolga = manualWorkItems.length === 0 && manual.some((it) => it.code === 'O' || it.code === 'O +SE');
+        if (manualOnlyFolga) {
+          return manual.map((it) => ({ ...it }));
+        }
+        if (!hasCertasOnDate && manual.length === 0) {
           return manual.map((it) => ({ ...it }));
         }
         if (!hasCertasOnDate) {
@@ -537,8 +540,13 @@
     function getComputedDayItemsForElement(elementId, dateISO) {
       const elId = Number(elementId);
       const manualToday = getManualItemsForElement(elId, dateISO);
-      if (manualToday !== null && manualToday.some((it) => isAbsenceScheduleCode(it.code))) {
-        return manualToday.map((it) => ({ ...it }));
+      if (manualToday !== null) {
+        const hasManualAbsence = manualToday.some((it) => isAbsenceScheduleCode(it.code));
+        const isManualOnlyFolga = !manualToday.some((it) => WORK_SHIFT_CODES.includes(it.code)) &&
+          manualToday.some((it) => it.code === 'O' || it.code === 'O +SE');
+        if (hasManualAbsence || isManualOnlyFolga) {
+          return manualToday.map((it) => ({ ...it }));
+        }
       }
       let items = getItemsBeforeNormalSwaps(elId, dateISO).map((it) => ({ ...it }));
       const swapRules = Array.isArray(state.swapRules) ? state.swapRules : [];
