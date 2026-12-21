@@ -93,6 +93,10 @@
  ? selectedTopId
  : (appState.preferredElementId || appState.elements[0].id));
 
+ let qeShiftRangeEndDate = '';
+ let qeShiftRangeCalYear = dObj.getFullYear();
+ let qeShiftRangeCalMonth = dObj.getMonth();
+
  const renderForm = (elId) => {
  const currentItems = getDayItemsForElement(elId, dateISO);
  const manualKey = `${dateISO}|${elId}`;
@@ -103,12 +107,11 @@
  ).join('');
 
  const restrictedCustomOnly = typeof isRestrictedToCustomShiftsOnly === 'function' && isRestrictedToCustomShiftsOnly();
- const allKeys = restrictedCustomOnly
-   ? getAllShiftKeys().filter((k) => !CORE_SHIFT_KEYS.includes(k))
-   : getAllShiftKeys();
- const toggleShiftButtons = allKeys.length === 0
-   ? `<p class="col-span-full text-[11px] text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-2 text-center">Ainda não tem turnos personalizados criados. Pode criá-los no menu <strong>Personalizar</strong>.</p>`
-   : allKeys.map((code) => {
+ const allShiftKeysList = getAllShiftKeys();
+ const baseShiftKeys = restrictedCustomOnly ? [] : allShiftKeysList.filter((k) => CORE_SHIFT_KEYS.includes(k));
+ const customShiftKeys = allShiftKeysList.filter((k) => !CORE_SHIFT_KEYS.includes(k));
+
+ const renderShiftBtnHTML = (code) => {
  const cfg = getShiftConfig(code);
  const countInDay = currentItems.filter((it) => it.code === code).length;
  const isPresent = countInDay > 0;
@@ -124,7 +127,12 @@
  ${cfg.code}
  </button>
  `;
- }).join('');
+ };
+
+ const baseShiftButtonsHtml = baseShiftKeys.map(renderShiftBtnHTML).join('');
+ const customShiftButtonsHtml = customShiftKeys.length === 0
+   ? `<p class="col-span-full text-[11px] text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-2 text-center">Ainda não tem turnos personalizados criados. Pode criá-los no menu <strong>Personalizar</strong>.</p>`
+   : customShiftKeys.map(renderShiftBtnHTML).join('');
 
  const t0Minus1Active = getUserT1Minus1();
  const nextDayISO = addDaysISO(dateISO, 1);
@@ -298,15 +306,54 @@
  </div>
  </div>
 
- <div class="space-y-1.5">
+ <div class="space-y-2">
+ ${!restrictedCustomOnly ? `
  <div class="flex items-center justify-between">
- <label class="block text-[11px] font-bold text-sky-300 uppercase tracking-wider">1. Alterar Turnos (Ativar / Retirar)</label>
+ <label class="block text-[11px] font-bold text-sky-300 uppercase tracking-wider">1. Turnos Base (Ativar / Retirar)</label>
  <span class="text-[10px] text-slate-400">✓ = turno atual</span>
  </div>
  <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
- ${toggleShiftButtons}
+ ${baseShiftButtonsHtml}
  </div>
- <p class="text-[11px] text-slate-400">Clicar no mesmo turno (<span class="text-amber-300 font-bold">✓</span>) retira-o; clicar noutro turno acrescenta-o.</p>
+ <hr class="border-slate-700 my-2" />
+ ` : ''}
+
+ <div class="flex items-center justify-between">
+ <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider">${restrictedCustomOnly ? '1. Turnos Personalizados' : 'Turnos Personalizados'}</label>
+ <span class="text-[10px] text-slate-400">Sem influência nos turnos base</span>
+ </div>
+ <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+ ${customShiftButtonsHtml}
+ </div>
+ <p class="text-[11px] text-slate-400">${restrictedCustomOnly
+   ? 'Pode acrescentar os seus turnos personalizados as vezes que quiser (mantendo os turnos base inalterados) ou retirá-los clicando em ✕ acima.'
+   : 'Clicar no mesmo turno base (<span class="text-amber-300 font-bold">✓</span>) retira-o; os turnos personalizados acumulam livremente sem alterar os turnos base.'}</p>
+
+ <div class="bg-slate-800/70 border border-slate-700 rounded-xl p-2.5 space-y-2">
+ <div class="flex flex-wrap items-center justify-between gap-1.5">
+ <label for="qeShiftRangeEndDate" class="text-[11px] font-bold text-sky-300">
+ Data de Fim <span class="text-slate-400 font-normal">(opcional • preencher de ${formatDatePT(dateISO)} até...)</span>
+ </label>
+ <div class="flex items-center gap-1 shrink-0">
+ <button id="btnToggleQeShiftRangeMiniCal" type="button"
+ class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300 transition">
+ 📅 Mini-Calendário
+ </button>
+ <button id="btnClearQeShiftRangeEndDate" type="button" title="Apagar Data de Fim"
+ class="${qeShiftRangeEndDate ? '' : 'hidden'} px-2 py-0.5 rounded bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-[10px] font-bold text-rose-200 transition">
+ ✕ Apagar
+ </button>
+ </div>
+ </div>
+ <input id="qeShiftRangeEndDate" type="date" min="${dateISO}" value="${qeShiftRangeEndDate}"
+ class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400" />
+ <div id="qeShiftRangeMiniCalContainer" class="hidden"></div>
+ ${qeShiftRangeEndDate && qeShiftRangeEndDate > dateISO ? `
+ <div class="text-[10.5px] text-emerald-300 font-semibold">
+ ✓ Ao clicar num turno acima, será preenchido de <strong>${formatDatePT(dateISO)}</strong> até <strong>${formatDatePT(qeShiftRangeEndDate)}</strong> (${diffDays(dateISO, qeShiftRangeEndDate) + 1} dias).
+ </div>
+ ` : ''}
+ </div>
  ${(typeof canViewEscaladorNotes === 'function' && canViewEscaladorNotes()) ? `
  <div class="mt-2 bg-slate-900/90 border border-amber-500/40 rounded-xl p-2.5 space-y-2">
  <div class="flex items-center justify-between gap-2">
@@ -342,6 +389,129 @@
 
  document.getElementById('quickEditElSelect').addEventListener('change', (e) => {
  renderForm(Number(e.target.value));
+ });
+
+ const qeRangeEndInp = document.getElementById('qeShiftRangeEndDate');
+ const qeRangeMiniCalBox = document.getElementById('qeShiftRangeMiniCalContainer');
+ const btnClearQeRangeEnd = document.getElementById('btnClearQeShiftRangeEndDate');
+
+ const renderQeShiftRangeMiniCal = () => {
+ if (!qeRangeMiniCalBox || qeRangeMiniCalBox.classList.contains('hidden')) return;
+ const firstDay = new Date(qeShiftRangeCalYear, qeShiftRangeCalMonth, 1);
+ const startOffset = (firstDay.getDay() + 6) % 7;
+ const daysInMonth = new Date(qeShiftRangeCalYear, qeShiftRangeCalMonth + 1, 0).getDate();
+
+ let cellsHtml = '';
+ for (let i = 0; i < startOffset; i++) {
+ cellsHtml += `<div class="h-8"></div>`;
+ }
+ for (let d = 1; d <= daysInMonth; d++) {
+ const dISO = `${qeShiftRangeCalYear}-${String(qeShiftRangeCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+ const isBeforeStart = dISO < dateISO;
+ const isStartDay = dISO === dateISO;
+ const isSelectedEnd = Boolean(qeShiftRangeEndDate && dISO === qeShiftRangeEndDate);
+ const isInRange = Boolean(qeShiftRangeEndDate && dISO > dateISO && dISO < qeShiftRangeEndDate);
+
+ let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
+ if (isBeforeStart) {
+ cls += 'bg-slate-900/40 text-slate-600 cursor-not-allowed';
+ } else if (isSelectedEnd) {
+ cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+ } else if (isStartDay) {
+ cls += 'bg-amber-400 text-slate-950 font-extrabold cursor-pointer';
+ } else if (isInRange) {
+ cls += 'bg-emerald-500/80 hover:bg-emerald-400 text-slate-950 font-bold cursor-pointer';
+ } else {
+ cls += 'bg-slate-900/80 hover:bg-slate-800 text-slate-100 border border-slate-800 cursor-pointer';
+ }
+ cellsHtml += `<button type="button" data-date="${dISO}" ${isBeforeStart ? 'disabled' : ''} class="qe-range-mini-day ${cls}"><span>${d}</span></button>`;
+ }
+
+ qeRangeMiniCalBox.innerHTML = `
+ <div class="bg-slate-950/95 border border-sky-500/40 rounded-xl p-2 space-y-1.5">
+ <div class="flex items-center justify-between gap-1">
+ <button type="button" id="btnQeRangeCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+ <span class="text-[10px] font-extrabold text-white">Data de Fim • ${MONTH_NAMES[qeShiftRangeCalMonth]} ${qeShiftRangeCalYear}</span>
+ <button type="button" id="btnQeRangeCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+ </div>
+ <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+ <div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div><div>D</div>
+ </div>
+ <div class="grid grid-cols-7 gap-0.5">${cellsHtml}</div>
+ <div class="flex items-center justify-between text-[9px] text-slate-300 pt-0.5">
+ <span>${qeShiftRangeEndDate ? `Até: <strong class="text-white">${formatDatePT(qeShiftRangeEndDate)}</strong>` : 'Escolha a data de fim'}</span>
+ <div class="flex items-center gap-1">
+ ${qeShiftRangeEndDate ? '<button type="button" id="btnQeRangeCalClearInside" class="px-1.5 py-0.5 rounded bg-rose-950 hover:bg-rose-900 text-rose-200 font-bold">Apagar</button>' : ''}
+ <button type="button" id="btnQeRangeCalClose" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">Fechar</button>
+ </div>
+ </div>
+ </div>
+ `;
+
+ document.getElementById('btnQeRangeCalPrev')?.addEventListener('click', () => {
+ const prevD = new Date(qeShiftRangeCalYear, qeShiftRangeCalMonth - 1, 1);
+ qeShiftRangeCalYear = prevD.getFullYear();
+ qeShiftRangeCalMonth = prevD.getMonth();
+ renderQeShiftRangeMiniCal();
+ });
+ document.getElementById('btnQeRangeCalNext')?.addEventListener('click', () => {
+ const nextD = new Date(qeShiftRangeCalYear, qeShiftRangeCalMonth + 1, 1);
+ qeShiftRangeCalYear = nextD.getFullYear();
+ qeShiftRangeCalMonth = nextD.getMonth();
+ renderQeShiftRangeMiniCal();
+ });
+ document.getElementById('btnQeRangeCalClearInside')?.addEventListener('click', () => {
+ qeShiftRangeEndDate = '';
+ renderForm(elId);
+ });
+ document.getElementById('btnQeRangeCalClose')?.addEventListener('click', () => {
+ qeRangeMiniCalBox.classList.add('hidden');
+ });
+ qeRangeMiniCalBox.querySelectorAll('.qe-range-mini-day:not([disabled])').forEach((dayBtn) => {
+ dayBtn.addEventListener('click', () => {
+ const picked = dayBtn.dataset.date;
+ qeShiftRangeEndDate = picked === dateISO ? '' : picked;
+ if (qeShiftRangeEndDate) {
+ const pd = parseDateISO(qeShiftRangeEndDate);
+ qeShiftRangeCalYear = pd.getFullYear();
+ qeShiftRangeCalMonth = pd.getMonth();
+ }
+ renderForm(elId);
+ });
+ });
+ };
+
+ document.getElementById('btnToggleQeShiftRangeMiniCal')?.addEventListener('click', () => {
+ if (!qeRangeMiniCalBox) return;
+ qeRangeMiniCalBox.classList.toggle('hidden');
+ if (!qeRangeMiniCalBox.classList.contains('hidden')) {
+ const ref = parseDateISO(qeShiftRangeEndDate || dateISO);
+ qeShiftRangeCalYear = ref.getFullYear();
+ qeShiftRangeCalMonth = ref.getMonth();
+ renderQeShiftRangeMiniCal();
+ }
+ });
+
+ btnClearQeRangeEnd?.addEventListener('click', () => {
+ qeShiftRangeEndDate = '';
+ renderForm(elId);
+ showToast('Data de fim apagada.');
+ });
+
+ qeRangeEndInp?.addEventListener('change', (e) => {
+ const val = String(e.target.value || '').trim();
+ if (val && val < dateISO) {
+ showToast('A Data de Fim deve ser igual ou posterior ao dia selecionado.');
+ qeShiftRangeEndDate = '';
+ } else {
+ qeShiftRangeEndDate = val === dateISO ? '' : val;
+ if (qeShiftRangeEndDate) {
+ const pd = parseDateISO(qeShiftRangeEndDate);
+ qeShiftRangeCalYear = pd.getFullYear();
+ qeShiftRangeCalMonth = pd.getMonth();
+ }
+ }
+ renderForm(elId);
  });
 
  body.querySelectorAll('.btn-remove-custom-occurrence').forEach((rmBtn) => {
@@ -428,14 +598,27 @@
  }
  const prevSnap = snapshotCalendarDiffState(appState);
 
+ const hasValidRangeEnd = Boolean(qeShiftRangeEndDate && qeShiftRangeEndDate > dateISO);
+ const rangeDates = [];
+ if (hasValidRangeEnd) {
+ const totalSpan = diffDays(dateISO, qeShiftRangeEndDate);
+ for (let dOff = 0; dOff <= totalSpan; dOff++) {
+ rangeDates.push(addDaysISO(dateISO, dOff));
+ }
+ }
+
  // Turnos criados pelo utilizador acumulam livremente com todos os turnos,
  // quantas vezes quiser, sem alterar nem congelar a escala ou os turnos base.
  if (!CORE_SHIFT_KEYS.includes(code)) {
- const hasBaseOverride = hasManualBaseOverrideOnDate(elId, dateISO);
- const existingRaw = Array.isArray(appState.manualOverrides[manualKey])
- ? appState.manualOverrides[manualKey].map((it) => ({ ...it }))
+ const applyDates = rangeDates.length > 0 ? rangeDates : [dateISO];
+ let lastCustomCount = 1;
+ applyDates.forEach((targetDateISO) => {
+ const tKey = `${targetDateISO}|${elId}`;
+ const hasBaseOv = hasManualBaseOverrideOnDate(elId, targetDateISO);
+ const existingRaw = Array.isArray(appState.manualOverrides[tKey])
+ ? appState.manualOverrides[tKey].map((it) => ({ ...it }))
  : [];
- const wasBaseCleared = hasBaseOverride && !existingRaw.some((it) => it && CORE_SHIFT_KEYS.includes(it.code));
+ const wasBaseCleared = hasBaseOv && !existingRaw.some((it) => it && CORE_SHIFT_KEYS.includes(it.code));
  const newCustomItem = {
  code,
  swapped: false,
@@ -443,21 +626,49 @@
  isManual: true,
  ...(wasBaseCleared ? { baseOverridden: true } : {})
  };
-
- const updatedList = hasBaseOverride
+ const updatedList = hasBaseOv
  ? [...existingRaw, newCustomItem]
  : [...existingRaw.filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code)), newCustomItem];
-
- const totalCustomCount = updatedList.filter((it) => it.code === code).length;
- saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
- appState.manualOverrides[manualKey] = updatedList;
+ lastCustomCount = updatedList.filter((it) => it.code === code).length;
+ saveEscaladorNoteFromQuickEdit(targetDateISO, elId, code);
+ appState.manualOverrides[tKey] = updatedList;
+ });
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') {
  flushPendingAppsScriptSync();
  }
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
- showToast(`Turno ${getShiftConfig(code).code} acumulado (${totalCustomCount}×) no dia ${formatDatePT(dateISO)}.`);
+ if (applyDates.length > 1) {
+ showToast(`Turno ${getShiftConfig(code).code} aplicado de ${formatDatePT(dateISO)} até ${formatDatePT(qeShiftRangeEndDate)} (${applyDates.length} dias).`);
+ } else {
+ showToast(`Turno ${getShiftConfig(code).code} acumulado (${lastCustomCount}×) no dia ${formatDatePT(dateISO)}.`);
+ }
+ return;
+ }
+
+ // Se Data de Fim estiver definida para Turno Base (Níveis 1 e 1a), preenche todos os dias do intervalo
+ if (rangeDates.length > 1) {
+ rangeDates.forEach((targetDateISO) => {
+ const tKey = `${targetDateISO}|${elId}`;
+ const preservedCustom = getManualPersonalCustomItemsForElement(elId, targetDateISO);
+ const baseItem = {
+ code,
+ swapped: false,
+ note: 'Alteração manual (período)',
+ isManual: true,
+ ...(isEscaladorForceOverride ? { escaladorOverride: true } : {})
+ };
+ saveEscaladorNoteFromQuickEdit(targetDateISO, elId, code);
+ appState.manualOverrides[tKey] = [baseItem, ...preservedCustom];
+ });
+ saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') {
+ flushPendingAppsScriptSync();
+ }
+ applyCalendarUpdateAfterDiff(prevSnap);
+ renderForm(elId);
+ showToast(`Turno ${getShiftConfig(code).code} aplicado de ${formatDatePT(dateISO)} até ${formatDatePT(qeShiftRangeEndDate)} (${rangeDates.length} dias).`);
  return;
  }
 
