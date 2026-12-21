@@ -860,6 +860,10 @@
               Object.keys(appState).forEach((k) => { delete appState[k]; });
               Object.assign(appState, normalized);
               lastStampedSnapshot = captureSimpleStateSnapshot(appState);
+              if (window.__turnosEpPendingElementFormatSync && typeof isAdmin === 'function' && isAdmin()) {
+                window.__turnosEpPendingElementFormatSync = false;
+                scheduleAppsScriptAutoSync();
+              }
 
               if (typeof saveState === 'function') {
                 saveState(true, true);

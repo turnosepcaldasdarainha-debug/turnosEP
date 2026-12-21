@@ -414,6 +414,14 @@
  body.querySelectorAll('.btn-toggle-shift').forEach((btn) => {
  btn.addEventListener('click', () => {
  const code = btn.dataset.code;
+ const isEscaladorForceOverride = Boolean(
+ typeof isAdmin === 'function' && isAdmin() &&
+ typeof isEscaladorPcActive === 'function' && isEscaladorPcActive()
+ );
+ const markEscaladorOverride = (list) => {
+ if (!isEscaladorForceOverride || !Array.isArray(list)) return list;
+ return list.map((it) => (it && CORE_SHIFT_KEYS.includes(it.code) ? { ...it, escaladorOverride: true } : it));
+ };
  if (restrictedCustomOnly && CORE_SHIFT_KEYS.includes(code)) {
  showToast('Apenas pode adicionar turnos personalizados criados por si.');
  return;
@@ -472,7 +480,7 @@
  if (!hadCodeBefore && hasCodeAfter) {
  saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
  }
- appState.manualOverrides[manualKey] = listToSave;
+ appState.manualOverrides[manualKey] = markEscaladorOverride(listToSave);
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') {
  flushPendingAppsScriptSync();
@@ -668,7 +676,7 @@
  return;
  }
 
- if (!isManualAvulsoCompatibleWithCertas(elId, dateISO, updatedList)) {
+ if (!isEscaladorForceOverride && !isManualAvulsoCompatibleWithCertas(elId, dateISO, updatedList)) {
  showToast(`Turno ${getShiftConfig(code).code} incompatível com as Trocas Certas neste dia (não pode interferir na rotação).`);
  return;
  }
@@ -677,7 +685,7 @@
  }
  }
 
- appState.manualOverrides[manualKey] = updatedList;
+ appState.manualOverrides[manualKey] = markEscaladorOverride(updatedList);
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') {
  flushPendingAppsScriptSync();
@@ -1725,8 +1733,8 @@
  }
  catSelect.value = el.category || 'Guarda';
  document.getElementById('elInputScaleNum').value = el.scaleNum || '';
- document.getElementById('elInputScaleName').value = el.scaleName || '';
- if (document.getElementById('elInputUsualName')) document.getElementById('elInputUsualName').value = el.usualName || '';
+ document.getElementById('elInputScaleName').value = el.scaleName ? (typeof formatTitleCasePT === 'function' ? formatTitleCasePT(el.scaleName) : el.scaleName) : '';
+ if (document.getElementById('elInputUsualName')) document.getElementById('elInputUsualName').value = el.usualName ? (typeof formatTitleCasePT === 'function' ? formatTitleCasePT(el.usualName) : el.usualName) : '';
  document.getElementById('elInputSRH').value = el.srh || '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
  syncElementLevelSelectOptions(el.level || '3');
@@ -2422,11 +2430,13 @@
 
  function saveElementFromForm() {
  const editId = document.getElementById('editElementId').value;
- const name = document.getElementById('elInputName').value.trim();
+ const name = document.getElementById('elInputName').value.trim().toUpperCase();
  const category = document.getElementById('elInputCategory').value;
  const scaleNum = document.getElementById('elInputScaleNum').value.trim();
- const scaleName = document.getElementById('elInputScaleName').value.trim();
- const usualName = (document.getElementById('elInputUsualName')?.value || '').trim();
+ const rawScaleName = document.getElementById('elInputScaleName').value.trim();
+ const rawUsualName = (document.getElementById('elInputUsualName')?.value || '').trim();
+ const scaleName = rawScaleName ? (typeof formatTitleCasePT === 'function' ? formatTitleCasePT(rawScaleName) : rawScaleName) : '';
+ const usualName = rawUsualName ? (typeof formatTitleCasePT === 'function' ? formatTitleCasePT(rawUsualName) : rawUsualName) : '';
  const srh = document.getElementById('elInputSRH').value.trim();
  const email = (document.getElementById('elInputEmail')?.value || '').trim().toLowerCase();
  let level = normalizeAccessLevel(document.getElementById('elInputLevel')?.value || '3');
@@ -2546,12 +2556,14 @@
  let updated = 0;
 
  incoming.forEach((rawEl) => {
- const name = String(rawEl?.name || '').trim();
+ const name = String(rawEl?.name || '').trim().toUpperCase();
  if (!name) return;
  const category = String(rawEl?.category || 'Guarda').trim();
  const scaleNum = String(rawEl?.scaleNum || '').trim();
- const scaleName = String(rawEl?.scaleName || rawEl?.nomeEscala || '').trim();
- const usualName = String(rawEl?.usualName || rawEl?.nomeHabitual || '').trim();
+ const rawScaleName = String(rawEl?.scaleName || rawEl?.nomeEscala || '').trim();
+ const rawUsualName = String(rawEl?.usualName || rawEl?.nomeHabitual || '').trim();
+ const scaleName = rawScaleName ? (typeof formatTitleCasePT === 'function' ? formatTitleCasePT(rawScaleName) : rawScaleName) : '';
+ const usualName = rawUsualName ? (typeof formatTitleCasePT === 'function' ? formatTitleCasePT(rawUsualName) : rawUsualName) : '';
  const srh = String(rawEl?.srh || '').trim();
  const email = String(rawEl?.email || '').trim().toLowerCase();
  const level = normalizeAccessLevel(rawEl?.level || '3');
@@ -6379,6 +6391,10 @@
  appState.viewMode = typeof getUserViewMode === 'function' ? getUserViewMode() : (appState.viewMode || 'month');
  appState.focusedDate = formatDateISO(new Date());
  saveState(true);
+ if (window.__turnosEpPendingElementFormatSync && isAdmin()) {
+ window.__turnosEpPendingElementFormatSync = false;
+ saveState(false);
+ }
  syncControlsUI();
  renderActiveView();
  maybeAutoOpenNotificationsOnStartup();
