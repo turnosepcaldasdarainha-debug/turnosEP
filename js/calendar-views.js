@@ -300,9 +300,13 @@
         content.style.padding = '4px';
 
         const activeScheduledElements = getElementsWithScheduleOrShifts();
-        if (appState.displayMode === 'individual') {
+        const isGuestMode = typeof isGuest === 'function' && isGuest();
+        if (isGuestMode || appState.displayMode === 'individual') {
           content.className = 'w-full flex-1 flex flex-col items-stretch justify-center gap-1 px-0.5';
-          const elObj = (appState.selectedElement ? getElementById(appState.selectedElement) : null) || activeScheduledElements[0];
+          const guestHostId = isGuestMode && typeof getGuestHostElementId === 'function' ? getGuestHostElementId() : null;
+          const elObj = isGuestMode
+            ? (guestHostId ? getElementById(guestHostId) : null)
+            : ((appState.selectedElement ? getElementById(appState.selectedElement) : null) || activeScheduledElements[0]);
           const items = elObj ? getDayItemsForElement(elObj.id, dateISO) : [];
           if (items.length === 0) {
             content.innerHTML = `<span class="text-[10px] text-slate-600 text-center">—</span>`;
@@ -473,6 +477,11 @@
     /* ==================== VISTA SEMANA (ROLO VERTICAL CONTÍNUO) ==================== */
 
     function getElementsForDateInMode(dateISO) {
+      if (typeof isGuest === 'function' && isGuest()) {
+        const hostId = typeof getGuestHostElementId === 'function' ? getGuestHostElementId() : null;
+        const hostEl = hostId ? getElementById(hostId) : null;
+        return hostEl ? [hostEl] : [];
+      }
       const activeScheduled = getElementsWithScheduleOrShifts();
       const selectedObj = appState.selectedElement ? getElementById(appState.selectedElement) : null;
       if (appState.displayMode === 'individual') {
@@ -1010,6 +1019,12 @@
         document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) • ${activeEl ? getElementDisplayName(activeEl) : ''}`;
       }
 
+      const guestOnlyIndividual = typeof isGuest === 'function' && isGuest();
+      if (guestOnlyIndividual) {
+        appState.displayMode = 'individual';
+        if (elSelect) elSelect.disabled = true;
+      }
+
       const btnInd = document.getElementById('btnModeIndividual');
       const btnElTr = document.getElementById('btnModeElTrocas');
       const btnAll = document.getElementById('btnModeAll');
@@ -1018,8 +1033,8 @@
       const inactiveModeClass = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
 
       btnInd.className = appState.displayMode === 'individual' ? activeModeClass : inactiveModeClass;
-      btnElTr.className = appState.displayMode === 'el_trocas' ? activeModeClass : inactiveModeClass;
-      btnAll.className = appState.displayMode === 'all' ? activeModeClass : inactiveModeClass;
+      btnElTr.className = (appState.displayMode === 'el_trocas' ? activeModeClass : inactiveModeClass) + (guestOnlyIndividual ? ' hidden' : '');
+      btnAll.className = (appState.displayMode === 'all' ? activeModeClass : inactiveModeClass) + (guestOnlyIndividual ? ' hidden' : '');
 
       const views = [
         { id: 'btnViewMonth', mode: 'month' },

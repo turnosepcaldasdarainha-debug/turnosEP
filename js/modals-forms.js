@@ -1798,8 +1798,13 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const myUidModal = getCurrentUserId();
  const baseLoginElId = (appState.preferredElementId ? Number(appState.preferredElementId) : null) || myUidModal || Number(appState.selectedElement);
  let visibleModalElements;
- if (isGuest() && currentUser.preferredElementId) {
- visibleModalElements = appState.elements.filter((el) => Number(el.id) === Number(currentUser.preferredElementId));
+ if (isGuest()) {
+ const guestHostId = typeof getGuestHostElementId === 'function'
+ ? getGuestHostElementId()
+ : (currentUser && (currentUser.preferredElementId || currentUser.hostElementId));
+ visibleModalElements = guestHostId
+ ? appState.elements.filter((el) => Number(el.id) === Number(guestHostId))
+ : [];
  } else if (appState.displayMode === 'el_trocas' && baseLoginElId) {
  visibleModalElements = getSwapPartnersOnDate(baseLoginElId, dateISO);
  } else {
@@ -2239,8 +2244,11 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
 
  function getHeaderOrderedElements() {
- if (isGuest() && currentUser.preferredElementId) {
- const hostEl = getElementById(currentUser.preferredElementId);
+ if (isGuest()) {
+ const guestHostId = typeof getGuestHostElementId === 'function'
+ ? getGuestHostElementId()
+ : (currentUser && (currentUser.preferredElementId || currentUser.hostElementId));
+ const hostEl = guestHostId ? getElementById(guestHostId) : null;
  return hostEl ? [hostEl] : [];
  }
  const sortedByScale = getElementsWithScheduleOrShifts(getSortedElements('scaleNum'));
@@ -6069,6 +6077,12 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  });
 
  document.getElementById('elementSelect').addEventListener('change', (e) => {
+ if (isGuest()) {
+ const guestHostId = typeof getGuestHostElementId === 'function' ? getGuestHostElementId() : null;
+ appState.selectedElement = guestHostId;
+ syncControlsUI();
+ return;
+ }
  const chosenId = Number(e.target.value) || null;
  appState.selectedElement = chosenId;
  if (isAdmin() && chosenId) {
@@ -6081,6 +6095,9 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  });
 
  const applyDisplayMode = (mode) => {
+ if (isGuest()) {
+ mode = 'individual';
+ }
  let lockedDate = /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate || '')
  ? appState.focusedDate
  : formatDateISO(new Date());

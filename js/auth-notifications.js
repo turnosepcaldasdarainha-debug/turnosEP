@@ -67,6 +67,19 @@
       return (appState.guests || []).find((g) => Number(g.id) === Number(id)) || null;
     }
 
+    function getGuestHostElementId() {
+      if (!currentUser || !isGuest()) return null;
+      const guestObj = currentUser.id ? getGuestById(currentUser.id) : null;
+      const resolved = Number(
+        (guestObj && (guestObj.preferredElementId || guestObj.hostElementId)) ||
+        currentUser.preferredElementId ||
+        currentUser.hostElementId ||
+        0
+      );
+      return resolved > 0 ? resolved : null;
+    }
+    window.getGuestHostElementId = getGuestHostElementId;
+
     function getCurrentUserId() {
       if (!currentUser || isGuest()) return null;
       return Number(currentUser.id);
@@ -1367,18 +1380,17 @@
       });
       // Botões Autoriz. / + Pend. removidos — trocas pendentes permanecem sempre visíveis com auréola e ⏳
 
-      // Controlo de acesso a outros elementos no cabeçalho para Nível 3
-      const guestPrefId = guest && currentUser.preferredElementId ? Number(currentUser.preferredElementId) : null;
-      const restrictGuestToHost = Boolean(guest && guestPrefId);
+      // Nível 4 (Convidado): só tem acesso ao modo "Individual" e à escala do elemento anfitrião
+      const guestHostId = guest ? getGuestHostElementId() : null;
 
       const btnElTrocas = document.getElementById('btnModeElTrocas');
       const btnAll = document.getElementById('btnModeAll');
-      if (btnElTrocas) btnElTrocas.classList.toggle('hidden', restrictGuestToHost);
-      if (btnAll) btnAll.classList.toggle('hidden', restrictGuestToHost);
+      if (btnElTrocas) btnElTrocas.classList.toggle('hidden', guest);
+      if (btnAll) btnAll.classList.toggle('hidden', guest);
 
-      if (restrictGuestToHost) {
-        appState.preferredElementId = guestPrefId;
-        appState.selectedElement = guestPrefId;
+      if (guest) {
+        appState.preferredElementId = guestHostId;
+        appState.selectedElement = guestHostId;
         appState.displayMode = 'individual';
       } else if (el) {
         // Mantém sempre o verdadeiro elemento preferencial do utilizador (para regressar rapidamente no topo da lista)
