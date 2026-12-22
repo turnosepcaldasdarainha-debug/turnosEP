@@ -130,8 +130,13 @@
  ? 'ring-2 ring-amber-400 border-amber-300 scale-[1.02]'
  : 'border-white/10 opacity-85 hover:opacity-100';
  const badgeText = countInDay > 1 ? `×${countInDay}` : '✓';
+ const shiftTooltip = escapeHtml(
+   cfg.label
+     ? (cfg.hours && cfg.hours !== cfg.label ? `${cfg.label} (${cfg.hours})` : cfg.label)
+     : cfg.code
+ );
  return `
- <button type="button" data-code="${code}"
+ <button type="button" data-code="${code}" title="${shiftTooltip}"
  class="btn-toggle-shift relative py-2.5 px-2 rounded-xl font-extrabold text-xs sm:text-sm shadow active:scale-95 transition border ${activeRing}"
  style="background-color:${cfg.bg};color:${cfg.text};">
  ${isPresent ? `<span class="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">${badgeText}</span>` : ''}
