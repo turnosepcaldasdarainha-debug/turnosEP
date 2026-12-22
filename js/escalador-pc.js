@@ -84,6 +84,7 @@
 
   const FILTER_LABELS = {
     all: 'Todos os elementos',
+    em_servico: 'De Serviço (dia em foco)',
     t0_t3: 'T0 a T3',
     certas_12: 'Trocas Certas 1/2',
     certas_24: 'Trocas Certas 2/4',
@@ -447,6 +448,7 @@
 
     const sets = {
       all: new Set(),
+      em_servico: new Set(),
       t0_t3: new Set(),
       certas_12: new Set(),
       certas_24: new Set(),
@@ -584,6 +586,7 @@
         c === 'O' || c === 'O +SE' || c === 'FOLGA'
       );
 
+      if (hasFocusWorkShift) sets.em_servico.add(elId);
       if (focusCodes.some((c) => c === 'DIURNO' || c === 'DIA')) sets.diurno.add(elId);
       if (focusCodes.some((c) => c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA')) sets.ausencia.add(elId);
       if (hasFocusFolga) sets.folga.add(elId);
@@ -982,6 +985,14 @@
     const container = document.getElementById('escaladorPcView');
     if (!container) return;
 
+    // No PC Escalador, a opção T0-1 permanece sempre desativada
+    if (typeof getUserT1Minus1 === 'function' && getUserT1Minus1() && typeof getCurrentUserPrefs === 'function') {
+      const prefs = getCurrentUserPrefs();
+      prefs.t1Minus1 = false;
+      if (typeof saveState === 'function') saveState(false, true);
+      if (typeof syncControlsUI === 'function') syncControlsUI();
+    }
+
     // Garante que os perfis da Escala EP estão atualizados em segundo plano
     fetchEscalaEpProfilesIfNeeded();
 
@@ -1038,6 +1049,7 @@
 
     const cards = [
       { key: 'all', title: 'Todos', count: metrics.sets.all.size, cls: 'border-slate-600 text-white' },
+      { key: 'em_servico', title: 'De Serviço (dia)', count: metrics.sets.em_servico.size, cls: 'border-teal-400/70 bg-teal-950/35 text-teal-200' },
       { key: 't0_t3', title: 'T0 a T3', count: metrics.sets.t0_t3.size, cls: 'border-cyan-500/60 text-cyan-300' },
       { key: 'certas_12', title: 'Certas 1/2', count: metrics.sets.certas_12.size, cls: 'border-amber-500/60 text-amber-300' },
       { key: 'certas_24', title: 'Certas 2/4', count: metrics.sets.certas_24.size, cls: 'border-orange-500/60 text-orange-300' },
@@ -1262,7 +1274,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-[repeat(13,minmax(0,1fr))] gap-1.5">
           ${cardsHtml}
         </div>
 

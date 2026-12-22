@@ -956,8 +956,13 @@
       const btnT1M1 = document.getElementById('btnToggleT1Minus1');
       if (btnT1M1) {
         const t0CustomCode = getCustomShiftSigla('T0') || 'T0';
+        const inPcEscalador = typeof isEscaladorPcActive === 'function' && isEscaladorPcActive();
         btnT1M1.textContent = `${t0CustomCode}-1`;
-        if (getUserT1Minus1()) {
+        btnT1M1.disabled = inPcEscalador;
+        if (inPcEscalador) {
+          btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-slate-800 bg-slate-900 text-slate-500 opacity-45 cursor-not-allowed shrink-0';
+          btnT1M1.title = `${t0CustomCode}-1 indisponível na Vista PC Escalador (sempre desativado).`;
+        } else if (getUserT1Minus1()) {
           btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-amber-400 bg-amber-500 text-slate-950 shadow-xs transition active:scale-95 shrink-0';
           btnT1M1.title = `${t0CustomCode}-1 ATIVO (Pessoal): Turno 0 (${t0CustomCode}) colocado no dia anterior na sua vista. Clique para repor.`;
         } else {
