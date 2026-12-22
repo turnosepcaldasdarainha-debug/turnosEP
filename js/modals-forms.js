@@ -1987,6 +1987,86 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  : 'Disponível apenas após introduzir um email válido no elemento';
  }
 
+ function buildGuestInviteEmailContent(guest) {
+ const targetEmail = String((guest && guest.email) || (document.getElementById('guestInputEmail')?.value) || '').trim();
+ const guestName = String((guest && guest.name) || (document.getElementById('guestInputName')?.value) || '').trim();
+ const hostId = guest && (guest.preferredElementId || guest.hostElementId);
+ const hostEl = hostId ? getElementById(hostId) : null;
+ const hostName = hostEl ? getElementDisplayName(hostEl) : '';
+ const greeting = guestName ? `Olá ${guestName},` : 'Olá,';
+ const subject = 'Turnos EP — Convite de Convidado e instalação da aplicação';
+ const body = [
+ greeting,
+ '',
+ hostName
+ ? `Foste adicionado(a) como Convidado (Nível 4 — consulta só de leitura) na aplicação Turnos EP para consultar a escala de ${hostName}.`
+ : 'Foste adicionado(a) como Convidado (Nível 4 — consulta só de leitura) na aplicação Turnos EP.',
+ '',
+ '1. Aceder à aplicação:',
+ ' Abre este link no navegador do teu telemóvel (Chrome no Android ou Safari no iPhone):',
+ ' https://turnosepcaldasdarainha-debug.github.io/turnosEP/',
+ '',
+ '2. Instalar no telemóvel:',
+ ' • Android (Chrome / Edge): se não aparecer o pedido automático, toca nos três pontos (⋮) no canto superior direito e escolhe "Instalar aplicação" (ou "Adicionar ao ecrã principal") e depois "Instalar".',
+ ' • iPhone / iPad (Safari): toca no botão "Partilhar" (quadrado com seta para cima), desce na lista e escolhe "Adicionar ao ecrã principal", depois toca em "Adicionar".',
+ ' • Irá aparecer um ícone com o logotipo e o nome "Turnos EP" no ecrã do telemóvel.',
+ '',
+ '3. Primeiro acesso:',
+ ` • No ecrã de login, coloca o teu email (${targetEmail || 'registado'}) e define uma palavra-passe para esta app.`,
+ ' • A aplicação irá pedir para confirmar a palavra-passe. Depois disso, fica tudo pronto a utilizar.'
+ ].join('\n');
+
+ return {
+ to: targetEmail,
+ subject,
+ body,
+ name: 'Turnos EP',
+ senderName: 'Turnos EP'
+ };
+ }
+
+ async function sendGuestInviteEmail(guestObj) {
+ const cleanEmail = String((guestObj && guestObj.email) || '').trim();
+ if (!isValidElementEmail(cleanEmail)) {
+ showToast('Introduza um email válido no convidado antes de enviar.');
+ return;
+ }
+ const payload = buildGuestInviteEmailContent(guestObj);
+ if (typeof window.sendSwapEmailViaAppsScript === 'function') {
+ const res = await window.sendSwapEmailViaAppsScript(payload, false);
+ if (res && res.ok) {
+ showToast(`Email de convite enviado para ${cleanEmail}.`);
+ }
+ } else if (typeof window.sendSwapEmailAuto === 'function') {
+ try {
+ await window.sendSwapEmailAuto({
+ to: payload.to,
+ subject: payload.subject,
+ body: payload.body,
+ name: payload.name
+ });
+ showToast(`Email de convite enviado para ${cleanEmail}.`);
+ } catch (err) {
+ showToast(`Erro ao enviar email: ${err && err.message ? err.message : err}`);
+ }
+ } else {
+ showToast('Serviço de envio de email não disponível.');
+ }
+ }
+
+ function syncGuestInviteEmailButtonState() {
+ const btn = document.getElementById('btnSendGuestInviteEmail');
+ const emailInp = document.getElementById('guestInputEmail');
+ if (!btn || !emailInp) return;
+ const valid = isValidElementEmail(emailInp.value);
+ btn.disabled = !valid;
+ btn.classList.toggle('opacity-40', !valid);
+ btn.classList.toggle('cursor-not-allowed', !valid);
+ btn.title = valid
+ ? `Enviar convite por email para ${emailInp.value.trim()}`
+ : 'Disponível apenas após introduzir um email válido no convidado';
+ }
+
  function configurePasswordFieldForCurrentRole(inputId, toggleBtnId, clearBtnId, existingPassword = '', isProtectedSuperAdminTarget = false) {
  const inp = document.getElementById(inputId);
  const toggleBtn = document.getElementById(toggleBtnId);
@@ -2330,6 +2410,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  ${g.notes ? `<div class="text-[10px] text-amber-200/90 mt-0.5 break-words">📝 ${escapeHtml(g.notes)}</div>` : ''}
  </div>
  <div class="flex items-center gap-1 shrink-0">
+ ${isValidElementEmail(g.email) ? `<button type="button" data-guest-id="${g.id}" title="Enviar email com link e instruções de instalação para ${escapeHtml(g.email)}" class="btn-send-host-guest-email px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-bold text-[10px]">✉️ Email</button>` : ''}
  <button type="button" data-guest-id="${g.id}" data-host-id="${el.id}" class="btn-edit-host-guest px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-white font-bold text-[10px]">Editar</button>
  <button type="button" data-guest-id="${g.id}" class="btn-del-host-guest px-2 py-0.5 rounded bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold text-[10px]">✕</button>
  </div>
@@ -2391,6 +2472,13 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  list.querySelectorAll('.btn-add-guest-for-el').forEach((btn) => {
  btn.addEventListener('click', () => {
  openGuestFormModal(Number(btn.dataset.hostId), null);
+ });
+ });
+
+ list.querySelectorAll('.btn-send-host-guest-email').forEach((btn) => {
+ btn.addEventListener('click', () => {
+ const g = getGuestById(btn.dataset.guestId);
+ if (g) sendGuestInviteEmail(g);
  });
  });
 
@@ -2560,6 +2648,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  prefSel.value = defaultPref;
  }
 
+ syncGuestInviteEmailButtonState();
  document.getElementById('guestFormModal').classList.remove('hidden');
  }
 
@@ -2725,12 +2814,20 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  <div class="text-[10px]">${accessBadge}</div>
  </div>
  <div class="flex items-center gap-1.5 shrink-0">
+ ${isValidElementEmail(g.email) ? `<button type="button" data-id="${g.id}" title="Enviar email com link e instruções de instalação para ${escapeHtml(g.email)}" class="btn-send-guest-email px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white">✉️ Email</button>` : ''}
  <button type="button" data-id="${g.id}" class="btn-edit-guest px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
  <button type="button" data-id="${g.id}" class="btn-del-guest px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
  </div>
  </div>
  `;
  }).join('');
+
+ list.querySelectorAll('.btn-send-guest-email').forEach((btn) => {
+ btn.addEventListener('click', () => {
+ const g = getGuestById(btn.dataset.id);
+ if (g) sendGuestInviteEmail(g);
+ });
+ });
 
  list.querySelectorAll('.btn-edit-guest').forEach((btn) => {
  btn.addEventListener('click', () => openGuestFormModal(null, Number(btn.dataset.id)));
@@ -6622,6 +6719,21 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  });
  document.getElementById('btnCloseGuestFormModal')?.addEventListener('click', closeGuestFormModal);
  document.getElementById('btnSaveGuest')?.addEventListener('click', saveGuestFromForm);
+ document.getElementById('guestInputEmail')?.addEventListener('input', syncGuestInviteEmailButtonState);
+ document.getElementById('btnSendGuestInviteEmail')?.addEventListener('click', () => {
+ const editIdVal = document.getElementById('editGuestId')?.value;
+ const existingGuest = editIdVal ? getGuestById(Number(editIdVal)) : null;
+ const hostIdVal = Number(document.getElementById('guestHostElementId')?.value || 0) || null;
+ const prefSel = document.getElementById('guestInputPreferredEl');
+ const prefIdVal = (isAdmin() && prefSel && prefSel.value) ? Number(prefSel.value) : (existingGuest ? existingGuest.preferredElementId : hostIdVal);
+ sendGuestInviteEmail({
+ id: existingGuest ? existingGuest.id : null,
+ name: (document.getElementById('guestInputName')?.value || existingGuest?.name || '').trim(),
+ email: (document.getElementById('guestInputEmail')?.value || '').trim(),
+ hostElementId: hostIdVal,
+ preferredElementId: prefIdVal
+ });
+ });
  document.getElementById('btnCloseGuestsModal')?.addEventListener('click', closeGuestsModal);
  document.getElementById('btnNewGuestFromAdminModal')?.addEventListener('click', () => openGuestFormModal(null, null));
 
