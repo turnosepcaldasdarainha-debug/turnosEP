@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Turnos EP" />
-  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=3.5.2" />
-  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=3.5.2" />
-  <link rel="manifest" href="./manifest.webmanifest?v=3.5.2" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v3.5.2)</title>
+  <link rel="icon" type="image/png" href="./LogoEPCR.png?v=3.5.3" />
+  <link rel="apple-touch-icon" href="./LogoEPCR.png?v=3.5.3" />
+  <link rel="manifest" href="./manifest.webmanifest?v=3.5.3" />
+  <title>Turnos EP — Gestão de Escalas e Trocas (v3.5.3)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -145,7 +145,7 @@
     <div class="flex flex-col items-center text-center max-w-xs w-full space-y-6">
       <div class="w-56 sm:w-64 max-w-[72vw] flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=3.5.2"
+          src="./LogoTurnosEP.png?v=3.5.3"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-full h-auto object-contain drop-shadow-[0_16px_36px_rgba(0,0,0,0.72)] animate-[fadeInScale_0.6s_ease-out]"
         />
@@ -163,7 +163,7 @@
     </div>
 
     <div class="text-center space-y-0.5 text-[11px] text-slate-400">
-      <div class="font-bold text-slate-300">v3.5.2</div>
+      <div class="font-bold text-slate-300">v3.5.3</div>
       <div>Corpo da Guarda Prisional • Caldas da Rainha</div>
     </div>
   </div>
@@ -175,7 +175,7 @@
       <!-- Cabeçalho com o novo logo transparente LogoTurnosEP.png -->
       <div class="login-logo-hero w-full border-b border-sky-900/60 px-5 pt-4 pb-3.5 flex items-center justify-center">
         <img
-          src="./LogoTurnosEP.png?v=3.5.2"
+          src="./LogoTurnosEP.png?v=3.5.3"
           alt="Corpo da Guarda Prisional — Caldas da Rainha — Turnos EP"
           class="w-40 h-40 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)] mx-auto block"
         />
@@ -246,13 +246,65 @@
             🔑 Alterar palavra-passe
           </button>
 
+          <div id="inAppBrowserWarningBox"
+            class="hidden rounded-2xl border border-amber-400/55 bg-amber-950/60 p-3 space-y-2 text-left">
+            <div class="flex items-start gap-2.5">
+              <span class="text-lg leading-none mt-0.5">⚠️</span>
+              <div class="space-y-0.5">
+                <div id="inAppBrowserTitle" class="text-xs font-extrabold text-amber-200">
+                  Ligação aberta num navegador integrado
+                </div>
+                <p id="inAppBrowserDesc" class="text-[11px] text-amber-100/90 leading-snug">
+                  Para instalar a app Turnos EP sem falhas, abra este link no Chrome (Android) ou Safari (iPhone).
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnCopyAppLinkForBrowser" type="button"
+                class="flex-1 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition">
+                Copiar link
+              </button>
+              <button id="btnDismissInAppWarning" type="button"
+                class="py-2 px-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs transition">
+                Continuar aqui
+              </button>
+            </div>
+          </div>
+
+          <div id="mobileInstallPromptBox"
+            class="hidden rounded-2xl border border-sky-400/45 bg-sky-950/60 p-3 space-y-2.5 text-left">
+            <div class="flex items-start gap-2.5">
+              <span class="text-lg leading-none mt-0.5">📱</span>
+              <div class="space-y-0.5">
+                <div class="text-xs font-extrabold text-white">Instalar a app Turnos EP no Telemóvel?</div>
+                <p id="mobileInstallPromptDesc" class="text-[11px] text-sky-100/90 leading-snug">
+                  Deseja instalar a app Turnos EP para aceder mais rápido?
+                </p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnConfirmInstallTurnosEp" type="button"
+                class="flex-1 py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs transition">
+                Instalar app
+              </button>
+              <button id="btnAlreadyInstalledTurnosEp" type="button"
+                class="hidden py-2 px-3 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-500/40 text-emerald-200 font-bold text-xs transition">
+                Já instalei
+              </button>
+              <button id="btnDismissInstallTurnosEp" type="button"
+                class="py-2 px-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs transition">
+                Agora não
+              </button>
+            </div>
+          </div>
+
           <button id="btnInstallTurnosEpPwa" type="button"
             class="hidden w-full py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/45 text-sky-200 font-extrabold text-xs transition flex items-center justify-center gap-2 shadow-sm">
             <span>📲</span><span>Instalar app "Turnos EP" no Telemóvel</span>
           </button>
 
           <div class="pt-1 text-center text-[10px] text-slate-400">
-            v3.5.2 • Corpo da Guarda Prisional • Caldas da Rainha
+            v3.5.3 • Corpo da Guarda Prisional • Caldas da Rainha
           </div>
         </form>
       </div>
@@ -1512,18 +1564,18 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=3.5.2"></script>
-  <script src="./js/shifts-engine.js?v=3.5.2"></script>
-  <script src="./js/auth-notifications.js?v=3.5.2"></script>
-  <script src="./js/drive-sync.js?v=3.5.2"></script>
-  <script src="./js/pdf-exports.js?v=3.5.2"></script>
-  <script src="./js/calendar-views.js?v=3.5.2"></script>
-  <script src="./js/modals-forms.js?v=3.5.2"></script>
-  <script src="./js/mini-calendars.js?v=3.5.2"></script>
-  <script src="./js/turnos-reader.js?v=3.5.2"></script>
-  <script src="./js/hours-engine.js?v=3.5.2"></script>
-  <script src="./js/hours-readonly.js?v=3.5.2"></script>
-  <script src="./js/escalador-pc.js?v=3.5.2"></script>
+  <script src="./js/state.js?v=3.5.3"></script>
+  <script src="./js/shifts-engine.js?v=3.5.3"></script>
+  <script src="./js/auth-notifications.js?v=3.5.3"></script>
+  <script src="./js/drive-sync.js?v=3.5.3"></script>
+  <script src="./js/pdf-exports.js?v=3.5.3"></script>
+  <script src="./js/calendar-views.js?v=3.5.3"></script>
+  <script src="./js/modals-forms.js?v=3.5.3"></script>
+  <script src="./js/mini-calendars.js?v=3.5.3"></script>
+  <script src="./js/turnos-reader.js?v=3.5.3"></script>
+  <script src="./js/hours-engine.js?v=3.5.3"></script>
+  <script src="./js/hours-readonly.js?v=3.5.3"></script>
+  <script src="./js/escalador-pc.js?v=3.5.3"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;
@@ -1749,24 +1801,195 @@
     (function () {
       var deferredInstallPrompt = null;
       var INSTALLED_FLAG_KEY = 'turnos_ep_pwa_installed_v1';
+      var DISMISSED_SESSION_KEY = 'turnos_ep_install_dismissed_session_v1';
+      var IN_APP_DISMISSED_KEY = 'turnos_ep_inapp_dismissed_session_v1';
+      var CANONICAL_APP_URL = 'https://turnosepcaldasdarainha-debug.github.io/turnosEP/';
 
-      function isAppAlreadyInstalled() {
+      function isMobileDevice() {
+        var ua = (navigator.userAgent || '').toLowerCase();
+        var byUa = /android|iphone|ipad|ipod|mobile|windows phone/.test(ua);
+        var byViewport = window.matchMedia && window.matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
+        return Boolean(byUa || byViewport);
+      }
+
+      function isIOSDevice() {
+        return /iphone|ipad|ipod/.test((navigator.userAgent || '').toLowerCase());
+      }
+
+      function isStandaloneDisplay() {
         if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
         if (window.navigator && window.navigator.standalone === true) return true;
         if (document.referrer && document.referrer.indexOf('android-app://') === 0) return true;
-        try {
-          if (localStorage.getItem(INSTALLED_FLAG_KEY) === '1') return true;
-        } catch (e) {}
         return false;
       }
 
-      function updateInstallButtonVisibility() {
+      async function isAppAlreadyInstalled() {
+        if (isStandaloneDisplay()) {
+          try { localStorage.setItem(INSTALLED_FLAG_KEY, '1'); } catch (e) {}
+          return true;
+        }
+        try {
+          if (localStorage.getItem(INSTALLED_FLAG_KEY) === '1') return true;
+        } catch (e) {}
+
+        if (navigator.getInstalledRelatedApps) {
+          try {
+            var related = await navigator.getInstalledRelatedApps();
+            if (Array.isArray(related) && related.length > 0) {
+              try { localStorage.setItem(INSTALLED_FLAG_KEY, '1'); } catch (e) {}
+              return true;
+            }
+          } catch (e) {}
+        }
+        return false;
+      }
+
+      function detectInAppBrowser() {
+        var ua = (navigator.userAgent || '').toLowerCase();
+        if (/whatsapp/.test(ua)) return 'WhatsApp';
+        if (/fbav|fb_iab|fban|fbios|messenger/.test(ua)) return 'Facebook / Messenger';
+        if (/instagram/.test(ua)) return 'Instagram';
+        if (/gsa\/|googleapp/.test(ua)) return 'Google / Gmail';
+        if (/line\/|micromessenger|snapchat|tiktok|linkedinapp/.test(ua)) return 'aplicação integrada';
+        if (/; wv\)/.test(ua) || (/android/.test(ua) && /\bwv\b/.test(ua))) return 'WebView (ex.: Gmail/WhatsApp)';
+        return '';
+      }
+
+      function wasDismissedThisSession(key) {
+        try { return sessionStorage.getItem(key) === '1'; } catch (e) { return false; }
+      }
+
+      function getCanonicalAppUrl() {
+        try {
+          if (window.location && /^https?:\/\//i.test(window.location.href)) {
+            return window.location.origin + window.location.pathname;
+          }
+        } catch (e) {}
+        return CANONICAL_APP_URL;
+      }
+
+      function getManualInstallInstructions() {
+        if (isIOSDevice()) {
+          return 'No Safari (iPhone/iPad): toque em Partilhar (quadrado com seta) → "Adicionar ao ecrã principal" → "Adicionar".';
+        }
+        return 'Se o navegador não abrir o instalador automático, abra o menu (⋮) → "Instalar aplicação" ou "Adicionar ao ecrã principal".';
+      }
+
+      function updateInAppBrowserWarning() {
+        var box = document.getElementById('inAppBrowserWarningBox');
+        var titleEl = document.getElementById('inAppBrowserTitle');
+        var descEl = document.getElementById('inAppBrowserDesc');
+        if (!box) return;
+
+        if (isStandaloneDisplay() || !isMobileDevice() || wasDismissedThisSession(IN_APP_DISMISSED_KEY)) {
+          box.classList.add('hidden');
+          return;
+        }
+
+        var sourceName = detectInAppBrowser();
+        if (!sourceName) {
+          box.classList.add('hidden');
+          return;
+        }
+
+        if (titleEl) titleEl.textContent = 'Aberto no navegador do ' + sourceName;
+        if (descEl) {
+          descEl.textContent = isIOSDevice()
+            ? 'A instalação no iPhone/iPad costuma falhar dentro do ' + sourceName + '. Copie o link e abra no Safari, depois toque em Partilhar → Adicionar ao ecrã principal.'
+            : 'A instalação no Android costuma falhar dentro do ' + sourceName + '. Use o menu (⋮) → "Abrir no Chrome" (ou copie o link) para instalar a app Turnos EP.';
+        }
+        box.classList.remove('hidden');
+      }
+
+      async function copyAppLinkToClipboard() {
+        var url = getCanonicalAppUrl();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(url);
+            if (typeof showToast === 'function') showToast('Link copiado. Cole no Chrome ou Safari.');
+            return;
+          }
+        } catch (e) {}
+
+        var tempInput = document.createElement('input');
+        tempInput.value = url;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        try {
+          document.execCommand('copy');
+          if (typeof showToast === 'function') showToast('Link copiado. Cole no Chrome ou Safari.');
+        } catch (e) {
+          if (typeof showToast === 'function') showToast('Copie manualmente: ' + url);
+        }
+        document.body.removeChild(tempInput);
+      }
+
+      async function updateInstallUI() {
+        updateInAppBrowserWarning();
+
         var btn = document.getElementById('btnInstallTurnosEpPwa');
-        if (!btn) return;
-        if (isAppAlreadyInstalled()) {
-          btn.classList.add('hidden');
+        var box = document.getElementById('mobileInstallPromptBox');
+        var desc = document.getElementById('mobileInstallPromptDesc');
+        var confirmBtn = document.getElementById('btnConfirmInstallTurnosEp');
+        var alreadyBtn = document.getElementById('btnAlreadyInstalledTurnosEp');
+
+        var installed = await isAppAlreadyInstalled();
+        var mobile = isMobileDevice();
+
+        if (installed || !mobile) {
+          if (btn) btn.classList.add('hidden');
+          if (box) box.classList.add('hidden');
+          return;
+        }
+
+        if (btn) btn.classList.remove('hidden');
+
+        var ios = isIOSDevice();
+        if (alreadyBtn) alreadyBtn.classList.toggle('hidden', !ios);
+        if (confirmBtn) confirmBtn.textContent = ios ? 'Ver passos Safari' : 'Instalar app';
+
+        if (box) {
+          if (wasDismissedThisSession(DISMISSED_SESSION_KEY)) {
+            box.classList.add('hidden');
+          } else {
+            if (desc) {
+              desc.textContent = deferredInstallPrompt
+                ? 'Deseja instalar a app Turnos EP no telemóvel agora?'
+                : 'Deseja instalar a app Turnos EP? ' + getManualInstallInstructions();
+            }
+            box.classList.remove('hidden');
+          }
+        }
+      }
+
+      async function triggerInstallFlow() {
+        if (deferredInstallPrompt) {
+          try {
+            deferredInstallPrompt.prompt();
+            var choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+              deferredInstallPrompt = null;
+              try { localStorage.setItem(INSTALLED_FLAG_KEY, '1'); } catch (err) {}
+              await updateInstallUI();
+            }
+          } catch (err) {}
+          return;
+        }
+
+        var instructions = getManualInstallInstructions();
+        if (typeof openChoiceDialog === 'function') {
+          openChoiceDialog({
+            title: '📲 Instalar "Turnos EP" no Telemóvel',
+            text: instructions,
+            buttons: [
+              {
+                label: 'Entendido',
+                className: 'flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs'
+              }
+            ]
+          });
         } else {
-          btn.classList.remove('hidden');
+          alert(instructions);
         }
       }
 
@@ -1774,65 +1997,47 @@
         e.preventDefault();
         deferredInstallPrompt = e;
         try { localStorage.removeItem(INSTALLED_FLAG_KEY); } catch (err) {}
-        updateInstallButtonVisibility();
+        updateInstallUI();
       });
 
       window.addEventListener('appinstalled', function () {
         deferredInstallPrompt = null;
         try { localStorage.setItem(INSTALLED_FLAG_KEY, '1'); } catch (e) {}
-        updateInstallButtonVisibility();
-        if (typeof showToast === 'function') {
-          showToast('✅ Aplicação "Turnos EP" instalada com sucesso!');
-        }
+        updateInstallUI();
+        if (typeof showToast === 'function') showToast('✅ Aplicação "Turnos EP" instalada com sucesso!');
       });
 
-      function initInstallButton() {
-        updateInstallButtonVisibility();
-        var btn = document.getElementById('btnInstallTurnosEpPwa');
-        if (!btn || btn.dataset.bound === '1') return;
-        btn.dataset.bound = '1';
+      function bindOnce(id, handler) {
+        var el = document.getElementById(id);
+        if (el && el.dataset.bound !== '1') {
+          el.dataset.bound = '1';
+          el.addEventListener('click', handler);
+        }
+      }
 
-        btn.addEventListener('click', async function () {
-          if (deferredInstallPrompt) {
-            try {
-              deferredInstallPrompt.prompt();
-              var choice = await deferredInstallPrompt.userChoice;
-              if (choice && choice.outcome === 'accepted') {
-                deferredInstallPrompt = null;
-                try { localStorage.setItem(INSTALLED_FLAG_KEY, '1'); } catch (e) {}
-                updateInstallButtonVisibility();
-              }
-            } catch (err) {}
-            return;
-          }
-
-          var ua = (navigator.userAgent || '').toLowerCase();
-          var isIOS = /iphone|ipad|ipod/.test(ua);
-          var instructions = isIOS
-            ? 'Para instalar no iPhone / iPad (Safari):\n\n1. Toque no ícone "Partilhar" (quadrado com seta para cima) na barra inferior.\n2. Desça na lista e toque em "Adicionar ao ecrã principal".\n3. Toque em "Adicionar" no canto superior direito.'
-            : 'Para instalar no Telemóvel (Android / Chrome / Edge):\n\n1. Toque nos três pontos (⋮) no canto superior direito do navegador.\n2. Escolha "Instalar aplicação" ou "Adicionar ao ecrã principal".\n3. Confirme tocando em "Instalar".';
-
-          if (typeof openChoiceDialog === 'function') {
-            openChoiceDialog({
-              title: '📲 Instalar "Turnos EP" no Telemóvel',
-              text: instructions,
-              buttons: [
-                {
-                  label: 'Entendido',
-                  className: 'flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs'
-                }
-              ]
-            });
-          } else {
-            alert(instructions);
-          }
+      function initInstallUI() {
+        updateInstallUI();
+        bindOnce('btnInstallTurnosEpPwa', triggerInstallFlow);
+        bindOnce('btnConfirmInstallTurnosEp', triggerInstallFlow);
+        bindOnce('btnAlreadyInstalledTurnosEp', function () {
+          try { localStorage.setItem(INSTALLED_FLAG_KEY, '1'); } catch (e) {}
+          updateInstallUI();
+        });
+        bindOnce('btnDismissInstallTurnosEp', function () {
+          try { sessionStorage.setItem(DISMISSED_SESSION_KEY, '1'); } catch (e) {}
+          updateInstallUI();
+        });
+        bindOnce('btnCopyAppLinkForBrowser', copyAppLinkToClipboard);
+        bindOnce('btnDismissInAppWarning', function () {
+          try { sessionStorage.setItem(IN_APP_DISMISSED_KEY, '1'); } catch (e) {}
+          updateInAppBrowserWarning();
         });
       }
 
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initInstallButton);
+        document.addEventListener('DOMContentLoaded', initInstallUI);
       } else {
-        initInstallButton();
+        initInstallUI();
       }
     })();
   </script>

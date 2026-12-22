@@ -623,9 +623,28 @@
               return !(delTs > 0);
             });
           })(),
-          guests: Array.isArray(normRemote.guests) && normRemote.guests.length > 0 && preferRemoteMeta
-            ? normRemote.guests
-            : (Array.isArray(normLocal.guests) ? normLocal.guests : []),
+          guests: (() => {
+            const byId = new Map();
+            const rList = Array.isArray(normRemote.guests) ? normRemote.guests : [];
+            const lList = Array.isArray(normLocal.guests) ? normLocal.guests : [];
+            const baseFirst = preferRemoteMeta ? lList : rList;
+            const newerSecond = preferRemoteMeta ? rList : lList;
+            baseFirst.forEach((g) => {
+              if (g && g.id !== undefined) byId.set(Number(g.id), { ...g });
+            });
+            newerSecond.forEach((g) => {
+              if (!g || g.id === undefined) return;
+              const prev = byId.get(Number(g.id));
+              byId.set(Number(g.id), prev ? {
+                ...prev,
+                ...g,
+                password: (g.password && String(g.password).trim())
+                  ? g.password
+                  : (prev.password || '')
+              } : { ...g });
+            });
+            return Array.from(byId.values());
+          })(),
           manualOverrides: manualMerged.merged,
           notes: notesMerged.merged,
           escaladorNotes: (() => {
@@ -963,12 +982,16 @@
         if (typeof isGuest === 'function' && isGuest() && allowPasswordOnly && currentUser && currentUser.id) {
           const gid = Number(currentUser.id);
           const myLocalGuest = (normLocal.guests || []).find((g) => Number(g.id) === gid);
-          const mergedGuests = (normRemote.guests || []).map((g) => {
-            if (Number(g.id) === gid && myLocalGuest && myLocalGuest.password) {
-              return { ...g, password: myLocalGuest.password };
-            }
-            return g;
-          });
+          const remoteGuests = Array.isArray(normRemote.guests) ? normRemote.guests : [];
+          const hasRemoteGuest = remoteGuests.some((g) => Number(g.id) === gid);
+          const mergedGuests = hasRemoteGuest
+            ? remoteGuests.map((g) => {
+                if (Number(g.id) === gid && myLocalGuest && myLocalGuest.password) {
+                  return { ...g, password: myLocalGuest.password };
+                }
+                return g;
+              })
+            : (myLocalGuest ? [...remoteGuests, myLocalGuest] : remoteGuests);
           return {
             ...normRemote,
             guests: mergedGuests,

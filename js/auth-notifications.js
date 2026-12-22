@@ -1437,9 +1437,28 @@
     }
     window.setLoginInputsDisabled = setLoginInputsDisabled;
 
-    function resetLoginFormUI() {
+    const FIRST_LOGIN_DRAFT_KEY = 'turnos_ep_first_login_draft_v1';
+
+    function saveFirstLoginDraft(draft) {
+      try {
+        if (draft) sessionStorage.setItem(FIRST_LOGIN_DRAFT_KEY, JSON.stringify(draft));
+        else sessionStorage.removeItem(FIRST_LOGIN_DRAFT_KEY);
+      } catch (e) {}
+    }
+
+    function loadFirstLoginDraft() {
+      try {
+        const raw = sessionStorage.getItem(FIRST_LOGIN_DRAFT_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function resetLoginFormUI(clearDraft = false) {
       setLoginInputsDisabled(false);
       pendingFirstLoginTarget = null;
+      if (clearDraft) saveFirstLoginDraft(null);
       isChangePassModeInLogin = false;
       const errEl = document.getElementById('loginErrorText');
       if (errEl) errEl.classList.add('hidden');
@@ -1630,13 +1649,18 @@
     }
 
     async function handleLoginSubmit() {
-      const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
-      const pass = document.getElementById('loginPasswordInput').value || '';
-      const confirmPass = document.getElementById('loginConfirmPasswordInput').value || '';
+      const emailInput = document.getElementById('loginEmailInput');
+      const passInput = document.getElementById('loginPasswordInput');
+      const confirmPassInput = document.getElementById('loginConfirmPasswordInput');
       const errEl = document.getElementById('loginErrorText');
-      errEl.classList.add('hidden');
+
+      const email = (emailInput?.value || '').trim().toLowerCase();
+      let pass = passInput?.value || '';
+      const confirmPass = confirmPassInput?.value || '';
+      if (errEl) errEl.classList.add('hidden');
 
       const showErr = (msg) => {
+        if (!errEl) return;
         errEl.textContent = msg;
         errEl.classList.remove('hidden');
       };
@@ -1651,18 +1675,21 @@
           appState.elements.length === 0 ||
           !Array.isArray(appState.schedules) ||
           appState.schedules.length === 0 ||
-          !appState.elements.some((e) => String(e.email || '').trim().toLowerCase() === email)
+          (
+            !appState.elements.some((e) => String(e.email || '').trim().toLowerCase() === email) &&
+            !(appState.guests || []).some((g) => String(g.email || '').trim().toLowerCase() === email)
+          )
         )
       );
 
       if (needsDriveRefresh) {
         showErr('A atualizar dados do Drive...');
         await pullFromAppsScript(true, { forceApply: true });
-        errEl.classList.add('hidden');
+        if (errEl) errEl.classList.add('hidden');
       }
 
-      let el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-      let guest = !el
+      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
+      const guest = !el
         ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
         : null;
 
@@ -1672,27 +1699,57 @@
       if (!account) return showErr('Email não autorizado. Contacte o Administrador ou o seu anfitrião.');
 
       const hasPassword = Boolean(String(account.password || '').trim());
+      let isNewPasswordSet = false;
 
       if (!hasPassword) {
-        if (!pendingFirstLoginTarget || pendingFirstLoginTarget.type !== accountType || pendingFirstLoginTarget.id !== Number(account.id)) {
+        const savedDraft = loadFirstLoginDraft();
+        const isSameTarget =
+          pendingFirstLoginTarget &&
+          pendingFirstLoginTarget.type === accountType &&
+          Number(pendingFirstLoginTarget.id) === Number(account.id);
+
+        if (!isSameTarget) {
+          if (pass.length < 4) {
+            return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
+          }
           pendingFirstLoginTarget = { type: accountType, id: Number(account.id) };
-          document.getElementById('loginPasswordLabel').textContent = 'Definir Nova Palavra-passe (1.ª Entrada)';
+          saveFirstLoginDraft({ type: accountType, id: Number(account.id), email, pass });
+
+          document.getElementById('loginPasswordLabel').textContent = 'Palavra-passe (1.ª Entrada)';
           document.getElementById('loginConfirmPasswordWrap').classList.remove('hidden');
-          document.getElementById('loginPasswordInput').value = '';
-          document.getElementById('loginConfirmPasswordInput').value = '';
-          document.getElementById('loginSubtitle').textContent = `Bem-vindo, ${getElementDisplayName(account)}. Crie a sua palavra-passe de acesso.`;
+          if (confirmPassInput) confirmPassInput.value = '';
+          document.getElementById('loginSubtitle').textContent =
+            `Bem-vindo, ${getElementDisplayName(account)}. Confirme a palavra-passe que inseriu.`;
           document.getElementById('btnDoLogin').textContent = 'Guardar Palavra-passe e Entrar';
-          document.getElementById('loginPasswordInput').focus();
+          confirmPassInput?.focus();
           return;
         }
+
+        if (!pass && savedDraft && savedDraft.email === email && Number(savedDraft.id) === Number(account.id)) {
+          pass = String(savedDraft.pass || '');
+          if (passInput && pass) passInput.value = pass;
+        }
+
         if (pass.length < 4) return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
-        if (pass !== confirmPass) return showErr('As palavras-passe não coincidem.');
+        if (!confirmPass) {
+          confirmPassInput?.focus();
+          return showErr('Repita a palavra-passe no campo de confirmação.');
+        }
+        if (pass !== confirmPass) {
+          if (confirmPassInput) {
+            confirmPassInput.value = '';
+            confirmPassInput.focus();
+          }
+          return showErr('As palavras-passe não coincidem. Repita a confirmação.');
+        }
 
         account.password = pass;
         pendingFirstLoginTarget = null;
+        saveFirstLoginDraft(null);
         saveState(true);
-        var isNewPasswordSet = true;
+        isNewPasswordSet = true;
       } else {
+        saveFirstLoginDraft(null);
         if (!pass) return showErr('Introduza a sua palavra-passe.');
         if (pass !== account.password) return showErr('Palavra-passe incorreta.');
       }
@@ -1723,14 +1780,20 @@
       appState.viewMode = getUserViewMode();
       appState.focusedDate = formatDateISO(new Date());
       document.getElementById('loginOverlay').classList.add('hidden');
-      resetLoginFormUI();
+      resetLoginFormUI(true);
       setLoginInputsDisabled(true);
       applyRoleRestrictionsUI(true);
       syncControlsUI();
       renderActiveView();
-      if (typeof isNewPasswordSet !== 'undefined' && isNewPasswordSet && typeof pushToAppsScript === 'function') {
-        pushToAppsScript('saveAll', true, { allowPasswordOnly: true });
+
+      if (isNewPasswordSet && typeof pushToAppsScript === 'function') {
+        pushToAppsScript('saveAll', true, { allowPasswordOnly: true }).then((ok) => {
+          if (!ok) {
+            showToast('Palavra-passe guardada neste dispositivo; será sincronizada com o Drive assim que possível.');
+          }
+        });
       }
+
       showToast(`Sessão iniciada: ${getElementDisplayName(account)}`);
       maybeAutoOpenNotificationsOnStartup();
     }
