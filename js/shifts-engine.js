@@ -1109,36 +1109,47 @@
  }
 
 
- function resolveCanonicalNoteDateAndKey(dateISO, elementId, shiftKey = '', item = null) {
+ function getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey = '', item = null) {
+ const u = getUserNotePrefix();
  const uid = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
  const isOwn = Boolean(uid && Number(elementId) === Number(uid));
  const t0Minus1 = typeof getUserT1Minus1 === 'function' ? getUserT1Minus1() : false;
- const rawShift = String(shiftKey || (item && item.code) || '');
- const isT0Shift = rawShift.toUpperCase().startsWith('T0');
- const shiftedByFlag = Boolean(item && item.isShiftedT1);
- const realDateISO = (isOwn && t0Minus1 && (shiftedByFlag || isT0Shift)) ? addDaysISO(dateISO, 1) : dateISO;
- const normalizedShiftKey = isT0Shift ? 'T0_0' : shiftKey;
- return { realDateISO, normalizedShiftKey };
+
+ const rawCode = String((item && item.code) || shiftKey || '').split('_')[0].toUpperCase();
+ const isT0 = rawCode === 'T0';
+ const isShiftedT0 = Boolean(isOwn && t0Minus1 && (item?.isShiftedT1 || isT0));
+ const realDateISO = isShiftedT0 ? addDaysISO(dateISO, 1) : dateISO;
+
+ const normKey = isT0 ? 'T0_0' : shiftKey;
+ const primary = normKey ? `${u}${realDateISO}|${elementId}|${normKey}` : `${u}${realDateISO}|${elementId}`;
+ const fallbacks = [
+ shiftKey ? `${u}${realDateISO}|${elementId}|${shiftKey}` : '',
+ `${u}${realDateISO}|${elementId}`,
+ normKey ? `${u}${dateISO}|${elementId}|${normKey}` : '',
+ shiftKey ? `${u}${dateISO}|${elementId}|${shiftKey}` : '',
+ `${u}${dateISO}|${elementId}`
+ ].filter((k) => k && k !== primary);
+
+ return { primary, fallbacks, realDateISO, normKey };
+ }
+
+ function resolveCanonicalNoteDateAndKey(dateISO, elementId, shiftKey = '', item = null) {
+ const info = getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey, item);
+ return { realDateISO: info.realDateISO, normalizedShiftKey: info.normKey };
  }
 
  function getNote(dateISO, elementId, shiftKey = '', item = null) {
- const u = getUserNotePrefix();
- const { realDateISO, normalizedShiftKey } = resolveCanonicalNoteDateAndKey(dateISO, elementId, shiftKey, item);
- const candidates = [
- normalizedShiftKey ? `${u}${realDateISO}|${elementId}|${normalizedShiftKey}` : '',
- `${u}${realDateISO}|${elementId}`,
- shiftKey ? `${u}${dateISO}|${elementId}|${shiftKey}` : '',
- `${u}${dateISO}|${elementId}`
- ].filter(Boolean);
- for (const k of candidates) {
- if (appState.notes && appState.notes[k]) return appState.notes[k];
+ const { primary, fallbacks } = getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey, item);
+ const notesObj = appState.notes || {};
+ if (notesObj[primary] !== undefined && notesObj[primary] !== '') return notesObj[primary];
+ for (const k of fallbacks) {
+ if (notesObj[k] !== undefined && notesObj[k] !== '') return notesObj[k];
  }
  return '';
  }
 
- function getShiftNoteOnly(dateISO, elementId, shiftKey) {
- const u = getUserNotePrefix();
- return appState.notes[`${u}${dateISO}|${elementId}|${shiftKey}`] || '';
+ function getShiftNoteOnly(dateISO, elementId, shiftKey, item = null) {
+ return getNote(dateISO, elementId, shiftKey, item);
  }
 
  function snapshotCalendarDiffState(state = appState) {
@@ -1307,8 +1318,15 @@
  }
  const prevSnap = snapshotCalendarDiffState(appState);
  const u = getUserNotePrefix();
- const { realDateISO, normalizedShiftKey } = resolveCanonicalNoteDateAndKey(dateISO, elementId, shiftKey, item);
- const key = normalizedShiftKey ? `${u}${realDateISO}|${elementId}|${normalizedShiftKey}` : `${u}${realDateISO}|${elementId}`;
+ const { primary: key, fallbacks } = getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey, item);
+ fallbacks.forEach((lk) => {
+ if (appState.notes && Object.prototype.hasOwnProperty.call(appState.notes, lk)) {
+ delete appState.notes[lk];
+ if (typeof window.recordDeletedEntity === 'function') {
+ window.recordDeletedEntity('note', lk);
+ }
+ }
+ });
  const clean = (text || '').trim();
  if (clean) {
  appState.notes[key] = clean;
@@ -1340,17 +1358,10 @@
  const uid = getCurrentUserId();
  if (!uid || Number(elementId) !== Number(uid) || !item) return false;
  const notesObj = appState.notes || {};
- const prefix = `${getUserNotePrefix()}${dateISO}|${elementId}`;
- const specificKey = `${prefix}|${item.code}_${itemIndex}`;
- if (Boolean(notesObj[specificKey])) return true;
-
- const hasAnySpecificOnDay = Object.keys(notesObj).some(
- (k) => k.startsWith(`${prefix}|`) && Boolean(notesObj[k])
- );
- if (!hasAnySpecificOnDay && itemIndex === 0 && Boolean(notesObj[prefix])) {
- return true;
- }
- return false;
+ const shiftKey = `${item.code}_${itemIndex}`;
+ const { primary, fallbacks } = getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey, item);
+ if (Boolean(notesObj[primary])) return true;
+ return fallbacks.some((k) => Boolean(notesObj[k]));
  }
 
  /* ==================== DIÁLOGO INTERATIVO DE ESCOLHAS ==================== */

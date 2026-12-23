@@ -408,9 +408,7 @@
   }
 
   function getShiftSortRankForFocus(elId, focusDateISO) {
-    const items = typeof getDayItemsForElement === 'function'
-      ? getDayItemsForElement(elId, focusDateISO)
-      : [];
+    const items = getRealDayItemsWithoutT0Minus1(elId, focusDateISO);
     if (!items || items.length === 0) return 99;
     const codes = items
       .filter((it) => it && !it.isCededNormalCard)
@@ -978,7 +976,7 @@
       const certas = metrics.certasTypeByEl.has(id) ? Array.from(metrics.certasTypeByEl.get(id)).join('/') : '';
       const normDates = metrics.normalSwapDatesByEl.has(id) ? Array.from(metrics.normalSwapDatesByEl.get(id)).join(', ') : '';
       const dayCells = metrics.monthDates.map((dISO) => {
-        const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(id, dISO) : [];
+        const items = getRealDayItemsWithoutT0Minus1(id, dISO);
         return items.map((it) => {
           const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(it.code) : { code: it.code };
           return cfg.code || it.code;
@@ -1117,7 +1115,7 @@
           const st = metrics.elStats.get(id) || {};
 
           const dayCells = monthDates.map((dISO) => {
-            const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(id, dISO) : [];
+            const items = getRealDayItemsWithoutT0Minus1(id, dISO);
             const isFocusCol = dISO === pcFocusDate;
             const noteMeta = getEscaladorNotesSummaryForCell(id, dISO);
             const noteGlyph = noteMeta.hasEscalaDiaria && noteMeta.hasRelatorioGraduado
