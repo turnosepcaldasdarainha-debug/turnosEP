@@ -1,5 +1,5 @@
 /* Service Worker — Turnos EP (v3.5.8) */
-const CACHE_NAME = 'turnos-ep-cache-v3-5-13';
+const CACHE_NAME = 'turnos-ep-cache-v3-6-1';
 
 const CORE_ASSETS = [
   './',
