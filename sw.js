@@ -1,5 +1,5 @@
 /* Service Worker — Turnos EP (v3.5.8) */
-const CACHE_NAME = 'turnos-ep-cache-v3-6-1';
+const CACHE_NAME = 'turnos-ep-cache-v3-6-2';
 
 const CORE_ASSETS = [
   './',
@@ -10,6 +10,8 @@ const CORE_ASSETS = [
   './js/state.js?v=3.5.8',
   './js/shifts-engine.js?v=3.5.8',
   './js/auth-notifications.js?v=3.5.8',
+  './js/permissions.js?v=3.5.9',
+  './js/patch-permissions.js?v=3.5.9',
   './js/drive-sync.js?v=3.5.8',
   './js/pdf-exports.js?v=3.5.8',
   './js/calendar-views.js?v=3.5.8',
