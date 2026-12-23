@@ -2442,9 +2442,11 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
  : (normalizeAccessLevel(el.level) === '1a'
  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
+ : (normalizeAccessLevel(el.level) === '1b'
+ ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40'
  : (normalizeAccessLevel(el.level) === '2'
  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
- : 'bg-slate-700 text-slate-200'))
+ : 'bg-slate-700 text-slate-200')))
  }">${getAccessLevelLabel(el.level, false)}</span> •
  <span>${el.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
  </div>
@@ -6871,7 +6873,13 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const loginEl = getElementById(currentUser.id);
  if (loginEl) {
  appState.preferredElementId = Number(loginEl.id);
- if (!isAdmin() || !appState.selectedElement || !getElementById(appState.selectedElement)) {
+ if (typeof isLevel1a === 'function' && isLevel1a()) {
+ appState.selectedElement = Number(loginEl.id);
+ appState.displayMode = 'all';
+ if (typeof window.enableEscaladorPcOnStartup === 'function') {
+ window.enableEscaladorPcOnStartup();
+ }
+ } else if (!isAdmin() || !appState.selectedElement || !getElementById(appState.selectedElement)) {
  appState.selectedElement = Number(loginEl.id);
  appState.displayMode = 'individual';
  }

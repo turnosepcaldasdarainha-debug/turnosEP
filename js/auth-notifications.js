@@ -12,6 +12,7 @@
       const raw = String(level ?? '').trim().toLowerCase();
       if (raw === '1') return '1';
       if (raw === '1a') return '1a';
+      if (raw === '1b') return '1b';
       if (raw === '2') return '2';
       if (raw === '3') return '3';
       if (raw === '4') return '4';
@@ -33,9 +34,13 @@
       return Boolean(currentUser && !isGuest() && normalizeAccessLevel(currentUser.level) === '1a');
     }
 
+    function isLevel1b() {
+      return Boolean(currentUser && !isGuest() && normalizeAccessLevel(currentUser.level) === '1b');
+    }
+
     function isAdmin() {
-      // Nível 1 (Administrador) e Nível 1a (Escalador/Chefia) têm acesso total de gestão
-      return isSuperAdmin() || isLevel1a();
+      // Nível 1 (Administrador), Nível 1a (Escalador) e Nível 1b (Chefia) têm acesso total de gestão
+      return isSuperAdmin() || isLevel1a() || isLevel1b();
     }
 
     function canAccessScriptSync() {
@@ -47,7 +52,8 @@
       const norm = normalizeAccessLevel(level);
       if (isGuestFlag || norm === '4') return 'Nível 4 — Convidado (Leitura)';
       if (norm === '1') return 'Nível 1 — Administrador';
-      if (norm === '1a') return 'Nível 1a — Escalador/Chefia';
+      if (norm === '1a') return 'Nível 1a — Escalador';
+      if (norm === '1b') return 'Nível 1b — Chefia';
       if (norm === '2') return 'Nível 2 — Graduado';
       return 'Nível 3 — Utilizador';
     }
@@ -1397,7 +1403,14 @@
         appState.preferredElementId = Number(el.id);
         if (forceSelectOwn || !appState.selectedElement || !getElementById(appState.selectedElement)) {
           appState.selectedElement = Number(el.id);
-          appState.displayMode = 'individual';
+          if (isLevel1a()) {
+            appState.displayMode = 'all';
+            if (typeof window.enableEscaladorPcOnStartup === 'function') {
+              window.enableEscaladorPcOnStartup();
+            }
+          } else {
+            appState.displayMode = 'individual';
+          }
         }
       }
 
@@ -1777,14 +1790,22 @@
           preferredElementId: guest.preferredElementId ? Number(guest.preferredElementId) : null
         });
       } else {
+        const normLvl = normalizeAccessLevel(el.level || '3');
         appState.preferredElementId = Number(el.id);
         appState.selectedElement = Number(el.id);
-        appState.displayMode = 'individual';
+        if (normLvl === '1a') {
+          appState.displayMode = 'all';
+          if (typeof window.enableEscaladorPcOnStartup === 'function') {
+            window.enableEscaladorPcOnStartup();
+          }
+        } else {
+          appState.displayMode = 'individual';
+        }
         saveSession({
           id: Number(el.id),
           email: String(el.email).trim(),
           password: pass,
-          level: normalizeAccessLevel(el.level || '3'),
+          level: normLvl,
           isGuest: false
         });
       }

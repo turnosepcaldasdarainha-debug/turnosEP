@@ -115,8 +115,16 @@
   function canUseEscaladorPcLayout() {
     if (typeof isSuperAdmin === 'function' && isSuperAdmin()) return true;
     if (typeof isLevel1a === 'function' && isLevel1a()) return true;
+    if (typeof isLevel1b === 'function' && isLevel1b()) return true;
     if (typeof isAdmin === 'function' && isAdmin()) return true;
     return false;
+  }
+
+  function enableEscaladorPcOnStartup() {
+    savePcPref('pc');
+    if (typeof appState === 'object' && appState) {
+      appState.displayMode = 'all';
+    }
   }
 
   function canViewEscaladorNotes() {
@@ -1565,6 +1573,7 @@
   });
 
   window.canUseEscaladorPcLayout = canUseEscaladorPcLayout;
+  window.enableEscaladorPcOnStartup = enableEscaladorPcOnStartup;
   window.isEscaladorPcActive = isEscaladorPcActive;
   window.renderEscaladorTogglePill = renderEscaladorTogglePill;
   window.renderEscaladorPcDashboard = renderEscaladorPcDashboard;
