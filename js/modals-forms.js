@@ -6014,15 +6014,19 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
 
  document.addEventListener('DOMContentLoaded', () => {
  try {
+ if (!window.currentUser) {
  const sortedOnStartup = getHeaderOrderedElements();
- if (sortedOnStartup.length > 0) {
+ if (sortedOnStartup.length > 0 && !appState.selectedElement) {
  appState.selectedElement = Number(sortedOnStartup[0].id);
  appState.displayMode = 'individual';
+ }
  }
  if (!['month', 'week', 'day'].includes(appState.viewMode)) {
  appState.viewMode = 'month';
  }
+ if (!/^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate || '')) {
  appState.focusedDate = formatDateISO(new Date());
+ }
  } catch (err) {
  console.error('[Turnos EP] Erro ao preparar estado inicial:', err);
  }
