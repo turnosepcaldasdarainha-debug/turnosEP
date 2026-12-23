@@ -496,7 +496,9 @@
       <button data-nav="guests" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-purple-200 hidden">
         <span>👤</span><span>Convidados (Nível 4)</span>
       </button>
-      <button data-nav="permissions" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-emerald-200 hidden">
+      <button data-nav="permissions" type="button"
+        onclick="if(typeof closeDrawer==='function')closeDrawer();if(typeof openPermissionsModal==='function')openPermissionsModal();"
+        class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-emerald-200 hidden">
         <span>🔐</span><span>Permissões</span>
       </button>
       <button data-nav="customize" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-slate-100">
@@ -1615,8 +1617,8 @@
   <script src="./js/state.js?v=3.5.8"></script>
   <script src="./js/shifts-engine.js?v=3.5.8"></script>
   <script src="./js/auth-notifications.js?v=3.5.8"></script>
-  <script src="./js/permissions.js?v=3.5.9"></script>
-  <script src="./js/patch-permissions.js?v=3.5.9"></script>
+  <script src="./js/permissions.js?v=3.5.9" onerror="console.warn('permissions.js em falta')"></script>
+  <script src="./js/patch-permissions.js?v=3.5.9" onerror="console.warn('patch-permissions.js em falta')"></script>
   <script src="./js/drive-sync.js?v=3.5.8"></script>
   <script src="./js/pdf-exports.js?v=3.5.8"></script>
   <script src="./js/calendar-views.js?v=3.5.8"></script>
@@ -1828,8 +1830,9 @@
         var refreshingForUpdate = false;
 
         // Quando um novo Service Worker assume o controlo, recarrega para aplicar o código novo
+        var hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.addEventListener('controllerchange', function () {
-          if (refreshingForUpdate) return;
+          if (!hadController || refreshingForUpdate) return;
           refreshingForUpdate = true;
           var statusEl = document.getElementById('splashStatusText');
           if (statusEl) statusEl.textContent = '🔄 Nova versão detetada! A atualizar...';

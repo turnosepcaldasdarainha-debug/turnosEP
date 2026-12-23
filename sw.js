@@ -1,5 +1,5 @@
-/* Service Worker — Turnos EP (v3.5.8) */
-const CACHE_NAME = 'turnos-ep-cache-v3-6-2';
+/* Service Worker — Turnos EP (v3.5.9) */
+const CACHE_NAME = 'turnos-ep-cache-v3-6-4';
 
 const CORE_ASSETS = [
   './',
@@ -31,11 +31,15 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return Promise.allSettled(
-        CORE_ASSETS.map((url) => cache.add(url).catch(() => null))
-      );
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        CORE_ASSETS.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => (res && res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      )
+    ).then(() => self.skipWaiting())
   );
 });
 
@@ -56,22 +60,24 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
-  // Nunca interceptar pedidos para Google Apps Script / APIs externas
-  if (url.origin !== self.location.origin) {
-    return;
-  }
-
-  // Network-first para HTML e scripts locais, com fallback para cache offline
   event.respondWith(
     fetch(req)
       .then((networkRes) => {
         if (networkRes && networkRes.status === 200) {
           const clone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => null);
         }
         return networkRes;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+      .catch(async () => {
+        const cached = await caches.match(req, { ignoreSearch: true });
+        if (cached) return cached;
+        if (req.mode === 'navigate') {
+          return (await caches.match('./index.html', { ignoreSearch: true })) || Response.error();
+        }
+        return Response.error();
+      })
   );
 });
