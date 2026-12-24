@@ -66,7 +66,7 @@
     function isRestrictedToCustomShiftsOnly() {
       if (!currentUser) return false;
       const lvl = normalizeAccessLevel(currentUser.level);
-      return lvl === '2' || lvl === '3' || lvl === '4';
+      return lvl === '2' || lvl === '3' || lvl === '4' || lvl === '5';
     }
 
     function getGuestById(id) {

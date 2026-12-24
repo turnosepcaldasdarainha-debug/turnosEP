@@ -5,6 +5,7 @@
   const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
   const POLL_INTERVAL_MS = 10000;
 
+  // Mantém URL/secret do Apps Script apenas caso precises de enviar emails de trocas
   const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyhES5vW4NKia7WdY8czF-CadZiViqZSixm0RKBe46JwwqKgPQoWurJjHHX2GfEov4pUA/exec';
   const DEFAULT_APP_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
 
@@ -26,7 +27,7 @@
   let pollTimer = null;
   let isSyncing = false;
   let lastSyncError = false;
-  let lastDeletedQueue = [];
+  let lastDeletedQueue = []; // { table, pkCol, key }
 
   function updateDriveStatusLed() {
     const led = document.getElementById('driveConnectionLed');
@@ -39,7 +40,9 @@
       led.title = 'Supabase ligado e sincronizado';
     } else {
       led.className = 'w-3 h-3 rounded-full bg-rose-500 ring-2 ring-rose-400/40 shrink-0 transition-colors duration-200';
-      led.title = !online ? 'Offline (sem internet)' : (scriptSyncCfg.pendingPush ? 'Alterações locais por enviar para o Supabase' : 'Erro na ligação ao Supabase');
+      led.title = !online
+        ? 'Offline (sem internet)'
+        : (scriptSyncCfg.pendingPush ? 'Alterações locais por enviar para o Supabase' : 'Erro na ligação ao Supabase');
     }
   }
 
@@ -66,7 +69,9 @@
     if (statusTxt) {
       statusTxt.textContent = isSyncing
         ? 'A comunicar com o Supabase...'
-        : (scriptSyncCfg.pendingPush ? 'Alterações locais pendentes de envio para o Supabase.' : 'Sincronização ativa com a base de dados Supabase.');
+        : (scriptSyncCfg.pendingPush
+          ? 'Alterações locais pendentes de envio para o Supabase.'
+          : 'Sincronização ativa com a base de dados Supabase.');
     }
     if (lastSyncEl && scriptSyncCfg.lastSyncAt) {
       lastSyncEl.textContent = `Última sincronização: ${scriptSyncCfg.lastSyncAt}`;
@@ -87,9 +92,15 @@
 
   function isUserTypingInField() {
     const active = document.activeElement;
-    return Boolean(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable));
+    return Boolean(active && (
+      active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable
+    ));
   }
 
+  /* ==================== LER DO SUPABASE ==================== */
   async function pullFromAppsScript(silent = false, options = {}) {
     const forceApply = Boolean(options && options.forceApply);
     const isBackgroundPoll = Boolean(options && options.isBackgroundPoll);
@@ -107,7 +118,17 @@
     updateScriptSyncUI();
 
     try {
-      const [resEl, resGuests, resSch, resSwaps, resManual, resNotes, resEscNotes, resPrefs, resMeta] = await Promise.all([
+      const [
+        resEl,
+        resGuests,
+        resSch,
+        resSwaps,
+        resManual,
+        resNotes,
+        resEscNotes,
+        resPrefs,
+        resMeta
+      ] = await Promise.all([
         db.from('elements').select('*'),
         db.from('guests').select('*'),
         db.from('schedules').select('*'),
@@ -133,7 +154,8 @@
         srh: r.srh || '',
         email: r.email || '',
         level: r.level || '3',
-        password: r.password || ''
+        password: r.password || '',
+        gender: r.gender || ''
       }));
 
       const guests = (resGuests.data || []).map((g) => ({
@@ -158,20 +180,39 @@
       }));
 
       const swapRules = (resSwaps.data || []).map((r) => r.data).filter(Boolean);
+
       const manualOverrides = {};
-      (resManual.data || []).forEach((m) => { manualOverrides[m.override_key] = Array.isArray(m.items) ? m.items : []; });
+      (resManual.data || []).forEach((m) => {
+        manualOverrides[m.override_key] = Array.isArray(m.items) ? m.items : [];
+      });
+
       const notes = {};
-      (resNotes.data || []).forEach((n) => { notes[n.note_key] = n.note_text || ''; });
+      (resNotes.data || []).forEach((n) => {
+        notes[n.note_key] = n.note_text || '';
+      });
+
       const escaladorNotes = {};
-      (resEscNotes.data || []).forEach((en) => { escaladorNotes[en.esc_note_key] = en.payload || {}; });
+      (resEscNotes.data || []).forEach((en) => {
+        escaladorNotes[en.esc_note_key] = en.payload || {};
+      });
+
       const userPrefs = {};
-      (resPrefs.data || []).forEach((p) => { userPrefs[p.pref_key] = p.prefs || {}; });
+      (resPrefs.data || []).forEach((p) => {
+        userPrefs[p.pref_key] = p.prefs || {};
+      });
+
       const metaVal = (resMeta.data && resMeta.data.value) || {};
-      const userPermissions = (metaVal.userPermissions && typeof metaVal.userPermissions === 'object') ? metaVal.userPermissions : {};
 
       const remoteState = {
         ...(typeof appState === 'object' && appState ? appState : {}),
-        elements, guests, schedules, swapRules, manualOverrides, notes, escaladorNotes, userPrefs, userPermissions,
+        elements,
+        guests,
+        schedules,
+        swapRules,
+        manualOverrides,
+        notes,
+        escaladorNotes,
+        userPrefs,
         nextElementId: Number(metaVal.nextElementId || (elements.reduce((a, b) => Math.max(a, b.id), 0) + 1)),
         nextGuestId: Number(metaVal.nextGuestId || (guests.reduce((a, b) => Math.max(a, b.id), 0) + 1)),
         shiftSchemaVersion: Number(metaVal.shiftSchemaVersion || 3),
@@ -184,11 +225,11 @@
       if (typeof appState === 'object' && appState !== null) {
         const prevSig = JSON.stringify({
           e: appState.elements, g: appState.guests, s: appState.schedules,
-          w: appState.swapRules, m: appState.manualOverrides, n: appState.notes, en: appState.escaladorNotes, up: appState.userPermissions
+          w: appState.swapRules, m: appState.manualOverrides, n: appState.notes, en: appState.escaladorNotes
         });
         const nextSig = JSON.stringify({
           e: normalized.elements, g: normalized.guests, s: normalized.schedules,
-          w: normalized.swapRules, m: normalized.manualOverrides, n: normalized.notes, en: normalized.escaladorNotes, up: normalized.userPermissions
+          w: normalized.swapRules, m: normalized.manualOverrides, n: normalized.notes, en: normalized.escaladorNotes
         });
 
         const prevSnap = typeof snapshotCalendarDiffState === 'function' ? snapshotCalendarDiffState(appState) : null;
@@ -198,10 +239,10 @@
         if (typeof saveState === 'function') saveState(true, true);
         else localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
 
-        if (typeof checkLoginOnStartup === 'function' && !window.currentUser) checkLoginOnStartup(true);
+        if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
 
         if (prevSig !== nextSig || forceApply) {
-          if (typeof applyRoleRestrictionsUI === 'function' && window.currentUser) applyRoleRestrictionsUI();
+          if (typeof applyRoleRestrictionsUI === 'function' && currentUser) applyRoleRestrictionsUI();
           if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(true);
           if (typeof maybeAutoOpenNotificationsOnStartup === 'function') maybeAutoOpenNotificationsOnStartup();
           if (typeof syncControlsUI === 'function') syncControlsUI();
@@ -226,6 +267,7 @@
     }
   }
 
+  /* ==================== GRAVAR NO SUPABASE ==================== */
   async function upsertBatched(table, rows, conflictCol) {
     if (!rows.length) return;
     const SIZE = 100;
@@ -236,7 +278,8 @@
   }
 
   async function pushToAppsScript(action = 'saveAll', silent = false) {
-    if (!db || isSyncing) return false;
+    if (!db) return false;
+    if (isSyncing) return false;
 
     clearTimeout(syncTimer);
     syncTimer = null;
@@ -244,30 +287,37 @@
     updateScriptSyncUI();
 
     try {
+      // 1. Apagar registos marcados como eliminados
       const toDelete = [...lastDeletedQueue];
-      const failedDeletes = [];
-      for (const item of toDelete) {
-        const { error: delErr } = await db.from(item.table).delete().eq(item.pkCol, item.key);
-        if (delErr) failedDeletes.push(item);
-      }
-      if (failedDeletes.length > 0) {
-        lastDeletedQueue = failedDeletes;
-        throw new Error(`${failedDeletes.length} delete(s) failed`);
-      }
       lastDeletedQueue = [];
+      for (const item of toDelete) {
+        await db.from(item.table).delete().eq(item.pkCol, item.key);
+      }
 
       const s = (typeof appState === 'object' && appState) ? appState : {};
 
+      // 2. Gravar todas as tabelas com upsert
       await upsertBatched('elements', (s.elements || []).map((el) => ({
-        id: Number(el.id), name: String(el.name || ''), category: String(el.category || 'Guarda'),
-        scale_num: String(el.scaleNum || ''), scale_name: String(el.scaleName || ''),
-        usual_name: String(el.usualName || ''), srh: String(el.srh || ''),
-        email: String(el.email || ''), level: String(el.level || '3'), password: String(el.password || '')
+        id: Number(el.id),
+        name: String(el.name || ''),
+        category: String(el.category || 'Guarda'),
+        scale_num: String(el.scaleNum || ''),
+        scale_name: String(el.scaleName || ''),
+        usual_name: String(el.usualName || ''),
+        srh: String(el.srh || ''),
+        email: String(el.email || ''),
+        level: String(el.level || '3'),
+        password: String(el.password || ''),
+        gender: String(el.gender || '')
       })), 'id');
 
       await upsertBatched('guests', (s.guests || []).map((g) => ({
-        id: Number(g.id), name: String(g.name || ''), email: String(g.email || ''),
-        notes: String(g.notes || ''), password: String(g.password || ''), level: String(g.level || '4'),
+        id: Number(g.id),
+        name: String(g.name || ''),
+        email: String(g.email || ''),
+        notes: String(g.notes || ''),
+        password: String(g.password || ''),
+        level: String(g.level || '4'),
         host_element_id: g.hostElementId ? Number(g.hostElementId) : null,
         preferred_element_id: g.preferredElementId ? Number(g.preferredElementId) : null,
         created_by_level: String(g.createdByLevel ?? '3')
@@ -275,33 +325,53 @@
 
       const validElIds = new Set((s.elements || []).map((e) => Number(e.id)));
       await upsertBatched('schedules', (s.schedules || []).filter((sc) => validElIds.has(Number(sc.elementId))).map((sc) => ({
-        id: Number(sc.id), element_id: Number(sc.elementId), start_date: String(sc.startDate),
-        end_date: String(sc.endDate), start_cycle_index: String(sc.startCycleIndex ?? '0'),
+        id: Number(sc.id),
+        element_id: Number(sc.elementId),
+        start_date: String(sc.startDate),
+        end_date: String(sc.endDate),
+        start_cycle_index: String(sc.startCycleIndex ?? '0'),
         auto_rolling: Boolean(sc.autoRolling)
       })), 'id');
 
       await upsertBatched('swap_rules', (s.swapRules || []).filter((r) => r && r.id !== undefined).map((r) => ({
-        id: Number(r.id), category: String(r.category || 'normal'), sub_type: r.subType ? String(r.subType) : null,
-        status: String(r.status || 'approved'), start_date: String(r.startDate),
-        end_date: r.endDate ? String(r.endDate) : null, data: r
+        id: Number(r.id),
+        category: String(r.category || 'normal'),
+        sub_type: r.subType ? String(r.subType) : null,
+        status: String(r.status || 'approved'),
+        start_date: String(r.startDate),
+        end_date: r.endDate ? String(r.endDate) : null,
+        data: r
       })), 'id');
 
       await upsertBatched('manual_overrides', Object.entries(s.manualOverrides || {}).map(([key, items]) => {
         const [dateIso, elId] = key.split('|');
-        return { override_key: key, date_iso: dateIso, element_id: Number(elId), items: Array.isArray(items) ? items : [] };
+        return {
+          override_key: key,
+          date_iso: dateIso,
+          element_id: Number(elId),
+          items: Array.isArray(items) ? items : []
+        };
       }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date_iso) && !Number.isNaN(r.element_id)), 'override_key');
 
       await upsertBatched('notes', Object.entries(s.notes || {}).map(([key, text]) => ({
-        note_key: key, note_text: String(text || '')
+        note_key: key,
+        note_text: String(text || '')
       })), 'note_key');
 
       await upsertBatched('escalador_notes', Object.entries(s.escaladorNotes || {}).map(([key, payload]) => {
         const parts = key.split('|');
-        return { esc_note_key: key, date_iso: parts[0], element_id: Number(parts[1]), shift_key: parts.slice(2).join('|'), payload: payload || {} };
+        return {
+          esc_note_key: key,
+          date_iso: parts[0],
+          element_id: Number(parts[1]),
+          shift_key: parts.slice(2).join('|'),
+          payload: payload || {}
+        };
       }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date_iso) && !Number.isNaN(r.element_id)), 'esc_note_key');
 
       await upsertBatched('user_prefs', Object.entries(s.userPrefs || {}).map(([key, prefs]) => ({
-        pref_key: key, prefs: prefs || {}
+        pref_key: key,
+        prefs: prefs || {}
       })), 'pref_key');
 
       await upsertBatched('app_meta', [{
@@ -311,7 +381,6 @@
           nextGuestId: Number(s.nextGuestId || 1),
           shiftSchemaVersion: Number(s.shiftSchemaVersion || 3),
           accessLevelSchemaVersion: Number(s.accessLevelSchemaVersion || 2),
-          userPermissions: (s.userPermissions && typeof s.userPermissions === 'object') ? s.userPermissions : {},
           _updatedAt: Date.now()
         }
       }], 'key');
@@ -334,13 +403,21 @@
     }
   }
 
+  /* ==================== EMAIL DE TROCAS (via Apps Script existente) ==================== */
   async function sendSwapEmailViaAppsScript(emailPayload, silent = false) {
     if (!emailPayload || !emailPayload.to) return { ok: false, error: 'Destinatário em falta' };
     try {
       const res = await fetch(DEFAULT_APPS_SCRIPT_URL, {
-        method: 'POST', mode: 'cors', redirect: 'follow',
+        method: 'POST',
+        mode: 'cors',
+        redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ key: DEFAULT_APP_SECRET, secret: DEFAULT_APP_SECRET, action: 'sendSwapEmail', emailPayload })
+        body: JSON.stringify({
+          key: DEFAULT_APP_SECRET,
+          secret: DEFAULT_APP_SECRET,
+          action: 'sendSwapEmail',
+          emailPayload
+        })
       });
       const json = await res.json().catch(() => null);
       if (!silent && json && json.ok) showSyncToast('📧 Email enviado!');
@@ -354,7 +431,10 @@
     scriptSyncCfg.pendingPush = true;
     updateScriptSyncUI();
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => { syncTimer = null; pushToAppsScript('saveAll', true); }, 900);
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      pushToAppsScript('saveAll', true);
+    }, 900);
   }
 
   function flushPendingAppsScriptSync() {
@@ -366,7 +446,9 @@
 
   function startPolling() {
     if (pollTimer !== null) return;
-    pollTimer = setInterval(() => { pullFromAppsScript(true, { isBackgroundPoll: true }); }, POLL_INTERVAL_MS);
+    pollTimer = setInterval(() => {
+      pullFromAppsScript(true, { isBackgroundPoll: true });
+    }, POLL_INTERVAL_MS);
   }
 
   window.scheduleAppsScriptAutoSync = scheduleAppsScriptAutoSync;
@@ -390,7 +472,7 @@
     startPolling();
     if (db) {
       pullFromAppsScript(true, { forceApply: true }).then(() => {
-        if (typeof checkLoginOnStartup === 'function' && !window.currentUser) checkLoginOnStartup(true);
+        if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
       });
     }
   }

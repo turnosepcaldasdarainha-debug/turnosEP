@@ -1,46 +1,39 @@
 /* Service Worker — Turnos EP (v3.5.9) */
-const CACHE_NAME = 'turnos-ep-cache-v3-6-8';
+const CACHE_NAME = 'turnos-ep-cache-v3-5-14';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './manifest.webmanifest?v=3.5.8',
+  './manifest.webmanifest?v=3.5.9',
   './css/app.css',
-  './js/core-utils.js?v=1.0.0',
   './js/state.js?v=3.5.9',
-  './js/shifts-engine.js?v=3.5.8',
-  './js/auth-notifications.js?v=3.5.8',
-  './js/permissions.js?v=3.5.9',
-  './js/patch-permissions.js?v=3.5.9',
-  './js/drive-sync.js?v=3.5.8',
-  './js/pdf-exports.js?v=3.5.8',
-  './js/calendar-views.js?v=3.5.8',
-  './js/modals-forms.js?v=3.5.8',
-  './js/mini-calendars.js?v=3.5.8',
-  './js/turnos-reader.js?v=3.5.8',
-  './js/hours-engine.js?v=3.5.8',
-  './js/hours-readonly.js?v=3.5.8',
-  './js/escalador-pc.js?v=3.5.8',
+  './js/shifts-engine.js?v=3.5.9',
+  './js/auth-notifications.js?v=3.5.9',
+  './js/drive-sync.js?v=3.5.9',
+  './js/pdf-exports.js?v=3.5.9',
+  './js/calendar-views.js?v=3.5.9',
+  './js/modals-forms.js?v=3.5.9',
+  './js/mini-calendars.js?v=3.5.9',
+  './js/turnos-reader.js?v=3.5.9',
+  './js/hours-engine.js?v=3.5.9',
+  './js/hours-readonly.js?v=3.5.9',
+  './js/escalador-pc.js?v=3.5.9',
   './LogoEPCR.png',
-  './LogoEPCR.png?v=3.5.8',
+  './LogoEPCR.png?v=3.5.9',
   './LogoEPCR-192.png',
-  './LogoEPCR-192.png?v=3.5.8',
+  './LogoEPCR-192.png?v=3.5.9',
   './LogoTurnosEP.png',
-  './LogoTurnosEP.png?v=3.5.8'
+  './LogoTurnosEP.png?v=3.5.9'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(
-        CORE_ASSETS.map((url) =>
-          fetch(new Request(url, { cache: 'reload' }))
-            .then((res) => (res && res.ok ? cache.put(url, res) : null))
-            .catch(() => null)
-        )
-      )
-    ).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => {
+      return Promise.allSettled(
+        CORE_ASSETS.map((url) => cache.add(url).catch(() => null))
+      );
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -61,24 +54,22 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
 
+  // Nunca interceptar pedidos para Google Apps Script / APIs externas
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Network-first para HTML e scripts locais, com fallback para cache offline
   event.respondWith(
     fetch(req)
       .then((networkRes) => {
         if (networkRes && networkRes.status === 200) {
           const clone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => null);
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }
         return networkRes;
       })
-      .catch(async () => {
-        const cached = await caches.match(req, { ignoreSearch: true });
-        if (cached) return cached;
-        if (req.mode === 'navigate') {
-          return (await caches.match('./index.html', { ignoreSearch: true })) || Response.error();
-        }
-        return Response.error();
-      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
   );
 });

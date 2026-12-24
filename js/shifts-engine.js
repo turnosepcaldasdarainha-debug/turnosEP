@@ -1108,48 +1108,18 @@
  return ordered;
  }
 
-
- function getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey = '', item = null) {
+ function getNote(dateISO, elementId, shiftKey = '') {
  const u = getUserNotePrefix();
- const uid = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
- const isOwn = Boolean(uid && Number(elementId) === Number(uid));
- const t0Minus1 = typeof getUserT1Minus1 === 'function' ? getUserT1Minus1() : false;
-
- const rawCode = String((item && item.code) || shiftKey || '').split('_')[0].toUpperCase();
- const isT0 = rawCode === 'T0';
- const isShiftedT0 = Boolean(isOwn && t0Minus1 && (item?.isShiftedT1 || isT0));
- const realDateISO = isShiftedT0 ? addDaysISO(dateISO, 1) : dateISO;
-
- const normKey = isT0 ? 'T0_0' : shiftKey;
- const primary = normKey ? `${u}${realDateISO}|${elementId}|${normKey}` : `${u}${realDateISO}|${elementId}`;
- const fallbacks = [
- shiftKey ? `${u}${realDateISO}|${elementId}|${shiftKey}` : '',
- `${u}${realDateISO}|${elementId}`,
- normKey ? `${u}${dateISO}|${elementId}|${normKey}` : '',
- shiftKey ? `${u}${dateISO}|${elementId}|${shiftKey}` : '',
- `${u}${dateISO}|${elementId}`
- ].filter((k) => k && k !== primary);
-
- return { primary, fallbacks, realDateISO, normKey };
+ if (shiftKey) {
+ const specific = appState.notes[`${u}${dateISO}|${elementId}|${shiftKey}`];
+ if (specific !== undefined && specific !== '') return specific;
+ }
+ return appState.notes[`${u}${dateISO}|${elementId}`] || '';
  }
 
- function resolveCanonicalNoteDateAndKey(dateISO, elementId, shiftKey = '', item = null) {
- const info = getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey, item);
- return { realDateISO: info.realDateISO, normalizedShiftKey: info.normKey };
- }
-
- function getNote(dateISO, elementId, shiftKey = '', item = null) {
- const { primary, fallbacks } = getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey, item);
- const notesObj = appState.notes || {};
- if (notesObj[primary] !== undefined && notesObj[primary] !== '') return notesObj[primary];
- for (const k of fallbacks) {
- if (notesObj[k] !== undefined && notesObj[k] !== '') return notesObj[k];
- }
- return '';
- }
-
- function getShiftNoteOnly(dateISO, elementId, shiftKey, item = null) {
- return getNote(dateISO, elementId, shiftKey, item);
+ function getShiftNoteOnly(dateISO, elementId, shiftKey) {
+ const u = getUserNotePrefix();
+ return appState.notes[`${u}${dateISO}|${elementId}|${shiftKey}`] || '';
  }
 
  function snapshotCalendarDiffState(state = appState) {
@@ -1310,7 +1280,7 @@
  }
  }
 
- function setNote(dateISO, elementId, text, shiftKey = '', item = null) {
+ function setNote(dateISO, elementId, text, shiftKey = '') {
  const myUid = getCurrentUserId();
  if (!myUid || Number(elementId) !== Number(myUid)) {
  showToast('Só pode registar observações nos seus próprios turnos.');
@@ -1318,15 +1288,7 @@
  }
  const prevSnap = snapshotCalendarDiffState(appState);
  const u = getUserNotePrefix();
- const { primary: key, fallbacks } = getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey, item);
- fallbacks.forEach((lk) => {
- if (appState.notes && Object.prototype.hasOwnProperty.call(appState.notes, lk)) {
- delete appState.notes[lk];
- if (typeof window.recordDeletedEntity === 'function') {
- window.recordDeletedEntity('note', lk);
- }
- }
- });
+ const key = shiftKey ? `${u}${dateISO}|${elementId}|${shiftKey}` : `${u}${dateISO}|${elementId}`;
  const clean = (text || '').trim();
  if (clean) {
  appState.notes[key] = clean;
@@ -1358,10 +1320,17 @@
  const uid = getCurrentUserId();
  if (!uid || Number(elementId) !== Number(uid) || !item) return false;
  const notesObj = appState.notes || {};
- const shiftKey = `${item.code}_${itemIndex}`;
- const { primary, fallbacks } = getCanonicalNoteKeysForItem(dateISO, elementId, shiftKey, item);
- if (Boolean(notesObj[primary])) return true;
- return fallbacks.some((k) => Boolean(notesObj[k]));
+ const prefix = `${getUserNotePrefix()}${dateISO}|${elementId}`;
+ const specificKey = `${prefix}|${item.code}_${itemIndex}`;
+ if (Boolean(notesObj[specificKey])) return true;
+
+ const hasAnySpecificOnDay = Object.keys(notesObj).some(
+ (k) => k.startsWith(`${prefix}|`) && Boolean(notesObj[k])
+ );
+ if (!hasAnySpecificOnDay && itemIndex === 0 && Boolean(notesObj[prefix])) {
+ return true;
+ }
+ return false;
  }
 
  /* ==================== DIÁLOGO INTERATIVO DE ESCOLHAS ==================== */

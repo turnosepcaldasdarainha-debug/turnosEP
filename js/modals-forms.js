@@ -2182,6 +2182,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  if (document.getElementById('elInputUsualName')) document.getElementById('elInputUsualName').value = el.usualName ? (typeof formatTitleCasePT === 'function' ? formatTitleCasePT(el.usualName) : el.usualName) : '';
  document.getElementById('elInputSRH').value = el.srh || '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
+ if (document.getElementById('elInputGender')) document.getElementById('elInputGender').value = el.gender || '';
  syncElementLevelSelectOptions(el.level || '3');
  configurePasswordFieldForCurrentRole('elInputPassword', 'btnToggleElPassword', 'btnClearElPassword', el.password || '', normalizeAccessLevel(el.level) === '1');
  syncElementInviteEmailButtonState();
@@ -2206,6 +2207,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  if (document.getElementById('elInputUsualName')) document.getElementById('elInputUsualName').value = '';
  document.getElementById('elInputSRH').value = '';
  if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
+ if (document.getElementById('elInputGender')) document.getElementById('elInputGender').value = '';
  syncElementLevelSelectOptions('3');
  configurePasswordFieldForCurrentRole('elInputPassword', 'btnToggleElPassword', 'btnClearElPassword', '', false);
  syncElementInviteEmailButtonState();
@@ -2849,7 +2851,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  });
  }
 
- function commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred = false, email = '', level = '3', password = '') {
+ function commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred = false, email = '', level = '3', password = '', gender = '') {
  const normalizedLevel = normalizeAccessLevel(level);
  if (editId) {
  const el = getElementById(editId);
@@ -2863,6 +2865,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  el.email = email;
  el.level = normalizedLevel;
  el.password = password;
+ el.gender = gender;
  }
  showToast('Elemento atualizado.');
  } else {
@@ -2876,7 +2879,8 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  srh,
  email,
  level: normalizedLevel,
- password
+ password,
+ gender
  };
  appState.elements.push(newEl);
  if (!appState.selectedElement) {
@@ -2918,6 +2922,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
  const existingElForPass = editId ? getElementById(editId) : null;
  const password = resolvePasswordFromField('elInputPassword', existingElForPass ? (existingElForPass.password || '') : '');
+ const gender = String(document.getElementById('elInputGender')?.value || '').trim().toUpperCase();
  const isPreferred = false;
 
  if (!name) {
@@ -2970,7 +2975,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
  }
  duplicateEl.scaleNum = newOtherScaleNum || '';
- commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred, email, level, password);
+ commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred, email, level, password, gender);
  return true;
  }
  }
@@ -2980,7 +2985,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
  }
 
- commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred, email, level, password);
+ commitSaveElement(editId, name, category, scaleNum, scaleName, usualName, srh, isPreferred, email, level, password, gender);
  }
 
  function exportElementsOnlyJSON() {
@@ -3035,6 +3040,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const email = String(rawEl?.email || '').trim().toLowerCase();
  const level = normalizeAccessLevel(rawEl?.level || '3');
  const password = String(rawEl?.password || '').trim();
+ const gender = String(rawEl?.gender || rawEl?.sexo || '').trim().toUpperCase();
 
  const existing = appState.elements.find((cur) =>
  (scaleNum && cur.scaleNum && cur.scaleNum === scaleNum) ||
@@ -3051,6 +3057,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  if (email) existing.email = email;
  if (rawEl?.level !== undefined) existing.level = level;
  if (password) existing.password = password;
+ if (gender) existing.gender = gender;
  updated++;
  } else {
  const created = {
@@ -6014,19 +6021,15 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
 
  document.addEventListener('DOMContentLoaded', () => {
  try {
- if (!window.currentUser) {
  const sortedOnStartup = getHeaderOrderedElements();
- if (sortedOnStartup.length > 0 && !appState.selectedElement) {
+ if (sortedOnStartup.length > 0) {
  appState.selectedElement = Number(sortedOnStartup[0].id);
  appState.displayMode = 'individual';
- }
  }
  if (!['month', 'week', 'day'].includes(appState.viewMode)) {
  appState.viewMode = 'month';
  }
- if (!/^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate || '')) {
  appState.focusedDate = formatDateISO(new Date());
- }
  } catch (err) {
  console.error('[Turnos EP] Erro ao preparar estado inicial:', err);
  }

@@ -1,11 +1,14 @@
-/* Turnos EP — v9.14.13 — Modo Todos (PC Escalador) com Notas Privadas do Escalador (Nível 1a),
-   envio opcional para "Observações:" da Escala Diária (Escala EP), detalhe de Trocas (clique simples)
-   e edição/troca rápida (clique prolongado). */
+/* Turnos EP — v9.15.0 — Modo Todos (PC Escalador)
+   Layout principal inspirado em "Borrão escala" (dias 1..30/31 à esquerda,
+   colunas agrupadas na horizontal) + alternância para Layout Clássico. */
 (function () {
   'use strict';
 
   const PC_PREF_KEY = 'turnos_ep_pc_escalador_mode_v1'; // 'auto' | 'pc' | 'mobile'
+  const PC_STYLE_KEY = 'turnos_ep_pc_escalador_style_v1'; // 'borrao' | 'classic'
+
   let pcLayoutPref = loadPcPref();
+  let pcStyleMode = loadPcStyle(); // 'borrao' (principal) | 'classic' (anterior)
   let pcYear = new Date().getFullYear();
   let pcMonth = new Date().getMonth();
   let pcFocusDate = null;
@@ -13,74 +16,41 @@
   let pcSearchQuery = '';
   let pcShowStats = false;
   let pcSortMode = 'scale'; // 'scale' | 'shift' | 'alpha'
-  let pcSoloElementId = null; // ID do elemento isolado por 2x clique (ou null)
+  let pcSoloElementId = null;
 
-  // Contexto atual do modal de notas do Escalador
   let activeEscNoteElId = null;
   let activeEscNoteDateISO = null;
 
-  // Perfis da app Escala EP (para identificar "Graduado de Serviço")
   const ESCALA_EP_LOCAL_KEY = 'escala_ep_data_v1';
   let escalaEpProfiles = loadEscalaEpProfilesFromLocal();
   let escalaEpProfilesFetchedAt = 0;
   let isFetchingEscalaEpProfiles = false;
 
-  function loadEscalaEpProfilesFromLocal() {
-    try {
-      const raw = localStorage.getItem(ESCALA_EP_LOCAL_KEY);
-      if (!raw) return {};
-      const parsed = JSON.parse(raw);
-      return (parsed && parsed.profiles && typeof parsed.profiles === 'object') ? parsed.profiles : {};
-    } catch (e) {
-      return {};
-    }
-  }
+  const BORRAO_GROUPS = [
+    { key: 'grad', label: 'Graduados', cols: ['T0', 'T1', 'T2', 'T3'], accent: 'text-indigo-300 border-indigo-500/40' },
+    { key: 'elem', label: 'Elementos', cols: ['T0', 'T1', 'T2', 'T3'], accent: 'text-cyan-300 border-cyan-500/40' },
+    { key: 'diurno_all', label: 'Diurnos (Todos)', cols: ['DIURNO_ALL'], accent: 'text-sky-300 border-sky-500/40' },
+    { key: 'diurno_sex', label: 'Diurno', cols: ['DIURNO_M', 'DIURNO_F'], accent: 'text-teal-300 border-teal-500/40' },
+    { key: 'chefia', label: 'Chefia', cols: ['CHEFIA_CH', 'CHEFIA_ADJ'], accent: 'text-amber-300 border-amber-500/40' },
+    { key: 'folgas', label: 'Folgas', cols: ['FOLGAS'], accent: 'text-emerald-300 border-emerald-500/40' },
+    { key: 'ferias', label: 'Férias', cols: ['FERIAS'], accent: 'text-orange-300 border-orange-500/40' },
+    { key: 'ausencias', label: 'Ausências', cols: ['AUSENCIAS'], accent: 'text-rose-300 border-rose-500/40' }
+  ];
 
-  function getEscalaEpMainRole(el) {
-    if (!el || el.id === undefined || el.id === null) return '';
-    const prof = escalaEpProfiles[String(el.id)];
-    return (prof && prof.mainRole) ? String(prof.mainRole).trim() : '';
-  }
-
-  async function fetchEscalaEpProfilesIfNeeded(force = false) {
-    const now = Date.now();
-    // Atualiza no máximo de 2 em 2 minutos (a menos que seja forçado)
-    if (!force && (isFetchingEscalaEpProfiles || (now - escalaEpProfilesFetchedAt < 120000))) {
-      return;
-    }
-    const cfg = window.scriptSyncCfg;
-    if (!cfg || !cfg.execUrl || !cfg.secret) return;
-
-    isFetchingEscalaEpProfiles = true;
-    try {
-      const res = await fetch(cfg.execUrl, {
-        method: 'POST',
-        mode: 'cors',
-        redirect: 'follow',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          key: cfg.secret,
-          secret: cfg.secret,
-          action: 'getEscala'
-        })
-      });
-      const text = await res.text();
-      const json = JSON.parse(text);
-      if (json && json.ok && json.escalaData && json.escalaData.profiles) {
-        const prevSig = JSON.stringify(escalaEpProfiles);
-        escalaEpProfiles = json.escalaData.profiles;
-        escalaEpProfilesFetchedAt = Date.now();
-        if (prevSig !== JSON.stringify(escalaEpProfiles) && isEscaladorPcActive()) {
-          renderEscaladorPcDashboard();
-        }
-      }
-    } catch (e) {
-      // Em modo offline mantém a cache local
-    } finally {
-      isFetchingEscalaEpProfiles = false;
-    }
-  }
+  const BORRAO_COL_META = {
+    T0: { label: 'T0', title: 'Turno 0 (00-08)' },
+    T1: { label: 'T1', title: 'Turno 1 (08-16)' },
+    T2: { label: 'T2', title: 'Turno 2 (08-19)' },
+    T3: { label: 'T3', title: 'Turno 3 (16-00)' },
+    DIURNO_ALL: { label: 'Todos', title: 'Diurnos (Todos)' },
+    DIURNO_M: { label: 'Masc.', title: 'Diurno — Masculinos' },
+    DIURNO_F: { label: 'Fem.', title: 'Diurno — Femininos' },
+    CHEFIA_CH: { label: 'Chefe', title: 'Chefia — Chefe' },
+    CHEFIA_ADJ: { label: 'Adjunto', title: 'Chefia — Adjunto' },
+    FOLGAS: { label: 'O', title: 'Folgas (O / O +SE)' },
+    FERIAS: { label: 'F', title: 'Férias (F)' },
+    AUSENCIAS: { label: 'A/Out.', title: 'Ausências (A, AS, DC, GF, GT, PAT)' }
+  };
 
   const FILTER_LABELS = {
     all: 'Todos os elementos',
@@ -112,6 +82,66 @@
     try { localStorage.setItem(PC_PREF_KEY, mode); } catch (e) {}
   }
 
+  function loadPcStyle() {
+    try {
+      const v = localStorage.getItem(PC_STYLE_KEY);
+      if (v === 'borrao' || v === 'classic') return v;
+    } catch (e) {}
+    return 'borrao';
+  }
+
+  function savePcStyle(mode) {
+    pcStyleMode = mode === 'classic' ? 'classic' : 'borrao';
+    try { localStorage.setItem(PC_STYLE_KEY, pcStyleMode); } catch (e) {}
+  }
+
+  function loadEscalaEpProfilesFromLocal() {
+    try {
+      const raw = localStorage.getItem(ESCALA_EP_LOCAL_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && parsed.profiles && typeof parsed.profiles === 'object') ? parsed.profiles : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function getEscalaEpMainRole(el) {
+    if (!el || el.id === undefined || el.id === null) return '';
+    const prof = escalaEpProfiles[String(el.id)];
+    return (prof && prof.mainRole) ? String(prof.mainRole).trim() : '';
+  }
+
+  async function fetchEscalaEpProfilesIfNeeded(force = false) {
+    const now = Date.now();
+    if (!force && (isFetchingEscalaEpProfiles || (now - escalaEpProfilesFetchedAt < 120000))) return;
+    const cfg = window.scriptSyncCfg;
+    if (!cfg || !cfg.execUrl || !cfg.secret) return;
+
+    isFetchingEscalaEpProfiles = true;
+    try {
+      const res = await fetch(cfg.execUrl, {
+        method: 'POST',
+        mode: 'cors',
+        redirect: 'follow',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ key: cfg.secret, secret: cfg.secret, action: 'getEscala' })
+      });
+      const json = await res.json();
+      if (json && json.ok && json.escalaData && json.escalaData.profiles) {
+        const prevSig = JSON.stringify(escalaEpProfiles);
+        escalaEpProfiles = json.escalaData.profiles;
+        escalaEpProfilesFetchedAt = Date.now();
+        if (prevSig !== JSON.stringify(escalaEpProfiles) && isEscaladorPcActive()) {
+          renderEscaladorPcDashboard();
+        }
+      }
+    } catch (e) {} finally {
+      isFetchingEscalaEpProfiles = false;
+    }
+  }
+
   function canUseEscaladorPcLayout() {
     if (typeof isSuperAdmin === 'function' && isSuperAdmin()) return true;
     if (typeof isLevel1a === 'function' && isLevel1a()) return true;
@@ -122,13 +152,10 @@
 
   function enableEscaladorPcOnStartup() {
     savePcPref('pc');
-    if (typeof appState === 'object' && appState) {
-      appState.displayMode = 'all';
-    }
+    if (typeof appState === 'object' && appState) appState.displayMode = 'all';
   }
 
   function canViewEscaladorNotes() {
-    // Notas exclusivas do Escalador (Nível 1a) — mantém também acesso a Nível 1 se necessário
     if (typeof isLevel1a === 'function' && isLevel1a()) return true;
     if (typeof isSuperAdmin === 'function' && isSuperAdmin()) return true;
     return false;
@@ -166,12 +193,11 @@
     const incomingLines = (Array.isArray(newLinesOrText) ? newLinesOrText : String(newLinesOrText || '').split(/\r?\n/))
       .map((l) => String(l || '').trim())
       .filter(Boolean);
-    if (incomingLines.length === 0) return base;
-
+    if (!incomingLines.length) return base;
     const existingLines = base ? base.split(/\r?\n/).map((l) => l.trim()) : [];
     const existingSet = new Set(existingLines.map((l) => l.toLowerCase()));
     const toAppend = incomingLines.filter((l) => !existingSet.has(l.toLowerCase()));
-    if (toAppend.length === 0) return base;
+    if (!toAppend.length) return base;
     return base ? `${base}\n${toAppend.join('\n')}` : toAppend.join('\n');
   }
 
@@ -211,21 +237,16 @@
     return { hasAny: count > 0, hasEscalaDiaria, hasRelatorioGraduado, count };
   }
 
-  /**
-   * Payload pronto a consumir pela app Escala EP para acrescentar (sem apagar) em "Observações:" da Escala Diária.
-   */
   function getEscalaDiariaObservacoesForDate(dateISO) {
     const store = ensureEscaladorNotesStore();
     const prefix = `${dateISO}|`;
     const items = [];
-
     Object.keys(store).forEach((key) => {
       if (!key.startsWith(prefix)) return;
       const entry = store[key];
       if (!entry || !entry.sendToEscalaDiaria) return;
       const text = String(entry.text || '').trim();
       if (!text) return;
-
       const parts = key.split('|');
       const elId = Number(parts[1] || 0);
       const shiftKey = parts[2] || '';
@@ -233,60 +254,24 @@
       const scaleNum = el && el.scaleNum ? String(el.scaleNum).trim() : '';
       const elementName = el ? (typeof getElementDisplayName === 'function' ? getElementDisplayName(el) : el.name) : `Elemento ${elId}`;
       const shiftCode = entry.shiftCode || shiftKey.split('_')[0] || '';
-
-      items.push({
-        dateISO,
-        elementId: elId,
-        scaleNum,
-        elementName,
-        shiftKey,
-        shiftCode,
-        text,
-        sendToEscalaDiaria: true,
-        appendOnly: true,
-        updatedAt: entry.updatedAt || ''
-      });
+      items.push({ dateISO, elementId: elId, scaleNum, elementName, shiftKey, shiftCode, text, sendToEscalaDiaria: true, appendOnly: true, updatedAt: entry.updatedAt || '' });
     });
-
-    items.sort((a, b) => {
-      const nA = Number(a.scaleNum) || 999999;
-      const nB = Number(b.scaleNum) || 999999;
-      if (nA !== nB) return nA - nB;
-      return a.elementName.localeCompare(b.elementName, 'pt', { sensitivity: 'base' });
-    });
-
-    const observacoesTexto = items.map((it) => {
-      const nrTag = it.scaleNum ? `[${it.scaleNum}] ` : '';
-      const shTag = it.shiftCode ? ` (${it.shiftCode})` : '';
-      return `${nrTag}${it.elementName}${shTag}: ${it.text}`;
-    }).join('\n');
-
-    return {
-      dateISO,
-      appendOnly: true,
-      generatedAt: new Date().toISOString(),
-      observacoesTexto,
-      items
-    };
+    items.sort((a, b) => (Number(a.scaleNum) || 999999) - (Number(b.scaleNum) || 999999) || a.elementName.localeCompare(b.elementName, 'pt'));
+    const observacoesTexto = items.map((it) => `${it.scaleNum ? `[${it.scaleNum}] ` : ''}${it.elementName}${it.shiftCode ? ` (${it.shiftCode})` : ''}: ${it.text}`).join('\n');
+    return { dateISO, appendOnly: true, generatedAt: new Date().toISOString(), observacoesTexto, items };
   }
 
-  /**
-   * Payload pronto a consumir pela app Escala EP para acrescentar (sem apagar) na "Obs." da Pág. 1
-   * do Relatório do Graduado de Serviço, separado por turno (T0, T1_T2, T3).
-   */
   function getRelatorioGraduadoObservacoesForDate(dateISO, turnoFilter = '') {
     const store = ensureEscaladorNotesStore();
     const prefix = `${dateISO}|`;
     const items = [];
     const byTurno = { T0: [], T1_T2: [], T3: [], OUTRO: [] };
-
     Object.keys(store).forEach((key) => {
       if (!key.startsWith(prefix)) return;
       const entry = store[key];
       if (!entry || !entry.sendToRelatorioGraduado) return;
       const text = String(entry.text || '').trim();
       if (!text) return;
-
       const parts = key.split('|');
       const elId = Number(parts[1] || 0);
       const shiftKey = parts[2] || '';
@@ -295,61 +280,25 @@
       const elementName = el ? (typeof getElementDisplayName === 'function' ? getElementDisplayName(el) : el.name) : `Elemento ${elId}`;
       const rawShiftCode = String(entry.shiftCode || shiftKey.split('_')[0] || '').toUpperCase();
       const relatorioTurno = String(entry.relatorioTurno || mapShiftCodeToRelatorioTurno(rawShiftCode) || 'OUTRO');
-
       if (turnoFilter && relatorioTurno !== turnoFilter) return;
-
-      const item = {
-        dateISO,
-        elementId: elId,
-        scaleNum,
-        elementName,
-        shiftKey,
-        shiftCode: rawShiftCode,
-        relatorioTurno,
-        text,
-        sendToRelatorioGraduado: true,
-        appendOnly: true,
-        updatedAt: entry.updatedAt || ''
-      };
+      const item = { dateISO, elementId: elId, scaleNum, elementName, shiftKey, shiftCode: rawShiftCode, relatorioTurno, text, sendToRelatorioGraduado: true, appendOnly: true, updatedAt: entry.updatedAt || '' };
       items.push(item);
-      if (byTurno[relatorioTurno]) byTurno[relatorioTurno].push(item);
-      else byTurno.OUTRO.push(item);
+      (byTurno[relatorioTurno] || byTurno.OUTRO).push(item);
     });
-
-    const sortItems = (arr) => arr.sort((a, b) => {
-      const nA = Number(a.scaleNum) || 999999;
-      const nB = Number(b.scaleNum) || 999999;
-      if (nA !== nB) return nA - nB;
-      return a.elementName.localeCompare(b.elementName, 'pt', { sensitivity: 'base' });
-    });
-    sortItems(items);
-    Object.values(byTurno).forEach(sortItems);
-
-    const formatList = (arr) => arr.map((it) => {
-      const nrTag = it.scaleNum ? `[${it.scaleNum}] ` : '';
-      const shTag = it.shiftCode ? ` (${it.shiftCode})` : '';
-      return `${nrTag}${it.elementName}${shTag}: ${it.text}`;
-    }).join('\n');
-
+    const sortFn = (a, b) => (Number(a.scaleNum) || 999999) - (Number(b.scaleNum) || 999999) || a.elementName.localeCompare(b.elementName, 'pt');
+    items.sort(sortFn);
+    Object.values(byTurno).forEach((arr) => arr.sort(sortFn));
+    const fmt = (arr) => arr.map((it) => `${it.scaleNum ? `[${it.scaleNum}] ` : ''}${it.elementName}${it.shiftCode ? ` (${it.shiftCode})` : ''}: ${it.text}`).join('\n');
     return {
-      dateISO,
-      appendOnly: true,
-      generatedAt: new Date().toISOString(),
-      observacoesTexto: formatList(items),
-      byTurnoTexto: {
-        T0: formatList(byTurno.T0),
-        T1_T2: formatList(byTurno.T1_T2),
-        T3: formatList(byTurno.T3),
-        OUTRO: formatList(byTurno.OUTRO)
-      },
-      byTurno,
-      items
+      dateISO, appendOnly: true, generatedAt: new Date().toISOString(),
+      observacoesTexto: fmt(items),
+      byTurnoTexto: { T0: fmt(byTurno.T0), T1_T2: fmt(byTurno.T1_T2), T3: fmt(byTurno.T3), OUTRO: fmt(byTurno.OUTRO) },
+      byTurno, items
     };
   }
 
   function isDesktopViewport() {
-    if (typeof window === 'undefined') return false;
-    return window.innerWidth >= 1100;
+    return typeof window !== 'undefined' && window.innerWidth >= 1100;
   }
 
   function isEscaladorPcActive() {
@@ -361,58 +310,51 @@
   }
 
   function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   function normText(str) {
-    return String(str || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .trim();
+    return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   }
 
   function getElementUsualNameUpper(el) {
     if (!el) return '';
     if (typeof getElementDisplayNameUpper === 'function') return getElementDisplayNameUpper(el);
-    const raw = (el.usualName && String(el.usualName).trim())
-      ? String(el.usualName).trim()
-      : getElementDisplayName(el);
-    return raw.toUpperCase();
+    return String((el.usualName && el.usualName.trim()) || getElementDisplayName(el) || '').toUpperCase();
   }
 
   function getSectorName(el) {
-    if (!el) return 'Sem sector';
-    const raw = String(el.sector || el.group || el.category || 'Sem sector').trim();
-    return raw || 'Sem sector';
+    return String((el && (el.sector || el.group || el.category)) || 'Sem sector').trim() || 'Sem sector';
+  }
+
+  function getElementRoleBucket(el) {
+    const role = normText(`${getEscalaEpMainRole(el)} ${el && el.role ? el.role : ''} ${el && el.category ? el.category : ''}`);
+    if (role.includes('adjunto')) return 'adjunto';
+    if (role.includes('chefe') || role.includes('comissario')) return 'chefe';
+    if (role.includes('graduado')) return 'graduado';
+    return 'elemento';
+  }
+
+  function getElementGenderBucket(el) {
+    const raw = normText((el && (el.gender || el.sex || el.sexo || el.genero)) || '');
+    if (raw === 'f' || raw.startsWith('fem')) return 'F';
+    if (raw === 'm' || raw.startsWith('masc')) return 'M';
+    return '';
   }
 
   function getSectorTotalBucket(el) {
-    const escalaRole = normText(getEscalaEpMainRole(el));
-    if (escalaRole.includes('graduado')) {
-      return 'Graduado';
-    }
-
+    const bucket = getElementRoleBucket(el);
+    if (bucket === 'graduado') return 'Graduado';
+    if (bucket === 'chefe' || bucket === 'adjunto') return 'Chefe';
     const raw = getSectorName(el);
-    const norm = normText(raw);
-    if (norm.includes('guarda') || norm.includes('instruendo') || norm === 'g') {
-      return 'Guarda Principal/Guarda';
-    }
-    if (norm.includes('graduado')) return 'Graduado';
-    if (norm.includes('chefe')) return 'Chefe';
+    const n = normText(raw);
+    if (n.includes('guarda') || n.includes('instruendo') || n === 'g') return 'Guarda Principal/Guarda';
     return raw;
   }
 
   function getShiftSortRankForFocus(elId, focusDateISO) {
-    const items = getRealDayItemsWithoutT0Minus1(elId, focusDateISO);
-    if (!items || items.length === 0) return 99;
-    const codes = items
-      .filter((it) => it && !it.isCededNormalCard)
-      .map((it) => String(it.code || '').trim().toUpperCase());
+    const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, focusDateISO) : [];
+    const codes = (items || []).filter((it) => it && !it.isCededNormalCard).map((it) => String(it.code || '').toUpperCase());
     if (codes.includes('T0')) return 0;
     if (codes.includes('T1')) return 1;
     if (codes.includes('T2')) return 2;
@@ -422,19 +364,6 @@
     if (codes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) return 6;
     if (codes.some((c) => c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA')) return 7;
     return 8;
-  }
-
-  
-  function getRealDayItemsWithoutT0Minus1(elementId, dateISO) {
-    if (typeof getDayItemsForElement !== 'function') return [];
-    const prefs = typeof getCurrentUserPrefs === 'function' ? getCurrentUserPrefs() : null;
-    const prev = prefs ? Boolean(prefs.t1Minus1) : false;
-    try {
-      if (prefs) prefs.t1Minus1 = false;
-      return getDayItemsForElement(elementId, dateISO);
-    } finally {
-      if (prefs) prefs.t1Minus1 = prev;
-    }
   }
 
   function getMonthDates(year, monthIndex) {
@@ -466,20 +395,10 @@
     const swapRules = Array.isArray(appState.swapRules) ? appState.swapRules : [];
 
     const sets = {
-      all: new Set(),
-      em_servico: new Set(),
-      t0_t3: new Set(),
-      certas_12: new Set(),
-      certas_24: new Set(),
-      sem_certas: new Set(),
-      normais: new Set(),
-      diurno: new Set(),
-      ausencia: new Set(),
-      folga: new Set(),
-      ferias: new Set(),
-      sem_escala: new Set(),
-      alterados_esc: new Set(),
-      por_validar: new Set()
+      all: new Set(), em_servico: new Set(), t0_t3: new Set(), certas_12: new Set(),
+      certas_24: new Set(), sem_certas: new Set(), normais: new Set(), diurno: new Set(),
+      ausencia: new Set(), folga: new Set(), ferias: new Set(), sem_escala: new Set(),
+      alterados_esc: new Set(), por_validar: new Set()
     };
 
     const normalSwapDatesByEl = new Map();
@@ -493,12 +412,9 @@
           : [Number(rule.el1), Number(rule.el2)].filter((n) => n > 0);
         inv.forEach((id) => sets.por_validar.add(id));
       }
-      if (rule.category === 'certas') {
-        if (!rule.startDate || !rule.endDate) return;
-        if (rule.endDate < monthStart || rule.startDate > monthEnd) return;
-        const ids = [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => n > 0);
+      if (rule.category === 'certas' && rule.startDate && rule.endDate && rule.endDate >= monthStart && rule.startDate <= monthEnd) {
         const tag = rule.subType === '1_2' ? '1/2' : '2/4';
-        ids.forEach((id) => {
+        [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => n > 0).forEach((id) => {
           if (rule.subType === '1_2') sets.certas_12.add(id);
           else sets.certas_24.add(id);
           if (!certasTypeByEl.has(id)) certasTypeByEl.set(id, new Set());
@@ -508,8 +424,7 @@
         const sIn = Boolean(rule.startDate && rule.startDate >= monthStart && rule.startDate <= monthEnd);
         const eIn = Boolean(rule.endDate && rule.endDate >= monthStart && rule.endDate <= monthEnd);
         if (!sIn && !eIn) return;
-        const ids = [Number(rule.el1), Number(rule.el2)].filter((n) => n > 0);
-        ids.forEach((id) => {
+        [Number(rule.el1), Number(rule.el2)].filter((n) => n > 0).forEach((id) => {
           sets.normais.add(id);
           if (!normalSwapDatesByEl.has(id)) normalSwapDatesByEl.set(id, new Set());
           if (sIn) normalSwapDatesByEl.get(id).add(formatDatePT(rule.startDate).slice(0, 5));
@@ -519,44 +434,57 @@
     });
 
     const elStats = new Map();
-    const emptySecCounts = () => ({ total: 0, T0: 0, T1: 0, T2: 0, T3: 0, DIURNO: 0, O: 0, F: 0, A: 0, SEM: 0 });
+    const emptySec = () => ({ total: 0, T0: 0, T1: 0, T2: 0, T3: 0, DIURNO: 0, O: 0, F: 0, A: 0, SEM: 0 });
     const sectorTotals = new Map([
-      ['Guarda Principal/Guarda', emptySecCounts()],
-      ['Graduado', emptySecCounts()],
-      ['Chefe', emptySecCounts()]
+      ['Guarda Principal/Guarda', emptySec()],
+      ['Graduado', emptySec()],
+      ['Chefe', emptySec()]
     ]);
+
+    const borraoByDate = new Map();
+    monthDates.forEach((dISO) => {
+      borraoByDate.set(dISO, {
+        T0: [], T1: [], T2: [], T3: [],
+        DIURNO_ALL: [], DIURNO_M: [], DIURNO_F: [],
+        CHEFIA_CH: [], CHEFIA_ADJ: [],
+        FOLGAS: [], FERIAS: [], AUSENCIAS: []
+      });
+    });
 
     elements.forEach((el) => {
       const elId = Number(el.id);
       sets.all.add(elId);
+      const roleBucket = getElementRoleBucket(el);
+      const genderBucket = getElementGenderBucket(el);
 
-      const stat = {
-        T0: 0, T1: 0, T2: 0, T3: 0, DIURNO: 0,
-        O: 0, F: 0, A: 0, OUTROS: 0, SEM: 0, TROCAS: 0
-      };
+      const stat = { T0: 0, T1: 0, T2: 0, T3: 0, DIURNO: 0, O: 0, F: 0, A: 0, OUTROS: 0, SEM: 0, TROCAS: 0 };
       let hasAnyShiftInMonth = false;
 
       monthDates.forEach((dISO) => {
-        const items = getRealDayItemsWithoutT0Minus1(elId, dISO);
+        const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dISO) : [];
         const mk = `${dISO}|${elId}`;
         const rawMan = appState && appState.manualOverrides ? appState.manualOverrides[mk] : null;
-        if (
+        const isEscEdited = Boolean(
           (Array.isArray(items) && items.some((it) => it && it.escaladorOverride)) ||
           (Array.isArray(rawMan) && (rawMan.length === 0 || rawMan.some((it) => it && it.escaladorOverride)))
-        ) {
-          sets.alterados_esc.add(elId);
-        }
+        );
+        if (isEscEdited) sets.alterados_esc.add(elId);
+
         if (!items || items.length === 0) {
           stat.SEM++;
           return;
         }
         hasAnyShiftInMonth = true;
         let countedSwapDay = false;
-        const effectiveDayItems = items.filter((it) => it && !it.isCededNormalCard);
-        const dayHasWorkShift = effectiveDayItems.some((it) => {
-          const c = String(it.code || '').trim().toUpperCase();
-          return c === 'T0' || c === 'T1' || c === 'T2' || c === 'T3' || c === 'DIURNO' || c === 'DIA';
-        });
+        const effective = items.filter((it) => it && !it.isCededNormalCard);
+        const codes = effective.map((it) => String(it.code || '').trim().toUpperCase());
+        const hasWork = codes.some((c) => c === 'T0' || c === 'T1' || c === 'T2' || c === 'T3' || c === 'DIURNO' || c === 'DIA');
+        const hasFolga = !hasWork && codes.some((c) => c === 'O' || c === 'O +SE' || c === 'FOLGA');
+        const hasFerias = codes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS');
+        const hasAusencia = codes.some((c) => ['A', 'AUSÊNCIA', 'AUSENCIA', 'AS', 'DC', 'GF', 'GT', 'PAT'].includes(c));
+        const hasSwap = items.some((it) => it.swapped || it.swapFolga || it.isNormalSwap || it.isCededNormalCard);
+        const isPend = items.some((it) => it.pending);
+        const noteMeta = getEscaladorNotesSummaryForCell(elId, dISO);
 
         items.forEach((it) => {
           if (!it) return;
@@ -564,108 +492,95 @@
             stat.TROCAS++;
             countedSwapDay = true;
           }
-          // Ignora cartões de turno cedido a outro colega na contabilização de turnos efetuados
           if (it.isCededNormalCard) return;
-
           const c = String(it.code || '').trim().toUpperCase();
           if (c === 'T0') stat.T0++;
           else if (c === 'T1') stat.T1++;
           else if (c === 'T2') stat.T2++;
           else if (c === 'T3') stat.T3++;
           else if (c === 'DIURNO' || c === 'DIA') stat.DIURNO++;
-          else if (c === 'O' || c === 'O +SE' || c === 'FOLGA') {
-            if (!dayHasWorkShift) stat.O++;
-          }
+          else if ((c === 'O' || c === 'O +SE' || c === 'FOLGA') && !hasWork) stat.O++;
           else if (c === 'F' || c === 'FÉRIAS' || c === 'FERIAS') stat.F++;
           else if (c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA') stat.A++;
           else stat.OUTROS++;
         });
+
+        const dayBucket = borraoByDate.get(dISO);
+        const entry = { el, hasSwap, isPend, isEscEdited, noteMeta };
+        ['T0', 'T1', 'T2', 'T3'].forEach((tCode) => {
+          if (codes.includes(tCode)) dayBucket[tCode].push(entry);
+        });
+        if (codes.some((c) => c === 'DIURNO' || c === 'DIA')) {
+          dayBucket.DIURNO_ALL.push(entry);
+          if (genderBucket === 'M') dayBucket.DIURNO_M.push(entry);
+          if (genderBucket === 'F') dayBucket.DIURNO_F.push(entry);
+        }
+        if (hasWork && roleBucket === 'chefe') dayBucket.CHEFIA_CH.push(entry);
+        if (hasWork && roleBucket === 'adjunto') dayBucket.CHEFIA_ADJ.push(entry);
+        if (hasFolga) dayBucket.FOLGAS.push(entry);
+        if (hasFerias) dayBucket.FERIAS.push(entry);
+        if (hasAusencia) dayBucket.AUSENCIAS.push(entry);
       });
 
       elStats.set(elId, stat);
       if (!hasAnyShiftInMonth) sets.sem_escala.add(elId);
 
-      const hasWorkShiftT0toT3 = (stat.T0 + stat.T1 + stat.T2 + stat.T3) > 0;
-      if (hasWorkShiftT0toT3) sets.t0_t3.add(elId);
-      if (hasWorkShiftT0toT3 && !sets.certas_12.has(elId) && !sets.certas_24.has(elId)) {
-        sets.sem_certas.add(elId);
-      }
+      const hasWorkT0toT3 = (stat.T0 + stat.T1 + stat.T2 + stat.T3) > 0;
+      if (hasWorkT0toT3) sets.t0_t3.add(elId);
+      if (hasWorkT0toT3 && !sets.certas_12.has(elId) && !sets.certas_24.has(elId)) sets.sem_certas.add(elId);
 
-      const focusItems = getRealDayItemsWithoutT0Minus1(elId, focusDateISO);
-      const effectiveFocusItems = (focusItems || []).filter((it) => it && !it.isCededNormalCard);
-      const focusCodes = effectiveFocusItems.map((it) => String(it.code || '').trim().toUpperCase());
-      const hasFocusWorkShift = focusCodes.some((c) =>
-        c === 'T0' || c === 'T1' || c === 'T2' || c === 'T3' || c === 'DIURNO' || c === 'DIA'
-      );
-      const hasFocusFolga = !hasFocusWorkShift && focusCodes.some((c) =>
-        c === 'O' || c === 'O +SE' || c === 'FOLGA'
-      );
+      const focusItems = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, focusDateISO) : [];
+      const effFocus = (focusItems || []).filter((it) => it && !it.isCededNormalCard);
+      const focusCodes = effFocus.map((it) => String(it.code || '').trim().toUpperCase());
+      const hasFocusWork = focusCodes.some((c) => ['T0', 'T1', 'T2', 'T3', 'DIURNO', 'DIA'].includes(c));
+      const hasFocusFolga = !hasFocusWork && focusCodes.some((c) => ['O', 'O +SE', 'FOLGA'].includes(c));
 
-      if (hasFocusWorkShift) sets.em_servico.add(elId);
+      if (hasFocusWork) sets.em_servico.add(elId);
       if (focusCodes.some((c) => c === 'DIURNO' || c === 'DIA')) sets.diurno.add(elId);
-      if (focusCodes.some((c) => c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA')) sets.ausencia.add(elId);
+      if (focusCodes.some((c) => ['A', 'AUSÊNCIA', 'AUSENCIA'].includes(c))) sets.ausencia.add(elId);
       if (hasFocusFolga) sets.folga.add(elId);
-      if (focusCodes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) sets.ferias.add(elId);
+      if (focusCodes.some((c) => ['F', 'FÉRIAS', 'FERIAS'].includes(c))) sets.ferias.add(elId);
 
       const sec = getSectorTotalBucket(el);
-      if (!sectorTotals.has(sec)) sectorTotals.set(sec, emptySecCounts());
+      if (!sectorTotals.has(sec)) sectorTotals.set(sec, emptySec());
       const stSec = sectorTotals.get(sec);
       stSec.total++;
-      if (focusCodes.length === 0) {
-        stSec.SEM++;
-      } else {
+      if (!focusCodes.length) stSec.SEM++;
+      else {
         if (focusCodes.includes('T0')) stSec.T0++;
         if (focusCodes.includes('T1')) stSec.T1++;
         if (focusCodes.includes('T2')) stSec.T2++;
         if (focusCodes.includes('T3')) stSec.T3++;
         if (focusCodes.some((c) => c === 'DIURNO' || c === 'DIA')) stSec.DIURNO++;
         if (hasFocusFolga) stSec.O++;
-        if (focusCodes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) stSec.F++;
-        if (focusCodes.some((c) => c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA')) stSec.A++;
+        if (focusCodes.some((c) => ['F', 'FÉRIAS', 'FERIAS'].includes(c))) stSec.F++;
+        if (focusCodes.some((c) => ['A', 'AUSÊNCIA', 'AUSENCIA'].includes(c))) stSec.A++;
       }
     });
 
-    return {
-      elements,
-      monthDates,
-      sets,
-      elStats,
-      sectorTotals,
-      normalSwapDatesByEl,
-      certasTypeByEl
-    };
+    return { elements, monthDates, sets, elStats, sectorTotals, normalSwapDatesByEl, certasTypeByEl, borraoByDate };
   }
 
-  /* ==================== MODAL DE NOTAS DO ESCALADOR (CLIQUE SIMPLES) ==================== */
+  /* ==================== MODAL DE NOTAS DO ESCALADOR ==================== */
 
   function formatSwapDetailHTML(it, currentEl) {
-    const isSwap = Boolean(it && (it.swapped || it.swapFolga || it.isNormalSwap || it.isCededNormalCard || it.pending));
-    if (!isSwap) return '';
-
-    const doerObj = it.doerEl || null;
-    const ownerObj = it.ownerEl || currentEl || null;
-    const doerText = doerObj ? formatElementShortLabel(doerObj) : (it.pending ? 'Por definir / Pendente' : '—');
-    const ownerText = ownerObj ? formatElementShortLabel(ownerObj) : '—';
-    const noteLine = it.note ? `<div class="text-[10.5px] text-amber-200/90 mt-1">${escapeHtml(it.note)}</div>` : '';
+    if (!it || !(it.swapped || it.swapFolga || it.isNormalSwap || it.isCededNormalCard || it.pending)) return '';
+    const doerText = it.doerEl ? formatElementShortLabel(it.doerEl) : (it.pending ? 'Por definir / Pendente' : '—');
+    const ownerText = (it.ownerEl || currentEl) ? formatElementShortLabel(it.ownerEl || currentEl) : '—';
     const tipoBadge = it.pending
       ? '<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-200 border border-orange-400/40 text-[9.5px] font-extrabold">⏳ Pendente</span>'
       : (it.isNormalSwap || it.isCededNormalCard
         ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/40 text-[9.5px] font-extrabold">↻ Troca Normal</span>'
         : '<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/40 text-[9.5px] font-extrabold">↻ Troca Certa</span>');
-
     return `
       <div class="bg-slate-950/85 border border-amber-500/35 rounded-xl px-2.5 py-2 text-[11px] space-y-1">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-bold text-amber-300">Informação da Troca</span>
-          ${tipoBadge}
-        </div>
+        <div class="flex items-center justify-between gap-2"><span class="font-bold text-amber-300">Informação da Troca</span>${tipoBadge}</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-slate-200">
-          <div><span class="text-slate-400">Quem faz o serviço:</span> <strong class="text-emerald-300">${escapeHtml(doerText)}</strong></div>
+          <div><span class="text-slate-400">Quem faz:</span> <strong class="text-emerald-300">${escapeHtml(doerText)}</strong></div>
           <div><span class="text-slate-400">A quem pertence:</span> <strong class="text-sky-300">${escapeHtml(ownerText)}</strong></div>
         </div>
-        ${noteLine}
-      </div>
-    `;
+        ${it.note ? `<div class="text-[10.5px] text-amber-200/90 mt-1">${escapeHtml(it.note)}</div>` : ''}
+      </div>`;
   }
 
   function openEscaladorCellNoteModal(elId, dateISO) {
@@ -677,163 +592,93 @@
     const body = document.getElementById('escNoteModalBody');
     const titleEl = document.getElementById('escNoteModalTitle');
     const subEl = document.getElementById('escNoteModalSubtitle');
-    if (!modal || !body) return;
-
     const el = typeof getElementById === 'function' ? getElementById(elId) : null;
-    if (!el) return;
+    if (!modal || !body || !el) return;
 
     activeEscNoteElId = Number(elId);
     activeEscNoteDateISO = dateISO;
-
     const dObj = parseDateISO(dateISO);
     const wdName = WEEKDAY_SHORT[(dObj.getDay() + 6) % 7];
     const holidayName = typeof getHolidayName === 'function' ? getHolidayName(dateISO) : null;
 
     if (titleEl) titleEl.textContent = `${formatElementShortLabel(el)} • ${wdName}, ${formatDatePT(dateISO)}`;
-    if (subEl) {
-      subEl.textContent = `Notas privadas do Escalador (Nível 1a)${holidayName ? ` • 🎉 ${holidayName}` : ''}`;
-    }
+    if (subEl) subEl.textContent = `Notas privadas do Escalador (Nível 1a)${holidayName ? ` • 🎉 ${holidayName}` : ''}`;
 
-    const items = getRealDayItemsWithoutT0Minus1(elId, dateISO);
-
-    if (!items || items.length === 0) {
-      const shiftKey = 'SEM_0';
-      const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false, sendToRelatorioGraduado: false };
-      body.innerHTML = `
-        <div class="bg-slate-800/75 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${shiftKey}" data-shift-code="SEM" data-relatorio-turno="">
-          <div class="text-xs text-slate-300 font-semibold">Sem escala atribuída neste dia.</div>
-          <textarea rows="2" placeholder="Nota privada do Escalador..."
-            class="esc-note-textarea w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(saved.text)}</textarea>
-          <div class="space-y-1.5">
-            <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
-              <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
-              <span>Acrescentar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (app Escala EP)</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-amber-200 bg-amber-950/35 border border-amber-500/30 rounded-xl px-2.5 py-2">
-              <input type="checkbox" class="esc-note-send-rel-chk w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" ${saved.sendToRelatorioGraduado ? 'checked' : ''} />
-              <span>Acrescentar na <strong>Obs. do Relatório do Graduado de Serviço</strong> (Pág. 1 • dia correspondente)</span>
-            </label>
-          </div>
+    const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dateISO) : [];
+    const renderCard = (shiftKey, rawCodeUpper, cfg, saved, swapHtml, emptyMsg) => `
+      <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${escapeHtml(shiftKey)}" data-shift-code="${escapeHtml(rawCodeUpper)}" data-relatorio-turno="${escapeHtml(mapShiftCodeToRelatorioTurno(rawCodeUpper))}">
+        ${emptyMsg ? `<div class="text-xs text-slate-300 font-semibold">${emptyMsg}</div>` : `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="inline-flex items-center justify-center font-extrabold rounded-md text-xs px-2.5 py-1 shrink-0" style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(cfg.code)}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(cfg.label || cfg.code)}</div>
+                ${cfg.hours ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(cfg.hours)}</div>` : ''}
+              </div>
+            </div>
+          </div>`}
+        ${swapHtml || ''}
+        <textarea rows="2" placeholder="Nota privada do Escalador..." class="esc-note-textarea w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(saved.text)}</textarea>
+        <div class="space-y-1.5">
+          <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
+            <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
+            <span>Acrescentar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong></span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-amber-200 bg-amber-950/35 border border-amber-500/30 rounded-xl px-2.5 py-2">
+            <input type="checkbox" class="esc-note-send-rel-chk w-4 h-4 rounded accent-amber-400 shrink-0" ${saved.sendToRelatorioGraduado ? 'checked' : ''} />
+            <span>Acrescentar na <strong>Obs. do Relatório do Graduado de Serviço</strong> (Pág. 1)</span>
+          </label>
         </div>
-      `;
+      </div>`;
+
+    if (!items.length) {
+      const saved = getEscaladorNoteEntry(dateISO, elId, 'SEM_0') || { text: '', sendToEscalaDiaria: false, sendToRelatorioGraduado: false };
+      body.innerHTML = renderCard('SEM_0', 'SEM', {}, saved, '', 'Sem escala atribuída neste dia.');
     } else {
       body.innerHTML = items.map((it, idx) => {
         const rawCodeUpper = String(it.code || '').toUpperCase();
-        const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(it.code) : { code: it.code, bg: '#334155', text: '#fff', hours: '' };
+        const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(it.code) : { code: it.code, bg: '#334155', text: '#fff' };
         const shiftKey = `${rawCodeUpper}_${idx}`;
-        const relTurno = mapShiftCodeToRelatorioTurno(rawCodeUpper);
-        const relTurnoLbl = getRelatorioTurnoDisplayLabel(relTurno);
         const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false, sendToRelatorioGraduado: false };
-        const swapHtml = formatSwapDetailHTML(it, el);
-
-        return `
-          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 space-y-2.5 esc-note-shift-card" data-shift-key="${escapeHtml(shiftKey)}" data-shift-code="${escapeHtml(rawCodeUpper)}" data-relatorio-turno="${escapeHtml(relTurno)}">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="inline-flex items-center justify-center font-extrabold rounded-md text-xs px-2.5 py-1 shrink-0"
-                  style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(cfg.code)}</span>
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-white truncate">${escapeHtml(cfg.label || cfg.code)}</div>
-                  ${cfg.hours ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(cfg.hours)}</div>` : ''}
-                </div>
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                ${saved.sendToEscalaDiaria ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40 font-bold">📋 Escala</span>' : ''}
-                ${saved.sendToRelatorioGraduado ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold">📑 Rel. ${escapeHtml(relTurnoLbl)}</span>` : ''}
-              </div>
-            </div>
-
-            ${swapHtml}
-
-            <textarea rows="2" placeholder="Nota privada do Escalador para o turno ${escapeHtml(cfg.code)}..."
-              class="esc-note-textarea w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">${escapeHtml(saved.text)}</textarea>
-
-            <div class="space-y-1.5">
-              <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-sky-200 bg-sky-950/40 border border-sky-500/30 rounded-xl px-2.5 py-2">
-                <input type="checkbox" class="esc-note-send-chk w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" ${saved.sendToEscalaDiaria ? 'checked' : ''} />
-                <span>Acrescentar nas <strong>"Observações:"</strong> da <strong>Escala Diária</strong> (app Escala EP)</span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer select-none text-[11px] text-amber-200 bg-amber-950/35 border border-amber-500/30 rounded-xl px-2.5 py-2">
-                <input type="checkbox" class="esc-note-send-rel-chk w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" ${saved.sendToRelatorioGraduado ? 'checked' : ''} />
-                <span>Acrescentar na <strong>Obs. do Relatório do Graduado de Serviço</strong> (Pág. 1 • <strong>${escapeHtml(relTurnoLbl)}</strong>)</span>
-              </label>
-            </div>
-          </div>
-        `;
+        return renderCard(shiftKey, rawCodeUpper, cfg, saved, formatSwapDetailHTML(it, el), '');
       }).join('');
     }
 
-    // Secção de validação rápida do Escalador dentro do modal da célula (PC Escalador)
     const awaitingCellSwaps = (appState.swapRules || []).filter((r) => {
       if (!r || r.status !== 'awaiting_escalador') return false;
-      const involvesEl = r.category === 'certas'
-        ? [Number(r.elA), Number(r.elB), Number(r.elC)].includes(Number(elId))
-        : (Number(r.el1) === Number(elId) || Number(r.el2) === Number(elId));
-      if (!involvesEl) return false;
-      if (r.category === 'certas') return dateISO >= r.startDate && dateISO <= r.endDate;
-      return r.startDate === dateISO || r.endDate === dateISO;
+      const inv = r.category === 'certas' ? [Number(r.elA), Number(r.elB), Number(r.elC)] : [Number(r.el1), Number(r.el2)];
+      if (!inv.includes(Number(elId))) return false;
+      return r.category === 'certas' ? (dateISO >= r.startDate && dateISO <= r.endDate) : (r.startDate === dateISO || r.endDate === dateISO);
     });
 
-    if (awaitingCellSwaps.length > 0 && typeof window.escaladorValidateSwap === 'function') {
-      const valSection = awaitingCellSwaps.map((r) => {
-        const tipo = r.category === 'certas'
-          ? (r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`)
-          : 'Troca Normal';
-        const dates = r.endDate && r.endDate !== r.startDate
-          ? `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`
-          : formatDatePT(r.startDate);
-        return `
-          <div class="bg-amber-950/40 border-2 border-amber-500/60 rounded-2xl p-3 space-y-2 mt-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-extrabold text-amber-300 text-xs">⏳ Validação do Escalador • ${tipo}</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">${dates}</span>
-            </div>
-            <textarea data-rule-id="${r.id}" rows="1" placeholder="Motivo / observação (opcional)..."
-              class="pc-esc-val-reason w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"></textarea>
-            <div class="flex gap-2">
-              <button type="button" data-rule-id="${r.id}" class="btn-pc-esc-validate flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
-                ✓ Validar Troca
-              </button>
-              <button type="button" data-rule-id="${r.id}" class="btn-pc-esc-reject flex-1 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
-                ✕ Recusar Troca
-              </button>
-            </div>
+    if (awaitingCellSwaps.length && typeof window.escaladorValidateSwap === 'function') {
+      const valHtml = awaitingCellSwaps.map((r) => `
+        <div class="bg-amber-950/40 border-2 border-amber-500/60 rounded-2xl p-3 space-y-2 mt-2">
+          <div class="text-xs font-extrabold text-amber-300">⏳ Validação do Escalador • ${r.category === 'certas' ? 'Troca Certa' : 'Troca Normal'}</div>
+          <textarea data-rule-id="${r.id}" rows="1" placeholder="Motivo / observação (opcional)..." class="pc-esc-val-reason w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white"></textarea>
+          <div class="flex gap-2">
+            <button type="button" data-rule-id="${r.id}" class="btn-pc-esc-validate flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs">✓ Validar</button>
+            <button type="button" data-rule-id="${r.id}" class="btn-pc-esc-reject flex-1 py-2 rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs">✕ Recusar</button>
           </div>
-        `;
-      }).join('');
-      body.insertAdjacentHTML('afterbegin', valSection);
-
-      body.querySelectorAll('.btn-pc-esc-validate').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const rId = Number(btn.dataset.ruleId);
-          const note = body.querySelector(`.pc-esc-val-reason[data-rule-id="${rId}"]`)?.value || '';
-          if (window.escaladorValidateSwap(rId, note)) {
-            closeEscaladorCellNoteModal();
-            renderEscaladorPcDashboard();
-            if (typeof showToast === 'function') showToast('Troca validada! Os elementos foram notificados na app.');
-          }
-        });
-      });
-
-      body.querySelectorAll('.btn-pc-esc-reject').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const rId = Number(btn.dataset.ruleId);
-          const reason = body.querySelector(`.pc-esc-val-reason[data-rule-id="${rId}"]`)?.value || '';
-          if (window.escaladorRejectSwap(rId, reason)) {
-            closeEscaladorCellNoteModal();
-            renderEscaladorPcDashboard();
-            if (typeof showToast === 'function') showToast('Troca recusada e revertida. Os elementos foram notificados na app.');
-          }
-        });
-      });
+        </div>`).join('');
+      body.insertAdjacentHTML('afterbegin', valHtml);
+      body.querySelectorAll('.btn-pc-esc-validate').forEach((btn) => btn.addEventListener('click', () => {
+        const rId = Number(btn.dataset.ruleId);
+        const note = body.querySelector(`.pc-esc-val-reason[data-rule-id="${rId}"]`)?.value || '';
+        if (window.escaladorValidateSwap(rId, note)) { closeEscaladorCellNoteModal(); renderEscaladorPcDashboard(); }
+      }));
+      body.querySelectorAll('.btn-pc-esc-reject').forEach((btn) => btn.addEventListener('click', () => {
+        const rId = Number(btn.dataset.ruleId);
+        const reason = body.querySelector(`.pc-esc-val-reason[data-rule-id="${rId}"]`)?.value || '';
+        if (window.escaladorRejectSwap(rId, reason)) { closeEscaladorCellNoteModal(); renderEscaladorPcDashboard(); }
+      }));
     }
 
     modal.classList.remove('hidden');
   }
 
   function closeEscaladorCellNoteModal() {
-    const modal = document.getElementById('escaladorCellNoteModal');
-    if (modal) modal.classList.add('hidden');
+    document.getElementById('escaladorCellNoteModal')?.classList.add('hidden');
     activeEscNoteElId = null;
     activeEscNoteDateISO = null;
   }
@@ -842,7 +687,6 @@
     if (!canViewEscaladorNotes() || !activeEscNoteElId || !activeEscNoteDateISO) return;
     const body = document.getElementById('escNoteModalBody');
     if (!body) return;
-
     const store = ensureEscaladorNotesStore();
     const authorId = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
     const nowISO = new Date().toISOString();
@@ -855,18 +699,8 @@
       const sendChk = Boolean(card.querySelector('.esc-note-send-chk')?.checked);
       const sendRelChk = Boolean(card.querySelector('.esc-note-send-rel-chk')?.checked);
       const key = getEscaladorNoteKey(activeEscNoteDateISO, activeEscNoteElId, shiftKey);
-
       if (txt) {
-        store[key] = {
-          text: txt,
-          sendToEscalaDiaria: sendChk,
-          sendToRelatorioGraduado: sendRelChk,
-          relatorioTurno,
-          shiftCode,
-          appendOnly: true,
-          authorId,
-          updatedAt: nowISO
-        };
+        store[key] = { text: txt, sendToEscalaDiaria: sendChk, sendToRelatorioGraduado: sendRelChk, relatorioTurno, shiftCode, appendOnly: true, authorId, updatedAt: nowISO };
       } else {
         delete store[key];
       }
@@ -876,69 +710,40 @@
     if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
     closeEscaladorCellNoteModal();
     renderEscaladorPcDashboard();
-    if (typeof showToast === 'function') {
-      showToast('Notas do Escalador guardadas (privadas Nível 1a).');
-    }
+    if (typeof showToast === 'function') showToast('Notas do Escalador guardadas (privadas Nível 1a).');
   }
 
-  function bindPcMatrixCellGestures(td) {
+  function bindCellGestures(el, getPayload) {
     let pressTimer = null;
     let longPressFired = false;
     let startX = 0;
     let startY = 0;
+    const clear = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
 
-    const clearTimer = () => {
-      if (pressTimer) {
-        clearTimeout(pressTimer);
-        pressTimer = null;
-      }
-    };
-
-    td.addEventListener('pointerdown', (e) => {
+    el.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       longPressFired = false;
       startX = e.clientX;
       startY = e.clientY;
-      clearTimer();
+      clear();
       pressTimer = setTimeout(() => {
         longPressFired = true;
-        const elId = Number(td.dataset.elId);
-        const dateISO = td.dataset.date;
+        const { elId, dateISO } = getPayload();
         if (!elId || !dateISO) return;
-        if (navigator.vibrate) {
-          try { navigator.vibrate(25); } catch (_) {}
-        }
         appState.selectedElement = elId;
         if (typeof syncControlsUI === 'function') syncControlsUI();
-        if (typeof openQuickShiftEditModal === 'function') {
-          openQuickShiftEditModal(dateISO);
-        }
+        if (typeof openQuickShiftEditModal === 'function') openQuickShiftEditModal(dateISO);
       }, 520);
     });
-
-    td.addEventListener('pointermove', (e) => {
-      if (!pressTimer) return;
-      if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
-        clearTimer();
-      }
+    el.addEventListener('pointermove', (e) => {
+      if (pressTimer && (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10)) clear();
     });
-
-    td.addEventListener('pointerup', clearTimer);
-    td.addEventListener('pointercancel', clearTimer);
-    td.addEventListener('pointerleave', clearTimer);
-    td.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    td.addEventListener('click', (e) => {
-      if (longPressFired) {
-        e.preventDefault();
-        e.stopPropagation();
-        longPressFired = false;
-        return;
-      }
-      const elId = Number(td.dataset.elId);
-      const dateISO = td.dataset.date;
-      if (!elId || !dateISO) return;
-      openEscaladorCellNoteModal(elId, dateISO);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => el.addEventListener(ev, clear));
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('click', (e) => {
+      if (longPressFired) { e.preventDefault(); e.stopPropagation(); longPressFired = false; return; }
+      const { elId, dateISO } = getPayload();
+      if (elId && dateISO) openEscaladorCellNoteModal(elId, dateISO);
     });
   }
 
@@ -956,13 +761,11 @@
       <button type="button" id="btnTogglePcMobileLayout"
         class="px-2 py-1 text-[10.5px] font-extrabold rounded-lg border transition shrink-0 ${activePc
           ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-xs'
-          : 'bg-slate-800 text-sky-300 border-slate-700 hover:text-white'}"
-        title="Alternar entre Vista PC Escalador (monitor largo) e Vista Móvel habitual">
+          : 'bg-slate-800 text-sky-300 border-slate-700 hover:text-white'}">
         ${activePc ? '🖥️ PC Escalador' : '📱 Vista Móvel'}
-      </button>
-    `;
+      </button>`;
     document.getElementById('btnTogglePcMobileLayout')?.addEventListener('click', () => {
-      savePcPref(isEscaladorPcActive() ? 'mobile' : 'pc');
+      savePcPref(activePc ? 'mobile' : 'pc');
       pcFocusDate = null;
       if (typeof renderActiveView === 'function') renderActiveView();
     });
@@ -976,37 +779,188 @@
       const certas = metrics.certasTypeByEl.has(id) ? Array.from(metrics.certasTypeByEl.get(id)).join('/') : '';
       const normDates = metrics.normalSwapDatesByEl.has(id) ? Array.from(metrics.normalSwapDatesByEl.get(id)).join(', ') : '';
       const dayCells = metrics.monthDates.map((dISO) => {
-        const items = getRealDayItemsWithoutT0Minus1(id, dISO);
-        return items.map((it) => {
-          const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(it.code) : { code: it.code };
-          return cfg.code || it.code;
-        }).join('+');
+        const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(id, dISO) : [];
+        return items.map((it) => (typeof getShiftConfig === 'function' ? getShiftConfig(it.code).code : it.code)).join('+');
       });
-      rows.push([
-        String(el.scaleNum || ''),
-        String(el.name || '').replace(/;/g, ','),
-        getSectorName(el).replace(/;/g, ','),
-        certas,
-        normDates,
-        ...dayCells
-      ].join(';'));
+      rows.push([String(el.scaleNum || ''), String(el.name || '').replace(/;/g, ','), getSectorName(el).replace(/;/g, ','), certas, normDates, ...dayCells].join(';'));
     });
     return '\uFEFF' + rows.join('\r\n');
+  }
+
+  function renderBorrãoMatrixHTML(metrics, focusDateISO, todayISO, q) {
+    const allCols = BORRAO_GROUPS.flatMap((g) => g.cols.map((c) => ({ groupKey: g.key, colKey: c })));
+
+    const groupThs = BORRAO_GROUPS.map((g) => `
+      <th colspan="${g.cols.length}" class="border border-slate-700 bg-slate-900 px-2 py-1.5 text-center text-[10.5px] font-extrabold uppercase tracking-wide ${g.accent}">
+        ${escapeHtml(g.label)}
+      </th>`).join('');
+
+    const colThs = allCols.map(({ colKey }) => {
+      const meta = BORRAO_COL_META[colKey] || { label: colKey, title: colKey };
+      return `<th title="${escapeHtml(meta.title)}" class="border border-slate-700/90 bg-slate-950 px-1.5 py-1 text-center text-[10px] font-extrabold text-slate-200 min-w-[96px]">${escapeHtml(meta.label)}</th>`;
+    }).join('');
+
+    const bodyRows = metrics.monthDates.map((dISO) => {
+      const dt = parseDateISO(dISO);
+      const wdIdx = (dt.getDay() + 6) % 7;
+      const dNum = dISO.slice(8, 10);
+      const isWeekend = wdIdx >= 5;
+      const holiday = typeof getHolidayName === 'function' ? getHolidayName(dISO) : null;
+      const isToday = dISO === todayISO;
+      const isFocus = dISO === focusDateISO;
+      const dayData = metrics.borraoByDate.get(dISO) || {};
+
+      const dayCls = isFocus
+        ? 'bg-sky-500 text-slate-950 ring-2 ring-inset ring-white'
+        : (isToday
+          ? 'bg-sky-900/90 text-sky-100'
+          : (holiday
+            ? 'bg-rose-950/90 text-rose-200'
+            : (isWeekend ? 'bg-slate-800 text-amber-300' : 'bg-slate-900 text-slate-100')));
+
+      const tds = allCols.map(({ groupKey, colKey }) => {
+        let pool = dayData[colKey] || [];
+        if (groupKey === 'grad') pool = pool.filter((x) => getElementRoleBucket(x.el) === 'graduado');
+        if (groupKey === 'elem') pool = pool.filter((x) => ['elemento', 'chefe', 'adjunto'].includes(getElementRoleBucket(x.el)));
+
+        if (pcSoloElementId !== null) pool = pool.filter((x) => Number(x.el.id) === Number(pcSoloElementId));
+        if (pcActiveFilter !== 'all' && metrics.sets[pcActiveFilter]) {
+          pool = pool.filter((x) => metrics.sets[pcActiveFilter].has(Number(x.el.id)));
+        }
+        if (q) {
+          pool = pool.filter((x) => normText(`${x.el.scaleNum || ''} ${x.el.name || ''} ${x.el.usualName || ''} ${getSectorName(x.el)}`).includes(q));
+        }
+
+        const chips = pool.map((x) => {
+          const isSelected = Boolean(appState && Number(appState.selectedElement) === Number(x.el.id));
+          const noteGlyph = x.noteMeta.hasEscalaDiaria ? '📋' : (x.noteMeta.hasRelatorioGraduado ? '📑' : (x.noteMeta.hasAny ? '📌' : ''));
+          const swapGlyph = x.isPend ? '⏳' : (x.hasSwap ? '↻' : '');
+          const isGradOrChefia = ['graduado', 'chefe', 'adjunto'].includes(getElementRoleBucket(x.el));
+          const shortLbl = isGradOrChefia
+            ? (x.el.scaleName && String(x.el.scaleName).trim()
+                ? String(x.el.scaleName).trim().toUpperCase()
+                : getElementUsualNameUpper(x.el))
+            : (x.el.scaleNum && String(x.el.scaleNum).trim()
+                ? String(x.el.scaleNum).trim()
+                : '—');
+          return `
+            <button type="button" data-el-id="${x.el.id}" data-date="${dISO}"
+              class="pc-borrao-chip w-full text-left px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center justify-between gap-1 truncate transition
+              ${isSelected ? 'bg-sky-500/30 text-sky-100 ring-1 ring-sky-300' : 'bg-slate-800/95 hover:bg-slate-700 text-slate-100 border border-slate-700/80'}
+              ${x.isEscEdited ? 'border-l-2 border-l-amber-400' : ''}"
+              title="${escapeHtml(formatElementShortLabel(x.el))} • ${formatDatePT(dISO)} • Clique: Notas | Segure: Alterar Turno">
+              <span class="truncate">${escapeHtml(shortLbl)}</span>
+              <span class="shrink-0 text-[9px]">${swapGlyph}${noteGlyph}</span>
+            </button>`;
+        }).join('');
+
+        return `
+          <td class="border border-slate-800/90 p-1 align-top ${isFocus ? 'bg-sky-950/25' : ''}">
+            <div class="flex flex-col gap-0.5 min-h-[24px]">${chips || '<span class="text-[9px] text-slate-700 text-center">—</span>'}</div>
+          </td>`;
+      }).join('');
+
+      return `
+        <tr class="hover:bg-slate-900/50">
+          <td data-focus-date="${dISO}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}Clique para focar o dia">
+            <div class="text-[11px] font-black leading-tight">${dNum} • ${WEEKDAY_SHORT[wdIdx]}</div>
+            ${holiday ? `<div class="text-[8.5px] font-bold truncate max-w-[96px] opacity-90">${escapeHtml(holiday)}</div>` : ''}
+          </td>
+          ${tds}
+        </tr>`;
+    }).join('');
+
+    return `
+      <div id="pcMatrixScrollWrap" class="bg-slate-950 border border-slate-700 rounded-2xl overflow-auto max-h-[64vh] shadow-xl">
+        <table class="pc-matrix-table border-collapse w-full">
+          <thead>
+            <tr>
+              <th rowspan="2" class="pc-sticky-corner border border-slate-700 bg-slate-900 px-2.5 py-2 text-left text-[11px] font-extrabold text-white min-w-[104px]">Dia / Mês</th>
+              ${groupThs}
+            </tr>
+            <tr>${colThs}</tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderClassicMatrixHTML(metrics, focusDateISO, todayISO, q) {
+    const visibleElements = metrics.elements.filter((el) => {
+      const id = Number(el.id);
+      if (pcSoloElementId !== null) return id === Number(pcSoloElementId);
+      if (pcActiveFilter !== 'all' && (!metrics.sets[pcActiveFilter] || !metrics.sets[pcActiveFilter].has(id))) return false;
+      if (q && !normText(`${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${getSectorName(el)}`).includes(q)) return false;
+      return true;
+    });
+
+    if (pcSortMode === 'shift') {
+      visibleElements.sort((a, b) => getShiftSortRankForFocus(Number(a.id), focusDateISO) - getShiftSortRankForFocus(Number(b.id), focusDateISO) || compareScaleNumbers(a, b));
+    } else if (pcSortMode === 'alpha') {
+      visibleElements.sort((a, b) => String(getElementDisplayName(a) || '').localeCompare(String(getElementDisplayName(b) || ''), 'pt'));
+    }
+
+    const dayHeadersHtml = metrics.monthDates.map((dISO) => {
+      const dt = parseDateISO(dISO);
+      const wdIdx = (dt.getDay() + 6) % 7;
+      const isFocus = dISO === focusDateISO;
+      const cls = isFocus ? 'bg-sky-500 text-slate-950' : (dISO === todayISO ? 'bg-sky-900/80 text-sky-200' : (wdIdx >= 5 ? 'bg-slate-800/90 text-amber-300' : 'bg-slate-900 text-slate-300'));
+      return `<th data-focus-date="${dISO}" class="pc-day-th cursor-pointer border border-slate-700/80 px-1 py-1 text-center text-[10px] font-extrabold min-w-[36px] ${cls}"><div>${WEEKDAY_SHORT[wdIdx].slice(0, 1)}</div><div>${dISO.slice(8, 10)}</div></th>`;
+    }).join('');
+
+    const rowsHtml = !visibleElements.length
+      ? `<tr><td colspan="${metrics.monthDates.length + 3}" class="text-center py-8 text-slate-400 text-xs">Nenhum elemento encontrado.</td></tr>`
+      : visibleElements.map((el) => {
+          const id = Number(el.id);
+          const normDates = metrics.normalSwapDatesByEl.has(id) ? Array.from(metrics.normalSwapDatesByEl.get(id)).join(', ') : '';
+          const st = metrics.elStats.get(id) || {};
+          const dayCells = metrics.monthDates.map((dISO) => {
+            const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(id, dISO) : [];
+            const noteMeta = getEscaladorNotesSummaryForCell(id, dISO);
+            const noteIcon = noteMeta.hasAny ? `<span class="ml-0.5 text-[8px]">${noteMeta.hasEscalaDiaria ? '📋' : '📌'}</span>` : '';
+            if (!items || !items.length) return `<td data-el-id="${id}" data-date="${dISO}" class="pc-matrix-cell cursor-pointer border border-slate-800/90 text-center text-[9px] text-slate-600">—${noteIcon}</td>`;
+            const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(items[0].code) : { code: items[0].code, bg: '#334155', text: '#fff' };
+            const codesTxt = items.map((it) => (typeof getShiftConfig === 'function' ? getShiftConfig(it.code).code : it.code)).join('+');
+            return `<td data-el-id="${id}" data-date="${dISO}" class="pc-matrix-cell cursor-pointer border border-slate-800/90 p-0.5 text-center"><div class="rounded text-[10.5px] font-extrabold px-1 py-1 truncate" style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(codesTxt)}${noteIcon}</div></td>`;
+          }).join('');
+          return `
+            <tr>
+              <td data-select-el-id="${id}" class="pc-sticky-col pc-select-element-cell cursor-pointer border border-slate-700/80 bg-slate-900 px-2 py-1 text-left text-[11px] font-extrabold text-white truncate">${el.scaleNum ? `<span class="text-sky-400 mr-1">${escapeHtml(el.scaleNum)}</span>` : ''}${escapeHtml(getElementUsualNameUpper(el))}</td>
+              <td class="border border-slate-700/80 bg-slate-950/70 px-1.5 py-1 text-[9.5px] text-rose-300 truncate">${escapeHtml(normDates || '—')}</td>
+              ${dayCells}
+              <td class="border border-slate-700/80 bg-slate-950/70 px-1.5 py-1 text-center text-[9.5px] font-mono text-slate-300 whitespace-nowrap">T0:${st.T0 || 0} T1:${st.T1 || 0} T2:${st.T2 || 0} T3:${st.T3 || 0}</td>
+            </tr>`;
+        }).join('');
+
+    return `
+      <div id="pcMatrixScrollWrap" class="bg-slate-950 border border-slate-700 rounded-2xl overflow-auto max-h-[64vh] shadow-xl">
+        <table class="pc-matrix-table border-collapse w-full">
+          <thead>
+            <tr>
+              <th class="pc-sticky-corner border border-slate-700 bg-slate-900 px-2 py-2 text-left text-[11px] font-extrabold text-white min-w-[210px]">Elemento / Sector</th>
+              <th class="border border-slate-700 bg-slate-900 px-1.5 py-2 text-left text-[10px] font-extrabold text-rose-300 min-w-[95px]">Trocas Norm.</th>
+              ${dayHeadersHtml}
+              <th class="border border-slate-700 bg-slate-900 px-2 py-2 text-center text-[10px] font-extrabold text-slate-300 min-w-[125px]">Resumo Mês</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
   }
 
   function renderEscaladorPcDashboard() {
     const container = document.getElementById('escaladorPcView');
     if (!container) return;
 
-    
-
-    // Garante que os perfis da Escala EP estão atualizados em segundo plano
+    if (typeof getUserT1Minus1 === 'function' && getUserT1Minus1() && typeof getCurrentUserPrefs === 'function') {
+      getCurrentUserPrefs().t1Minus1 = false;
+      if (typeof saveState === 'function') saveState(false, true);
+      if (typeof syncControlsUI === 'function') syncControlsUI();
+    }
     fetchEscalaEpProfilesIfNeeded();
 
     if (!pcFocusDate) {
-      const seed = (appState && appState.focusedDate && /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate))
-        ? appState.focusedDate
-        : formatDateISO(new Date());
+      const seed = (appState && appState.focusedDate && /^\d{4}-\d{2}-\d{2}$/.test(appState.focusedDate)) ? appState.focusedDate : formatDateISO(new Date());
       pcFocusDate = seed;
       const dtSeed = parseDateISO(seed);
       pcYear = dtSeed.getFullYear();
@@ -1014,45 +968,12 @@
     }
 
     const monthDates = getMonthDates(pcYear, pcMonth);
-    if (!monthDates.includes(pcFocusDate)) {
-      pcFocusDate = monthDates[0];
-    }
+    if (!monthDates.includes(pcFocusDate)) pcFocusDate = monthDates[0];
 
     const metrics = computeEscaladorMetrics(pcYear, pcMonth, pcFocusDate);
     const todayISO = formatDateISO(new Date());
     const q = normText(pcSearchQuery);
-
-    const visibleElements = metrics.elements.filter((el) => {
-      const id = Number(el.id);
-      if (pcSoloElementId !== null) {
-        return id === Number(pcSoloElementId);
-      }
-      if (pcActiveFilter !== 'all' && (!metrics.sets[pcActiveFilter] || !metrics.sets[pcActiveFilter].has(id))) {
-        return false;
-      }
-      if (q) {
-        const hay = normText(`${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${el.scaleName || ''} ${getSectorName(el)} ${getEscalaEpMainRole(el)} ${el.srh || ''}`);
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    if (pcSortMode === 'shift') {
-      visibleElements.sort((a, b) => {
-        const ra = getShiftSortRankForFocus(Number(a.id), pcFocusDate);
-        const rb = getShiftSortRankForFocus(Number(b.id), pcFocusDate);
-        if (ra !== rb) return ra - rb;
-        if (typeof compareScaleNumbers === 'function') {
-          const c = compareScaleNumbers(a, b);
-          if (c !== 0) return c;
-        }
-        return String(a.name || '').localeCompare(String(b.name || ''), 'pt', { sensitivity: 'base' });
-      });
-    } else if (pcSortMode === 'alpha') {
-      visibleElements.sort((a, b) =>
-        String(getElementDisplayName(a) || a.name || '').localeCompare(String(getElementDisplayName(b) || b.name || ''), 'pt', { sensitivity: 'base' })
-      );
-    }
+    const isBorrão = pcStyleMode !== 'classic';
 
     const cards = [
       { key: 'all', title: 'Todos', count: metrics.sets.all.size, cls: 'border-slate-600 text-white' },
@@ -1066,8 +987,8 @@
       { key: 'folga', title: 'Folga O (dia)', count: metrics.sets.folga.size, cls: 'border-emerald-500/60 text-emerald-300' },
       { key: 'ferias', title: 'Férias F (dia)', count: metrics.sets.ferias.size, cls: 'border-amber-400/60 text-amber-200' },
       { key: 'ausencia', title: 'Ausência A (dia)', count: metrics.sets.ausencia.size, cls: 'border-red-500/60 text-red-300' },
-      { key: 'sem_escala', title: 'Sem Escala', count: metrics.sets.sem_escala.size, cls: metrics.sets.sem_escala.size > 0 ? 'border-rose-500 bg-rose-950/50 text-rose-200' : 'border-slate-700 text-slate-400' },
-      { key: 'alterados_esc', title: 'Alt. Escalador', count: metrics.sets.alterados_esc.size, cls: metrics.sets.alterados_esc.size > 0 ? 'border-amber-400 bg-amber-950/40 text-amber-200' : 'border-slate-700 text-slate-400' }
+      { key: 'sem_escala', title: 'Sem Escala', count: metrics.sets.sem_escala.size, cls: 'border-rose-500 bg-rose-950/50 text-rose-200' },
+      { key: 'alterados_esc', title: 'Alt. Escalador', count: metrics.sets.alterados_esc.size, cls: 'border-amber-400 bg-amber-950/40 text-amber-200' }
     ];
 
     const cardsHtml = cards.map((c) => `
@@ -1075,136 +996,9 @@
         class="pc-filter-card px-2 py-1 rounded-lg border text-left transition bg-slate-900/90 hover:bg-slate-800 ${c.cls} ${pcActiveFilter === c.key ? 'ring-2 ring-sky-400 bg-slate-800' : ''}">
         <div class="text-[9px] font-bold uppercase tracking-tight opacity-90 truncate leading-tight">${c.title}</div>
         <div class="text-xs font-extrabold leading-tight mt-0.5">${c.count}</div>
-      </button>
-    `).join('');
+      </button>`).join('');
 
-    const dayHeadersHtml = monthDates.map((dISO) => {
-      const dt = parseDateISO(dISO);
-      const wdIdx = (dt.getDay() + 6) % 7;
-      const wd = WEEKDAY_SHORT[wdIdx].slice(0, 1);
-      const dNum = dISO.slice(8, 10);
-      const isWeekend = wdIdx >= 5;
-      const isHoliday = Boolean(typeof getHolidayName === 'function' && getHolidayName(dISO));
-      const isToday = dISO === todayISO;
-      const isFocus = dISO === pcFocusDate;
-      const cls = isFocus
-        ? 'bg-sky-500 text-slate-950'
-        : (isToday
-          ? 'bg-sky-900/80 text-sky-200'
-          : (isHoliday
-            ? 'bg-rose-950/80 text-rose-300'
-            : (isWeekend ? 'bg-slate-800/90 text-amber-300' : 'bg-slate-900 text-slate-300')));
-      return `
-        <th data-focus-date="${dISO}" class="pc-day-th cursor-pointer border border-slate-700/80 px-1 py-1 text-center text-[10px] font-extrabold min-w-[36px] ${cls}" title="Definir ${formatDatePT(dISO)} como dia em foco">
-          <div>${wd}</div>
-          <div>${dNum}</div>
-        </th>
-      `;
-    }).join('');
-
-    const rowsHtml = visibleElements.length === 0
-      ? `<tr><td colspan="${monthDates.length + 3}" class="text-center py-8 text-slate-400 text-xs">Nenhum elemento encontrado para o filtro selecionado.</td></tr>`
-      : visibleElements.map((el) => {
-          const id = Number(el.id);
-          const certasTag = metrics.certasTypeByEl.has(id)
-            ? `<span class="inline-block px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-bold">${Array.from(metrics.certasTypeByEl.get(id)).join('/')}</span>`
-            : '';
-          const normDates = metrics.normalSwapDatesByEl.has(id)
-            ? Array.from(metrics.normalSwapDatesByEl.get(id)).join(', ')
-            : '';
-          const st = metrics.elStats.get(id) || {};
-
-          const dayCells = monthDates.map((dISO) => {
-            const items = getRealDayItemsWithoutT0Minus1(id, dISO);
-            const isFocusCol = dISO === pcFocusDate;
-            const noteMeta = getEscaladorNotesSummaryForCell(id, dISO);
-            const noteGlyph = noteMeta.hasEscalaDiaria && noteMeta.hasRelatorioGraduado
-              ? '📋📑'
-              : (noteMeta.hasEscalaDiaria ? '📋' : (noteMeta.hasRelatorioGraduado ? '📑' : '📌'));
-            const noteTitle = noteMeta.hasEscalaDiaria && noteMeta.hasRelatorioGraduado
-              ? 'Nota para Observações da Escala Diária + Obs. Relatório do Graduado (Pág. 1)'
-              : (noteMeta.hasEscalaDiaria
-                ? 'Nota para Observações da Escala Diária (Escala EP)'
-                : (noteMeta.hasRelatorioGraduado
-                  ? 'Nota para Obs. do Relatório do Graduado (Pág. 1)'
-                  : 'Nota privada do Escalador'));
-            const noteIcon = noteMeta.hasAny
-              ? `<span class="ml-0.5 text-[8px]" title="${noteTitle}">${noteGlyph}</span>`
-              : '';
-
-            const manualKey = `${dISO}|${id}`;
-            const rawManual = appState && appState.manualOverrides ? appState.manualOverrides[manualKey] : null;
-            const isEscaladorEdited = Boolean(
-              (Array.isArray(items) && items.some((it) => it && it.escaladorOverride)) ||
-              (Array.isArray(rawManual) && (rawManual.length === 0 || rawManual.some((it) => it && it.escaladorOverride)))
-            );
-            const editedDotHtml = isEscaladorEdited
-              ? `<span class="pointer-events-none absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-amber-400 ring-1 ring-slate-950 shadow-xs"></span>`
-              : '';
-            const editedTooltip = isEscaladorEdited ? ' • Alterado manualmente pelo Escalador' : '';
-
-            if (!items || items.length === 0) {
-              return `<td data-el-id="${id}" data-date="${dISO}"
-                title="${escapeHtml(formatElementShortLabel(el))} • ${formatDatePT(dISO)} • Sem turno${editedTooltip} • Clique: Notas | Segure: Alterar Turno"
-                class="pc-matrix-cell relative cursor-pointer border border-slate-800/90 text-center text-[9px] text-slate-600 hover:bg-slate-800 ${isFocusCol ? 'ring-1 ring-inset ring-sky-500/50 bg-sky-950/20' : ''}">—${noteIcon}${editedDotHtml}</td>`;
-            }
-            const primary = items[0];
-            const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(primary.code) : { code: primary.code, bg: '#334155', text: '#fff' };
-            const codesTxt = items.map((it) => {
-              const c = typeof getShiftConfig === 'function' ? getShiftConfig(it.code) : { code: it.code };
-              return c.code || it.code;
-            }).join('+');
-            const hasSwap = items.some((it) => it.swapped || it.swapFolga || it.isNormalSwap || it.isCededNormalCard);
-            const isPend = items.some((it) => it.pending);
-            const swapDot = isPend ? '⏳' : (hasSwap ? '↻' : '');
-            return `
-              <td data-el-id="${id}" data-date="${dISO}"
-                title="${escapeHtml(formatElementShortLabel(el))} • ${formatDatePT(dISO)} • ${escapeHtml(codesTxt)}${swapDot ? ' (Troca)' : ''}${editedTooltip} • Clique: Notas/Trocas | Segure: Alterar Turno"
-                class="pc-matrix-cell cursor-pointer border border-slate-800/90 p-0.5 text-center align-middle hover:brightness-110 ${isFocusCol ? 'ring-1 ring-inset ring-sky-400' : ''}">
-                <div class="relative rounded text-[10.5px] font-extrabold leading-tight px-1 py-1 truncate ${noteMeta.hasEscalaDiaria ? 'ring-1 ring-sky-300' : ''}"
-                  style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(codesTxt)}${swapDot ? `<span class="ml-0.5 text-[8px]">${swapDot}</span>` : ''}${noteIcon}${editedDotHtml}</div>
-              </td>
-            `;
-          }).join('');
-
-          const isTopSelected = Boolean(appState && Number(appState.selectedElement) === id);
-          return `
-            <tr class="hover:bg-slate-900/80">
-              <td data-select-el-id="${id}" title="Clique: selecionar ${escapeHtml(formatElementShortLabel(el))} no topo • 2x clique: mostrar apenas este elemento"
-                class="pc-sticky-col pc-select-element-cell cursor-pointer border border-slate-700/80 px-2 py-1 text-left align-middle hover:bg-slate-800/95 transition ${isTopSelected ? 'bg-sky-950/80 ring-1 ring-inset ring-sky-400' : 'bg-slate-900'}">
-                <div class="flex items-center justify-between gap-1.5">
-                  <div class="min-w-0">
-                    <div class="text-[11px] font-extrabold text-white truncate flex items-center gap-1">
-                      <span class="truncate">${el.scaleNum ? `<span class="text-sky-400 mr-1">${escapeHtml(el.scaleNum)}</span>` : ''}${escapeHtml(getElementUsualNameUpper(el))}</span>
-                      <span class="pc-el-selected-badge shrink-0 text-[9px] text-sky-300 ${isTopSelected ? '' : 'hidden'}" title="Selecionado no topo">★</span>
-                    </div>
-                    <div class="text-[9.5px] text-slate-400 truncate flex items-center gap-1">
-                      <span>${escapeHtml(getSectorName(el))}</span>
-                      ${certasTag}
-                    </div>
-                  </div>
-                </div>
-              </td>
-              <td class="border border-slate-700/80 bg-slate-950/70 px-1.5 py-1 text-[9.5px] text-rose-300 font-semibold max-w-[110px] truncate" title="${escapeHtml(normDates || 'Sem trocas normais neste mês')}">
-                ${normDates ? escapeHtml(normDates) : '<span class="text-slate-600">—</span>'}
-              </td>
-              ${dayCells}
-              <td class="border border-slate-700/80 bg-slate-950/70 px-1.5 py-1 text-center text-[9.5px] font-mono text-slate-300 whitespace-nowrap">
-                T0:${st.T0 || 0} T1:${st.T1 || 0} T2:${st.T2 || 0} T3:${st.T3 || 0}
-              </td>
-            </tr>
-          `;
-        }).join('');
-
-    const sectorOrderMap = { 'Guarda Principal/Guarda': 1, 'Graduado': 2, 'Chefe': 3 };
-    const sortedSectorEntries = Array.from(metrics.sectorTotals.entries()).sort((a, b) => {
-      const oa = sectorOrderMap[a[0]] ?? 99;
-      const ob = sectorOrderMap[b[0]] ?? 99;
-      if (oa !== ob) return oa - ob;
-      return String(a[0]).localeCompare(String(b[0]), 'pt', { sensitivity: 'base' });
-    });
-
-    const sectorRowsHtml = sortedSectorEntries.map(([secName, s]) => `
+    const sectorRowsHtml = Array.from(metrics.sectorTotals.entries()).map(([secName, s]) => `
       <tr class="border-t border-slate-800 hover:bg-slate-800/40">
         <td class="px-2.5 py-1.5 font-bold text-white">${escapeHtml(secName)}</td>
         <td class="px-2 py-1.5 text-center font-extrabold text-slate-200">${s.total}</td>
@@ -1217,8 +1011,7 @@
         <td class="px-2 py-1.5 text-center text-amber-300">${s.F}</td>
         <td class="px-2 py-1.5 text-center text-red-300">${s.A}</td>
         <td class="px-2 py-1.5 text-center ${s.SEM > 0 ? 'text-rose-400 font-extrabold' : 'text-slate-500'}">${s.SEM}</td>
-      </tr>
-    `).join('');
+      </tr>`).join('');
 
     const statsRowsHtml = pcShowStats ? metrics.elements.map((el) => {
       const s = metrics.elStats.get(Number(el.id)) || {};
@@ -1235,42 +1028,38 @@
           <td class="px-2 py-1 text-center font-mono text-amber-300">${s.F || 0}</td>
           <td class="px-2 py-1 text-center font-mono text-red-300">${s.A || 0}</td>
           <td class="px-2 py-1 text-center font-mono text-purple-300 font-bold">${s.TROCAS || 0}</td>
-        </tr>
-      `;
+        </tr>`;
     }).join('') : '';
 
-    const soloElObj = pcSoloElementId !== null && typeof getElementById === 'function'
-      ? getElementById(pcSoloElementId)
-      : null;
+    const soloElObj = pcSoloElementId !== null && typeof getElementById === 'function' ? getElementById(pcSoloElementId) : null;
 
     container.innerHTML = `
       <div class="p-2 space-y-1.5 max-w-[1920px] mx-auto pb-10">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold whitespace-nowrap">
-              🖥️ Vista PC Escalador
+              ${isBorrão ? '📋 Borrão Escala (PC)' : '🖥️ PC Escalador Clássico'}
             </span>
+            <button type="button" id="btnPcToggleStyle"
+              class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-sky-500/50 text-[11px] font-extrabold text-sky-200 transition whitespace-nowrap"
+              title="Alternar entre o novo layout Borrão Escala e o PC Escalador clássico">
+              ${isBorrão ? '↩️ Layout Clássico' : '📋 Layout Borrão'}
+            </button>
             <button type="button" id="btnPcPrevMonth" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">◀</button>
             <span class="text-xs sm:text-sm font-extrabold text-white min-w-[116px] text-center whitespace-nowrap">${MONTH_NAMES[pcMonth]} ${pcYear}</span>
             <button type="button" id="btnPcNextMonth" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">▶</button>
             <span class="text-[11px] text-slate-300 whitespace-nowrap ml-0.5">Dia em foco: <strong class="text-sky-300">${formatDatePT(pcFocusDate)}</strong></span>
             <button type="button" data-pc-filter="por_validar" id="btnPcTopPorValidar"
-              class="pc-filter-card ml-1 px-2.5 py-1 rounded-lg border text-xs font-extrabold transition whitespace-nowrap flex items-center gap-1 ${metrics.sets.por_validar.size > 0
-                ? 'border-amber-400 bg-amber-500/25 hover:bg-amber-500/35 text-amber-200'
-                : 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300'} ${pcActiveFilter === 'por_validar' ? 'ring-2 ring-sky-400' : ''}">
+              class="pc-filter-card ml-1 px-2.5 py-1 rounded-lg border text-xs font-extrabold transition whitespace-nowrap flex items-center gap-1 ${metrics.sets.por_validar.size > 0 ? 'border-amber-400 bg-amber-500/25 text-amber-200' : 'border-slate-700 bg-slate-800 text-slate-300'} ${pcActiveFilter === 'por_validar' ? 'ring-2 ring-sky-400' : ''}">
               <span>⏳ Por Validar</span>
               <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black ${metrics.sets.por_validar.size > 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200'}">${metrics.sets.por_validar.size}</span>
             </button>
           </div>
-
           <div class="flex flex-wrap items-center gap-1.5">
             <div class="relative inline-flex items-center">
               <input id="pcEscaladorSearch" type="text" value="${escapeHtml(pcSearchQuery)}" placeholder="🔎 Procurar nome, nr. escala ou sector..."
                 class="bg-slate-950 border border-slate-700 rounded-xl pl-2.5 pr-7 py-1 text-xs text-white w-48 xl:w-56 focus:outline-none focus:border-sky-400" />
-              <button type="button" id="btnPcClearSearch" title="Limpar pesquisa" aria-label="Limpar pesquisa"
-                class="${String(pcSearchQuery || '').trim() ? '' : 'hidden '}absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center text-[11px] font-black transition">
-                ✕
-              </button>
+              <button type="button" id="btnPcClearSearch" class="${String(pcSearchQuery || '').trim() ? '' : 'hidden '}absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center text-[11px] font-black">✕</button>
             </div>
             <button type="button" id="btnPcToggleStats" class="px-2.5 py-1 rounded-xl border text-xs font-bold transition whitespace-nowrap ${pcShowStats ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">
               📊 ${pcShowStats ? 'Ocultar Estatística' : 'Ver Estatística'}
@@ -1287,41 +1076,22 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
           <div class="flex flex-wrap items-center gap-2">
-            <span>Filtro ativo: <strong class="text-sky-300">${soloElObj ? `Apenas: ${escapeHtml(formatElementShortLabel(soloElObj))}` : (FILTER_LABELS[pcActiveFilter] || pcActiveFilter)}</strong> (${visibleElements.length}/${metrics.elements.length} elementos)</span>
-            ${soloElObj ? `<button type="button" id="btnPcClearSoloEl" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold transition">✕ Mostrar todos</button>` : ''}
-            <label class="inline-flex items-center gap-1.5 text-[10.5px] text-slate-300">
-              <span>Ordenar:</span>
-              <select id="pcEscaladorSortSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-[10.5px] font-bold text-white focus:outline-none focus:border-sky-400">
-                <option value="scale" ${pcSortMode === 'scale' ? 'selected' : ''}>Nr. Escala</option>
-                <option value="shift" ${pcSortMode === 'shift' ? 'selected' : ''}>Ordem de turno (T0, T1, T2, T3, Diurnos)</option>
-                <option value="alpha" ${pcSortMode === 'alpha' ? 'selected' : ''}>Alfabética</option>
-              </select>
-            </label>
+            <span>Filtro ativo: <strong class="text-sky-300">${soloElObj ? `Apenas: ${escapeHtml(formatElementShortLabel(soloElObj))}` : (FILTER_LABELS[pcActiveFilter] || pcActiveFilter)}</strong></span>
+            ${soloElObj ? `<button type="button" id="btnPcClearSoloEl" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold">✕ Mostrar todos</button>` : ''}
+            ${!isBorrão ? `
+              <label class="inline-flex items-center gap-1.5 text-[10.5px] text-slate-300">
+                <span>Ordenar:</span>
+                <select id="pcEscaladorSortSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-[10.5px] font-bold text-white">
+                  <option value="scale" ${pcSortMode === 'scale' ? 'selected' : ''}>Nr. Escala</option>
+                  <option value="shift" ${pcSortMode === 'shift' ? 'selected' : ''}>Ordem de turno</option>
+                  <option value="alpha" ${pcSortMode === 'alpha' ? 'selected' : ''}>Alfabética</option>
+                </select>
+              </label>` : ''}
           </div>
           <span>Clique: Notas privadas (Nível 1a) &amp; Trocas • Segure: Alterar turno / Troca Normal</span>
         </div>
 
-        <div id="pcMatrixScrollWrap" class="bg-slate-950 border border-slate-700 rounded-2xl overflow-auto max-h-[64vh] shadow-xl">
-          <table class="pc-matrix-table border-collapse w-full">
-            <thead>
-              <tr>
-                <th class="pc-sticky-corner border border-slate-700 bg-slate-900 px-2 py-2 text-left text-[11px] font-extrabold text-white min-w-[210px]">
-                  Elemento / Sector
-                </th>
-                <th class="border border-slate-700 bg-slate-900 px-1.5 py-2 text-left text-[10px] font-extrabold text-rose-300 min-w-[95px]">
-                  Trocas Norm.
-                </th>
-                ${dayHeadersHtml}
-                <th class="border border-slate-700 bg-slate-900 px-2 py-2 text-center text-[10px] font-extrabold text-slate-300 min-w-[125px]">
-                  Resumo Mês
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rowsHtml}
-            </tbody>
-          </table>
-        </div>
+        ${isBorrão ? renderBorrãoMatrixHTML(metrics, pcFocusDate, todayISO, q) : renderClassicMatrixHTML(metrics, pcFocusDate, todayISO, q)}
 
         <div class="bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden">
           <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
@@ -1332,16 +1102,11 @@
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-950 text-slate-400 text-[10.5px] uppercase">
                 <tr>
-                  <th class="px-2.5 py-1.5">Sector / Categoria</th>
-                  <th class="px-2 py-1.5 text-center">Total</th>
-                  <th class="px-2 py-1.5 text-center">T0</th>
-                  <th class="px-2 py-1.5 text-center">T1</th>
-                  <th class="px-2 py-1.5 text-center">T2</th>
-                  <th class="px-2 py-1.5 text-center">T3</th>
-                  <th class="px-2 py-1.5 text-center">Diurno</th>
-                  <th class="px-2 py-1.5 text-center">Folga (O)</th>
-                  <th class="px-2 py-1.5 text-center">Férias (F)</th>
-                  <th class="px-2 py-1.5 text-center">Ausência (A)</th>
+                  <th class="px-2.5 py-1.5">Sector / Categoria</th><th class="px-2 py-1.5 text-center">Total</th>
+                  <th class="px-2 py-1.5 text-center">T0</th><th class="px-2 py-1.5 text-center">T1</th>
+                  <th class="px-2 py-1.5 text-center">T2</th><th class="px-2 py-1.5 text-center">T3</th>
+                  <th class="px-2 py-1.5 text-center">Diurno</th><th class="px-2 py-1.5 text-center">Folga (O)</th>
+                  <th class="px-2 py-1.5 text-center">Férias (F)</th><th class="px-2 py-1.5 text-center">Ausência (A)</th>
                   <th class="px-2 py-1.5 text-center">Sem Escala</th>
                 </tr>
               </thead>
@@ -1352,117 +1117,69 @@
 
         ${pcShowStats ? `
         <div class="bg-slate-900 border border-indigo-500/40 rounded-2xl overflow-hidden">
-          <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">Estatística Mensal por Elemento — ${MONTH_NAMES[pcMonth]} ${pcYear}</h3>
-          </div>
+          <div class="px-3 py-2 border-b border-slate-800"><h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">Estatística Mensal por Elemento — ${MONTH_NAMES[pcMonth]} ${pcYear}</h3></div>
           <div class="overflow-x-auto max-h-[360px]">
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-950 text-slate-400 text-[10.5px] uppercase sticky top-0">
-                <tr>
-                  <th class="px-2.5 py-1.5">Elemento</th>
-                  <th class="px-2 py-1.5">Sector</th>
-                  <th class="px-2 py-1.5 text-center">T0</th>
-                  <th class="px-2 py-1.5 text-center">T1</th>
-                  <th class="px-2 py-1.5 text-center">T2</th>
-                  <th class="px-2 py-1.5 text-center">T3</th>
-                  <th class="px-2 py-1.5 text-center">Diurno</th>
-                  <th class="px-2 py-1.5 text-center">Folga</th>
-                  <th class="px-2 py-1.5 text-center">Férias</th>
-                  <th class="px-2 py-1.5 text-center">Ausência</th>
-                  <th class="px-2 py-1.5 text-center">Dias c/ Troca</th>
-                </tr>
+                <tr><th class="px-2.5 py-1.5">Elemento</th><th class="px-2 py-1.5">Sector</th><th class="px-2 py-1.5 text-center">T0</th><th class="px-2 py-1.5 text-center">T1</th><th class="px-2 py-1.5 text-center">T2</th><th class="px-2 py-1.5 text-center">T3</th><th class="px-2 py-1.5 text-center">Diurno</th><th class="px-2 py-1.5 text-center">Folga</th><th class="px-2 py-1.5 text-center">Férias</th><th class="px-2 py-1.5 text-center">Ausência</th><th class="px-2 py-1.5 text-center">Dias c/ Troca</th></tr>
               </thead>
               <tbody>${statsRowsHtml}</tbody>
             </table>
           </div>
-        </div>
-        ` : ''}
-      </div>
-    `;
+        </div>` : ''}
+      </div>`;
 
-    // Bind eventos
-    document.getElementById('btnPcPrevMonth')?.addEventListener('click', () => {
-      const prev = new Date(pcYear, pcMonth - 1, 1);
-      pcYear = prev.getFullYear();
-      pcMonth = prev.getMonth();
+    document.getElementById('btnPcToggleStyle')?.addEventListener('click', () => {
+      savePcStyle(isBorrão ? 'classic' : 'borrao');
+      renderEscaladorPcDashboard();
+    });
+    const shiftMonth = (delta) => {
+      const d = new Date(pcYear, pcMonth + delta, 1);
+      pcYear = d.getFullYear();
+      pcMonth = d.getMonth();
       pcFocusDate = `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
-      if (appState) {
-        appState.focusedDate = pcFocusDate;
-        if (typeof saveState === 'function') saveState(false, true);
-      }
+      if (appState) { appState.focusedDate = pcFocusDate; if (typeof saveState === 'function') saveState(false, true); }
       renderEscaladorPcDashboard();
-    });
-    document.getElementById('btnPcNextMonth')?.addEventListener('click', () => {
-      const next = new Date(pcYear, pcMonth + 1, 1);
-      pcYear = next.getFullYear();
-      pcMonth = next.getMonth();
-      pcFocusDate = `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
-      if (appState) {
-        appState.focusedDate = pcFocusDate;
-        if (typeof saveState === 'function') saveState(false, true);
-      }
-      renderEscaladorPcDashboard();
-    });
-    document.getElementById('btnPcClearSearch')?.addEventListener('click', () => {
-      pcSoloElementId = null;
-      pcSearchQuery = '';
-      renderEscaladorPcDashboard();
-      document.getElementById('pcEscaladorSearch')?.focus();
-    });
+    };
+    document.getElementById('btnPcPrevMonth')?.addEventListener('click', () => shiftMonth(-1));
+    document.getElementById('btnPcNextMonth')?.addEventListener('click', () => shiftMonth(1));
+    document.getElementById('btnPcClearSearch')?.addEventListener('click', () => { pcSoloElementId = null; pcSearchQuery = ''; renderEscaladorPcDashboard(); document.getElementById('pcEscaladorSearch')?.focus(); });
     document.getElementById('pcEscaladorSearch')?.addEventListener('input', (e) => {
-      pcSoloElementId = null;
-      pcSearchQuery = e.target.value || '';
-      renderEscaladorPcDashboard();
+      pcSoloElementId = null; pcSearchQuery = e.target.value || ''; renderEscaladorPcDashboard();
       const inp = document.getElementById('pcEscaladorSearch');
-      if (inp) {
-        inp.focus();
-        inp.setSelectionRange(inp.value.length, inp.value.length);
-      }
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
-    document.getElementById('btnPcToggleStats')?.addEventListener('click', () => {
-      pcShowStats = !pcShowStats;
-      renderEscaladorPcDashboard();
-    });
+    document.getElementById('btnPcToggleStats')?.addEventListener('click', () => { pcShowStats = !pcShowStats; renderEscaladorPcDashboard(); });
     document.getElementById('btnPcExportCsv')?.addEventListener('click', () => {
-      const csv = buildMonthCsv(metrics);
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([buildMonthCsv(metrics)], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `escalador_turnos_ep_${pcYear}_${String(pcMonth + 1).padStart(2, '0')}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
       if (typeof showToast === 'function') showToast('CSV mensal exportado com sucesso!');
     });
-
-    document.getElementById('pcEscaladorSortSelect')?.addEventListener('change', (e) => {
-      pcSortMode = e.target.value || 'scale';
-      renderEscaladorPcDashboard();
-    });
-
-    container.querySelectorAll('.pc-filter-card').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        pcSoloElementId = null;
-        const picked = btn.dataset.pcFilter || 'all';
-        pcActiveFilter = (picked === 'por_validar' && pcActiveFilter === 'por_validar') ? 'all' : picked;
-        renderEscaladorPcDashboard();
-      });
-    });
-
-    document.getElementById('btnPcClearSoloEl')?.addEventListener('click', () => {
+    document.getElementById('pcEscaladorSortSelect')?.addEventListener('change', (e) => { pcSortMode = e.target.value || 'scale'; renderEscaladorPcDashboard(); });
+    container.querySelectorAll('.pc-filter-card').forEach((btn) => btn.addEventListener('click', () => {
       pcSoloElementId = null;
+      const picked = btn.dataset.pcFilter || 'all';
+      pcActiveFilter = (picked === 'por_validar' && pcActiveFilter === 'por_validar') ? 'all' : picked;
       renderEscaladorPcDashboard();
-    });
+    }));
+    document.getElementById('btnPcClearSoloEl')?.addEventListener('click', () => { pcSoloElementId = null; renderEscaladorPcDashboard(); });
 
-    container.querySelectorAll('.pc-day-th').forEach((th) => {
-      th.addEventListener('click', () => {
-        pcFocusDate = th.dataset.focusDate;
-        if (appState && pcFocusDate) {
-          appState.focusedDate = pcFocusDate;
-          if (typeof saveState === 'function') saveState(false, true);
-        }
+    container.querySelectorAll('.pc-day-th').forEach((th) => th.addEventListener('click', () => {
+      pcFocusDate = th.dataset.focusDate;
+      if (appState && pcFocusDate) { appState.focusedDate = pcFocusDate; if (typeof saveState === 'function') saveState(false, true); }
+      renderEscaladorPcDashboard();
+    }));
+
+    container.querySelectorAll('.pc-borrao-chip').forEach((chip) => {
+      bindCellGestures(chip, () => ({ elId: Number(chip.dataset.elId), dateISO: chip.dataset.date }));
+      chip.addEventListener('dblclick', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const id = Number(chip.dataset.elId);
+        pcSoloElementId = (Number(pcSoloElementId) === id) ? null : id;
         renderEscaladorPcDashboard();
       });
     });
@@ -1471,72 +1188,26 @@
       td.addEventListener('click', () => {
         const elId = Number(td.dataset.selectElId);
         if (!elId) return;
-        const elObj = typeof getElementById === 'function' ? getElementById(elId) : null;
-        if (!elObj) return;
-
         appState.selectedElement = elId;
         if (typeof saveState === 'function') saveState(false, true);
         if (typeof syncControlsUI === 'function') syncControlsUI();
-
-        container.querySelectorAll('.pc-select-element-cell').forEach((cell) => {
-          const isMatch = Number(cell.dataset.selectElId) === elId;
-          cell.classList.toggle('bg-sky-950/80', isMatch);
-          cell.classList.toggle('bg-slate-900', !isMatch);
-          cell.classList.toggle('ring-1', isMatch);
-          cell.classList.toggle('ring-inset', isMatch);
-          cell.classList.toggle('ring-sky-400', isMatch);
-          const badge = cell.querySelector('.pc-el-selected-badge');
-          if (badge) badge.classList.toggle('hidden', !isMatch);
-        });
-
-        if (typeof showToast === 'function') {
-          showToast(`Elemento selecionado no topo: ${formatElementShortLabel(elObj)} (pronto para Trocas / Escala).`);
-        }
+        renderEscaladorPcDashboard();
       });
-
       td.addEventListener('dblclick', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+        e.preventDefault(); e.stopPropagation();
         const elId = Number(td.dataset.selectElId);
-        if (!elId) return;
-        const elObj = typeof getElementById === 'function' ? getElementById(elId) : null;
-
-        if (Number(pcSoloElementId) === elId) {
-          pcSoloElementId = null;
-          if (typeof showToast === 'function') showToast('A mostrar todos os elementos.');
-        } else {
-          pcSoloElementId = elId;
-          appState.selectedElement = elId;
-          if (typeof saveState === 'function') saveState(false, true);
-          if (typeof syncControlsUI === 'function') syncControlsUI();
-          if (typeof showToast === 'function' && elObj) {
-            showToast(`A mostrar apenas: ${formatElementShortLabel(elObj)} (2x clique para mostrar todos).`);
-          }
-        }
+        pcSoloElementId = (Number(pcSoloElementId) === elId) ? null : elId;
         renderEscaladorPcDashboard();
       });
     });
 
     container.querySelectorAll('.pc-matrix-cell').forEach((td) => {
-      bindPcMatrixCellGestures(td);
+      bindCellGestures(td, () => ({ elId: Number(td.dataset.elId), dateISO: td.dataset.date }));
     });
 
-    // Garante que ao abrir o PC Escalador (ou clicar em "Hoje") mostra a parte de cima primeiro
-    // e centra horizontalmente a coluna do dia em foco no meio do monitor.
     requestAnimationFrame(() => {
-      const outerScroll = document.getElementById('calendarScrollContainer');
-      if (outerScroll) {
-        outerScroll.scrollTop = 0;
-      }
-      const matrixWrap = document.getElementById('pcMatrixScrollWrap');
-      const focusTh = matrixWrap && matrixWrap.querySelector(`.pc-day-th[data-focus-date="${pcFocusDate}"]`);
-      if (matrixWrap && focusTh) {
-        const targetScrollLeft = Math.max(
-          0,
-          focusTh.offsetLeft - (matrixWrap.clientWidth / 2) + (focusTh.offsetWidth / 2)
-        );
-        matrixWrap.scrollLeft = targetScrollLeft;
-      }
+      const outer = document.getElementById('calendarScrollContainer');
+      if (outer) outer.scrollTop = 0;
     });
   }
 
@@ -1551,12 +1222,10 @@
       const elId = activeEscNoteElId;
       const dateISO = activeEscNoteDateISO;
       closeEscaladorCellNoteModal();
-      if (elId && dateISO) {
+      if (elId && dateISO && typeof openQuickShiftEditModal === 'function') {
         appState.selectedElement = elId;
         if (typeof syncControlsUI === 'function') syncControlsUI();
-        if (typeof openQuickShiftEditModal === 'function') {
-          openQuickShiftEditModal(dateISO);
-        }
+        openQuickShiftEditModal(dateISO);
       }
     });
   });
@@ -1587,12 +1256,8 @@
     pcYear = dt.getFullYear();
     pcMonth = dt.getMonth();
     pcFocusDate = todayISO;
-    if (typeof appState === 'object' && appState) {
-      appState.focusedDate = todayISO;
-    }
-    if (isEscaladorPcActive()) {
-      renderEscaladorPcDashboard();
-    }
+    if (typeof appState === 'object' && appState) appState.focusedDate = todayISO;
+    if (isEscaladorPcActive()) renderEscaladorPcDashboard();
   };
   window.getEscaladorPcFocusDate = function () {
     return pcFocusDate || `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
