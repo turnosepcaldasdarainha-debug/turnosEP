@@ -51,10 +51,10 @@
  const key = getEscaladorQuickEditNoteKey(dateISO, elId, shiftCode);
  if (!text) {
  delete appState.escaladorNotes[key];
- return true;
+ return { key, payload: null };
  }
 
- appState.escaladorNotes[key] = {
+ const payload = {
  text,
  sendToEscalaDiaria,
  sendToRelatorioGraduado,
@@ -64,7 +64,8 @@
  authorId: typeof getCurrentUserId === 'function' ? getCurrentUserId() : null,
  updatedAt: new Date().toISOString()
  };
- return true;
+ appState.escaladorNotes[key] = payload;
+ return { key, payload };
  }
 
  function escapeHtml(str) {
@@ -112,6 +113,23 @@
  const currentItems = getDayItemsForElement(elId, dateISO);
  const manualKey = `${dateISO}|${elId}`;
  const hasManual = Boolean(appState.manualOverrides && appState.manualOverrides[manualKey]);
+
+ const persistManualOverridesFast = (entries, noteSyncList = []) => {
+ if (typeof window.pushManualOverridesBatchFast === 'function' && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
+ saveState(true);
+ window.pushManualOverridesBatchFast(entries);
+ if (typeof window.pushEscaladorNoteFast === 'function') {
+ (noteSyncList || []).forEach((n) => {
+ if (n && n.key) window.pushEscaladorNoteFast(n.key, n.payload);
+ });
+ }
+ } else {
+ saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') {
+ flushPendingAppsScriptSync();
+ }
+ }
+ };
 
  const elOptions = getAllOrderedElements().map((el) =>
  `<option value="${el.id}" ${Number(el.id) === Number(elId) ? 'selected' : ''}>${formatElementShortLabel(el)}</option>`
@@ -582,10 +600,7 @@
  appState.manualOverrides[manualKey] = updatedRaw;
  }
 
- saveState();
- if (typeof flushPendingAppsScriptSync === 'function') {
- flushPendingAppsScriptSync();
- }
+ persistManualOverridesFast([{ key: manualKey, items: appState.manualOverrides[manualKey] ?? null }]);
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  showToast(`Turno ${getShiftConfig(removedItem.code).code} removido do dia ${formatDatePT(dateISO)}.`);
@@ -660,6 +675,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  onClick: () => {
  const prevSnap = snapshotCalendarDiffState(appState);
  let removedCount = 0;
+ const fastSeqEntries = [];
  seqDates.forEach((targetDayISO) => {
  const k = `${targetDayISO}${elSuffix}`;
  const arr = appState.manualOverrides[k];
@@ -683,17 +699,13 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
 
  if (!hasBaseOv && filtered.length === 0) {
  delete appState.manualOverrides[k];
- if (typeof window.recordDeletedEntity === 'function') {
- window.recordDeletedEntity('manualOverride', k);
- }
+ fastSeqEntries.push({ key: k, items: null });
  } else {
  appState.manualOverrides[k] = filtered;
+ fastSeqEntries.push({ key: k, items: filtered });
  }
  });
- saveState();
- if (typeof flushPendingAppsScriptSync === 'function') {
- flushPendingAppsScriptSync();
- }
+ persistManualOverridesFast(fastSeqEntries);
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  showToast(`Sequência do turno ${cfgRem.code} removida (${removedCount} registo(s)).`);
@@ -715,9 +727,14 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  document.getElementById('btnQeSaveEscNoteOnly')?.addEventListener('click', () => {
  const curItems = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dateISO) : [];
  const targetCode = (curItems[curItems.length - 1] && curItems[curItems.length - 1].code) || 'SEM';
- saveEscaladorNoteFromQuickEdit(dateISO, elId, targetCode);
+ const noteRes = saveEscaladorNoteFromQuickEdit(dateISO, elId, targetCode);
+ if (noteRes && typeof window.pushEscaladorNoteFast === 'function' && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
+ saveState(true);
+ window.pushEscaladorNoteFast(noteRes.key, noteRes.payload);
+ } else {
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+ }
  if (typeof renderEscaladorPcDashboard === 'function' && typeof isEscaladorPcActive === 'function' && isEscaladorPcActive()) {
  renderEscaladorPcDashboard();
  }
@@ -761,6 +778,8 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const isMultiDaySequence = applyDates.length > 1;
  const customRangeId = isMultiDaySequence ? `cr_${Date.now()}_${Math.floor(Math.random() * 10000)}` : null;
  let lastCustomCount = 1;
+ const fastCustomEntries = [];
+ const fastCustomNotes = [];
  applyDates.forEach((targetDateISO) => {
  const tKey = `${targetDateISO}|${elId}`;
  const hasBaseOv = hasManualBaseOverrideOnDate(elId, targetDateISO);
@@ -782,13 +801,12 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  ? [...existingRaw, newCustomItem]
  : [...existingRaw.filter((it) => it && !CORE_SHIFT_KEYS.includes(it.code)), newCustomItem];
  lastCustomCount = updatedList.filter((it) => it.code === code).length;
- saveEscaladorNoteFromQuickEdit(targetDateISO, elId, code);
+ const nRes = saveEscaladorNoteFromQuickEdit(targetDateISO, elId, code);
+ if (nRes) fastCustomNotes.push(nRes);
  appState.manualOverrides[tKey] = updatedList;
+ fastCustomEntries.push({ key: tKey, items: updatedList });
  });
- saveState();
- if (typeof flushPendingAppsScriptSync === 'function') {
- flushPendingAppsScriptSync();
- }
+ persistManualOverridesFast(fastCustomEntries, fastCustomNotes);
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  if (applyDates.length > 1) {
@@ -801,6 +819,8 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
 
  // Se Data de Fim estiver definida para Turno Base (Níveis 1 e 1a), preenche todos os dias do intervalo
  if (rangeDates.length > 1) {
+ const fastRangeEntries = [];
+ const fastRangeNotes = [];
  rangeDates.forEach((targetDateISO) => {
  const tKey = `${targetDateISO}|${elId}`;
  const preservedCustom = getManualPersonalCustomItemsForElement(elId, targetDateISO);
@@ -811,13 +831,13 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  isManual: true,
  ...(isEscaladorForceOverride ? { escaladorOverride: true } : {})
  };
- saveEscaladorNoteFromQuickEdit(targetDateISO, elId, code);
- appState.manualOverrides[tKey] = [baseItem, ...preservedCustom];
+ const nRes = saveEscaladorNoteFromQuickEdit(targetDateISO, elId, code);
+ if (nRes) fastRangeNotes.push(nRes);
+ const nextArr = [baseItem, ...preservedCustom];
+ appState.manualOverrides[tKey] = nextArr;
+ fastRangeEntries.push({ key: tKey, items: nextArr });
  });
- saveState();
- if (typeof flushPendingAppsScriptSync === 'function') {
- flushPendingAppsScriptSync();
- }
+ persistManualOverridesFast(fastRangeEntries, fastRangeNotes);
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  showToast(`Turno ${getShiftConfig(code).code} aplicado de ${formatDatePT(dateISO)} até ${formatDatePT(qeShiftRangeEndDate)} (${rangeDates.length} dias).`);
@@ -841,14 +861,14 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const commitManualList = (listToSave, toastMsg) => {
  const hadCodeBefore = existingBase.some((it) => it.code === code);
  const hasCodeAfter = Array.isArray(listToSave) && listToSave.some((it) => it && it.code === code);
+ const noteList = [];
  if (!hadCodeBefore && hasCodeAfter) {
- saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
+ const nRes = saveEscaladorNoteFromQuickEdit(dateISO, elId, code);
+ if (nRes) noteList.push(nRes);
  }
- appState.manualOverrides[manualKey] = markEscaladorOverride(listToSave);
- saveState();
- if (typeof flushPendingAppsScriptSync === 'function') {
- flushPendingAppsScriptSync();
- }
+ const finalSaved = markEscaladorOverride(listToSave);
+ appState.manualOverrides[manualKey] = finalSaved;
+ persistManualOverridesFast([{ key: manualKey, items: finalSaved }], noteList);
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  if (toastMsg) showToast(toastMsg);
@@ -1049,11 +1069,9 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
  }
 
- appState.manualOverrides[manualKey] = markEscaladorOverride(updatedList);
- saveState();
- if (typeof flushPendingAppsScriptSync === 'function') {
- flushPendingAppsScriptSync();
- }
+ const finalUpdated = markEscaladorOverride(updatedList);
+ appState.manualOverrides[manualKey] = finalUpdated;
+ persistManualOverridesFast([{ key: manualKey, items: finalUpdated }]);
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  });
@@ -1684,13 +1702,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  resetBtn.addEventListener('click', () => {
  const prevSnap = snapshotCalendarDiffState(appState);
  delete appState.manualOverrides[manualKey];
- if (typeof window.recordDeletedEntity === 'function') {
- window.recordDeletedEntity('manualOverride', manualKey);
- }
- saveState();
- if (typeof flushPendingAppsScriptSync === 'function') {
- flushPendingAppsScriptSync();
- }
+ persistManualOverridesFast([{ key: manualKey, items: null }]);
  applyCalendarUpdateAfterDiff(prevSnap);
  renderForm(elId);
  showToast('Turno original reposto.');

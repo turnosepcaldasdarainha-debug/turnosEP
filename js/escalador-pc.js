@@ -694,6 +694,7 @@
     const authorId = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
     const nowISO = new Date().toISOString();
 
+    const changedNotes = [];
     body.querySelectorAll('.esc-note-shift-card').forEach((card) => {
       const shiftKey = card.dataset.shiftKey || '';
       const shiftCode = String(card.dataset.shiftCode || '').toUpperCase();
@@ -703,14 +704,22 @@
       const sendRelChk = Boolean(card.querySelector('.esc-note-send-rel-chk')?.checked);
       const key = getEscaladorNoteKey(activeEscNoteDateISO, activeEscNoteElId, shiftKey);
       if (txt) {
-        store[key] = { text: txt, sendToEscalaDiaria: sendChk, sendToRelatorioGraduado: sendRelChk, relatorioTurno, shiftCode, appendOnly: true, authorId, updatedAt: nowISO };
+        const entryObj = { text: txt, sendToEscalaDiaria: sendChk, sendToRelatorioGraduado: sendRelChk, relatorioTurno, shiftCode, appendOnly: true, authorId, updatedAt: nowISO };
+        store[key] = entryObj;
+        changedNotes.push({ key, payload: entryObj });
       } else {
         delete store[key];
+        changedNotes.push({ key, payload: null });
       }
     });
 
-    if (typeof saveState === 'function') saveState();
-    if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+    if (typeof window.pushEscaladorNoteFast === 'function' && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
+      if (typeof saveState === 'function') saveState(true);
+      changedNotes.forEach((n) => window.pushEscaladorNoteFast(n.key, n.payload));
+    } else {
+      if (typeof saveState === 'function') saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+    }
     closeEscaladorCellNoteModal();
     renderEscaladorPcDashboard();
     if (typeof showToast === 'function') showToast('Notas do Escalador guardadas (privadas Nível 1a).');
@@ -746,7 +755,27 @@
     el.addEventListener('click', (e) => {
       if (longPressFired) { e.preventDefault(); e.stopPropagation(); longPressFired = false; return; }
       const { elId, dateISO } = getPayload();
-      if (elId && dateISO) openEscaladorCellNoteModal(elId, dateISO);
+      if (!elId || !dateISO) return;
+      if (typeof appState === 'object' && appState) {
+        appState.selectedElement = Number(elId);
+        if (typeof saveState === 'function') saveState(false, true);
+      }
+      if (typeof syncControlsUI === 'function') syncControlsUI();
+      const wrap = document.getElementById('pcMatrixScrollWrap');
+      if (wrap) {
+        wrap.querySelectorAll('.pc-borrao-chip').forEach((chipBtn) => {
+          const isMatch = Number(chipBtn.dataset.elId) === Number(elId);
+          chipBtn.classList.toggle('bg-sky-500/30', isMatch);
+          chipBtn.classList.toggle('text-sky-100', isMatch);
+          chipBtn.classList.toggle('ring-1', isMatch);
+          chipBtn.classList.toggle('ring-sky-300', isMatch);
+          chipBtn.classList.toggle('bg-slate-800/95', !isMatch);
+          chipBtn.classList.toggle('hover:bg-slate-700', !isMatch);
+          chipBtn.classList.toggle('border', !isMatch);
+          chipBtn.classList.toggle('border-slate-700/80', !isMatch);
+        });
+      }
+      openEscaladorCellNoteModal(elId, dateISO);
     });
   }
 

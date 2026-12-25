@@ -26,6 +26,7 @@
   let syncTimer = null;
   let pollTimer = null;
   let isSyncing = false;
+  let needsAnotherPush = false;
   let lastSyncError = false;
   let lastDeletedQueue = []; // { table, pkCol, key }
 
@@ -277,26 +278,124 @@
     }
   }
 
+  /* ==================== GRAVAÇÃO CIRÚRGICA RÁPIDA (1 PEDIDO HTTP) ==================== */
+  async function pushManualOverridesBatchFast(entries) {
+    if (!db || !Array.isArray(entries) || entries.length === 0) return false;
+    const upsertRows = [];
+    const deleteKeys = [];
+
+    entries.forEach((entry) => {
+      if (!entry || !entry.key) return;
+      const key = String(entry.key);
+      if (entry.items === null || entry.items === undefined) {
+        deleteKeys.push(key);
+        return;
+      }
+      const [dateIso, elId] = key.split('|');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateIso) && !Number.isNaN(Number(elId))) {
+        upsertRows.push({
+          override_key: key,
+          date_iso: dateIso,
+          element_id: Number(elId),
+          items: Array.isArray(entry.items) ? entry.items : []
+        });
+      }
+    });
+
+    if (upsertRows.length === 0 && deleteKeys.length === 0) return true;
+
+    try {
+      const ops = [];
+      if (upsertRows.length > 0) {
+        ops.push(upsertBatched('manual_overrides', upsertRows, 'override_key'));
+      }
+      if (deleteKeys.length > 0) {
+        ops.push(
+          db.from('manual_overrides').delete().in('override_key', deleteKeys).then(({ error }) => {
+            if (error) throw new Error(`manual_overrides delete: ${error.message}`);
+          })
+        );
+      }
+      await Promise.all(ops);
+      scriptSyncCfg.lastSyncAt = new Date().toLocaleString('pt-PT');
+      lastSyncError = false;
+      updateDriveStatusLed();
+      return true;
+    } catch (err) {
+      lastSyncError = true;
+      scriptSyncCfg.pendingPush = true;
+      updateDriveStatusLed();
+      scheduleAppsScriptAutoSync();
+      return false;
+    }
+  }
+
+  async function pushManualOverrideFast(overrideKey, items) {
+    return pushManualOverridesBatchFast([{ key: overrideKey, items }]);
+  }
+
+  async function pushEscaladorNoteFast(escNoteKey, payload) {
+    if (!db || !escNoteKey) return false;
+    const key = String(escNoteKey);
+    try {
+      if (!payload) {
+        const { error } = await db.from('escalador_notes').delete().eq('esc_note_key', key);
+        if (error) throw error;
+      } else {
+        const parts = key.split('|');
+        const dateIso = parts[0];
+        const elId = Number(parts[1]);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso) || Number.isNaN(elId)) return false;
+        const { error } = await db.from('escalador_notes').upsert([{
+          esc_note_key: key,
+          date_iso: dateIso,
+          element_id: elId,
+          shift_key: parts.slice(2).join('|'),
+          payload: payload || {}
+        }], { onConflict: 'esc_note_key' });
+        if (error) throw error;
+      }
+      scriptSyncCfg.lastSyncAt = new Date().toLocaleString('pt-PT');
+      lastSyncError = false;
+      updateDriveStatusLed();
+      return true;
+    } catch (err) {
+      lastSyncError = true;
+      scriptSyncCfg.pendingPush = true;
+      updateDriveStatusLed();
+      scheduleAppsScriptAutoSync();
+      return false;
+    }
+  }
+
   async function pushToAppsScript(action = 'saveAll', silent = false) {
     if (!db) return false;
-    if (isSyncing) return false;
+    if (isSyncing) {
+      needsAnotherPush = true;
+      scriptSyncCfg.pendingPush = true;
+      updateScriptSyncUI();
+      return false;
+    }
 
     clearTimeout(syncTimer);
     syncTimer = null;
     isSyncing = true;
+    needsAnotherPush = false;
     updateScriptSyncUI();
 
     try {
-      // 1. Apagar registos marcados como eliminados
+      // 1. Apagar registos marcados como eliminados (em paralelo)
       const toDelete = [...lastDeletedQueue];
       lastDeletedQueue = [];
-      for (const item of toDelete) {
-        await db.from(item.table).delete().eq(item.pkCol, item.key);
+      if (toDelete.length > 0) {
+        await Promise.all(
+          toDelete.map((item) => db.from(item.table).delete().eq(item.pkCol, item.key))
+        );
       }
 
       const s = (typeof appState === 'object' && appState) ? appState : {};
 
-      // 2. Gravar todas as tabelas com upsert
+      // 2. Gravar elements primeiro (para garantir integridade referencial de schedules/guests)
       await upsertBatched('elements', (s.elements || []).map((el) => ({
         id: Number(el.id),
         name: String(el.name || ''),
@@ -311,82 +410,86 @@
         gender: String(el.gender || '')
       })), 'id');
 
-      await upsertBatched('guests', (s.guests || []).map((g) => ({
-        id: Number(g.id),
-        name: String(g.name || ''),
-        email: String(g.email || ''),
-        notes: String(g.notes || ''),
-        password: String(g.password || ''),
-        level: String(g.level || '4'),
-        host_element_id: g.hostElementId ? Number(g.hostElementId) : null,
-        preferred_element_id: g.preferredElementId ? Number(g.preferredElementId) : null,
-        created_by_level: String(g.createdByLevel ?? '3')
-      })), 'id');
-
       const validElIds = new Set((s.elements || []).map((e) => Number(e.id)));
-      await upsertBatched('schedules', (s.schedules || []).filter((sc) => validElIds.has(Number(sc.elementId))).map((sc) => ({
-        id: Number(sc.id),
-        element_id: Number(sc.elementId),
-        start_date: String(sc.startDate),
-        end_date: String(sc.endDate),
-        start_cycle_index: String(sc.startCycleIndex ?? '0'),
-        auto_rolling: Boolean(sc.autoRolling)
-      })), 'id');
 
-      await upsertBatched('swap_rules', (s.swapRules || []).filter((r) => r && r.id !== undefined).map((r) => ({
-        id: Number(r.id),
-        category: String(r.category || 'normal'),
-        sub_type: r.subType ? String(r.subType) : null,
-        status: String(r.status || 'approved'),
-        start_date: String(r.startDate),
-        end_date: r.endDate ? String(r.endDate) : null,
-        data: r
-      })), 'id');
+      // 3. Gravar todas as restantes tabelas em paralelo
+      await Promise.all([
+        upsertBatched('guests', (s.guests || []).map((g) => ({
+          id: Number(g.id),
+          name: String(g.name || ''),
+          email: String(g.email || ''),
+          notes: String(g.notes || ''),
+          password: String(g.password || ''),
+          level: String(g.level || '4'),
+          host_element_id: g.hostElementId ? Number(g.hostElementId) : null,
+          preferred_element_id: g.preferredElementId ? Number(g.preferredElementId) : null,
+          created_by_level: String(g.createdByLevel ?? '3')
+        })), 'id'),
 
-      await upsertBatched('manual_overrides', Object.entries(s.manualOverrides || {}).map(([key, items]) => {
-        const [dateIso, elId] = key.split('|');
-        return {
-          override_key: key,
-          date_iso: dateIso,
-          element_id: Number(elId),
-          items: Array.isArray(items) ? items : []
-        };
-      }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date_iso) && !Number.isNaN(r.element_id)), 'override_key');
+        upsertBatched('schedules', (s.schedules || []).filter((sc) => validElIds.has(Number(sc.elementId))).map((sc) => ({
+          id: Number(sc.id),
+          element_id: Number(sc.elementId),
+          start_date: String(sc.startDate),
+          end_date: String(sc.endDate),
+          start_cycle_index: String(sc.startCycleIndex ?? '0'),
+          auto_rolling: Boolean(sc.autoRolling)
+        })), 'id'),
 
-      await upsertBatched('notes', Object.entries(s.notes || {}).map(([key, text]) => ({
-        note_key: key,
-        note_text: String(text || '')
-      })), 'note_key');
+        upsertBatched('swap_rules', (s.swapRules || []).filter((r) => r && r.id !== undefined).map((r) => ({
+          id: Number(r.id),
+          category: String(r.category || 'normal'),
+          sub_type: r.subType ? String(r.subType) : null,
+          status: String(r.status || 'approved'),
+          start_date: String(r.startDate),
+          end_date: r.endDate ? String(r.endDate) : null,
+          data: r
+        })), 'id'),
 
-      await upsertBatched('escalador_notes', Object.entries(s.escaladorNotes || {}).map(([key, payload]) => {
-        const parts = key.split('|');
-        return {
-          esc_note_key: key,
-          date_iso: parts[0],
-          element_id: Number(parts[1]),
-          shift_key: parts.slice(2).join('|'),
-          payload: payload || {}
-        };
-      }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date_iso) && !Number.isNaN(r.element_id)), 'esc_note_key');
+        upsertBatched('manual_overrides', Object.entries(s.manualOverrides || {}).map(([key, items]) => {
+          const [dateIso, elId] = key.split('|');
+          return {
+            override_key: key,
+            date_iso: dateIso,
+            element_id: Number(elId),
+            items: Array.isArray(items) ? items : []
+          };
+        }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date_iso) && !Number.isNaN(r.element_id)), 'override_key'),
 
-      await upsertBatched('user_prefs', Object.entries(s.userPrefs || {}).map(([key, prefs]) => ({
-        pref_key: key,
-        prefs: prefs || {}
-      })), 'pref_key');
+        upsertBatched('notes', Object.entries(s.notes || {}).map(([key, text]) => ({
+          note_key: key,
+          note_text: String(text || '')
+        })), 'note_key'),
 
-      await upsertBatched('app_meta', [{
-        key: 'global_state',
-        value: {
-          nextElementId: Number(s.nextElementId || 1),
-          nextGuestId: Number(s.nextGuestId || 1),
-          shiftSchemaVersion: Number(s.shiftSchemaVersion || 3),
-          accessLevelSchemaVersion: Number(s.accessLevelSchemaVersion || 2),
-          _updatedAt: Date.now()
-        }
-      }], 'key');
+        upsertBatched('escalador_notes', Object.entries(s.escaladorNotes || {}).map(([key, payload]) => {
+          const parts = key.split('|');
+          return {
+            esc_note_key: key,
+            date_iso: parts[0],
+            element_id: Number(parts[1]),
+            shift_key: parts.slice(2).join('|'),
+            payload: payload || {}
+          };
+        }).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date_iso) && !Number.isNaN(r.element_id)), 'esc_note_key'),
+
+        upsertBatched('user_prefs', Object.entries(s.userPrefs || {}).map(([key, prefs]) => ({
+          pref_key: key,
+          prefs: prefs || {}
+        })), 'pref_key'),
+
+        upsertBatched('app_meta', [{
+          key: 'global_state',
+          value: {
+            nextElementId: Number(s.nextElementId || 1),
+            nextGuestId: Number(s.nextGuestId || 1),
+            shiftSchemaVersion: Number(s.shiftSchemaVersion || 3),
+            accessLevelSchemaVersion: Number(s.accessLevelSchemaVersion || 2),
+            _updatedAt: Date.now()
+          }
+        }], 'key')
+      ]);
 
       scriptSyncCfg.lastSyncAt = new Date().toLocaleString('pt-PT');
-      scriptSyncCfg.pendingPush = false;
+      scriptSyncCfg.pendingPush = needsAnotherPush;
       lastSyncError = false;
       updateDriveStatusLed();
       if (!silent) showSyncToast('Dados guardados no Supabase!');
@@ -400,6 +503,10 @@
     } finally {
       isSyncing = false;
       updateScriptSyncUI();
+      if (needsAnotherPush) {
+        needsAnotherPush = false;
+        setTimeout(() => pushToAppsScript('saveAll', true), 150);
+      }
     }
   }
 
@@ -455,6 +562,9 @@
   window.flushPendingAppsScriptSync = flushPendingAppsScriptSync;
   window.pullFromAppsScript = pullFromAppsScript;
   window.pushToAppsScript = pushToAppsScript;
+  window.pushManualOverrideFast = pushManualOverrideFast;
+  window.pushManualOverridesBatchFast = pushManualOverridesBatchFast;
+  window.pushEscaladorNoteFast = pushEscaladorNoteFast;
   window.sendSwapEmailViaAppsScript = sendSwapEmailViaAppsScript;
   window.updateScriptSyncUI = updateScriptSyncUI;
   window.openScriptSyncModal = function () {
