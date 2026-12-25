@@ -50,9 +50,9 @@
     DIURNO_F: { label: 'Fem.', title: 'Diurno — Femininos' },
     CHEFIA_CH: { label: 'Chefe', title: 'Chefia — Chefe' },
     CHEFIA_ADJ: { label: 'Adjunto', title: 'Chefia — Adjunto' },
-    FOLGAS: { label: 'O / DC / GF / GT', title: 'Folgas (O, O +SE, DC, GF, GT)' },
+    FOLGAS: { label: 'O / AS / DC / GF / GT', title: 'Folgas (O, O +SE, AS, DC, GF, GT)' },
     FERIAS: { label: 'F', title: 'Férias (F)' },
-    AUSENCIAS: { label: 'A/Out.', title: 'Ausências (A, AS, PAT)' }
+    AUSENCIAS: { label: 'A', title: 'Ausências (A)' }
   };
 
   const FILTER_LABELS = {
@@ -492,11 +492,12 @@
         const effective = items.filter((it) => it && !it.isCededNormalCard);
         const codes = effective.map((it) => String(it.code || '').trim().toUpperCase());
         const hasWork = codes.some((c) => c === 'T0' || c === 'T1' || c === 'T2' || c === 'T3' || c === 'DIURNO' || c === 'DIA');
-        const folgaSpecialCodes = Array.from(new Set(codes.filter((c) => ['DC', 'GF', 'GT'].includes(c))));
+        const folgaSpecialCodes = Array.from(new Set(codes.filter((c) => ['AS', 'DC', 'GF', 'GT'].includes(c))));
         const hasPlainFolga = !hasWork && codes.some((c) => c === 'O' || c === 'O +SE' || c === 'FOLGA');
         const hasFolga = hasPlainFolga || folgaSpecialCodes.length > 0;
         const hasFerias = codes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS');
-        const hasAusencia = codes.some((c) => ['A', 'AUSÊNCIA', 'AUSENCIA', 'AS', 'PAT'].includes(c));
+        const hasAusencia = codes.some((c) => ['A', 'AUSÊNCIA', 'AUSENCIA'].includes(c));
+        const hasPat = codes.includes('PAT');
         const hasSwap = items.some((it) => it.swapped || it.swapFolga || it.isNormalSwap || it.isCededNormalCard);
         const isPend = items.some((it) => it.pending);
         const noteMeta = getEscaladorNotesSummaryForCell(elId, dISO);
@@ -528,10 +529,12 @@
         if (hasWork && roleBucket === 'chefe_ala') {
           dayBucket.CHEFE_ALA.push(entry);
         }
-        if (codes.some((c) => c === 'DIURNO' || c === 'DIA') && !isChefiaCategory(el)) {
-          dayBucket.DIURNO_ALL.push(entry);
-          if (genderBucket === 'M') dayBucket.DIURNO_M.push(entry);
-          if (genderBucket === 'F') dayBucket.DIURNO_F.push(entry);
+        const isRegularDiurno = codes.some((c) => c === 'DIURNO' || c === 'DIA');
+        if ((isRegularDiurno || hasPat) && !isChefiaCategory(el)) {
+          const diurnoEntry = hasPat ? { ...entry, diurnoTag: 'PAT' } : entry;
+          dayBucket.DIURNO_ALL.push(diurnoEntry);
+          if (genderBucket === 'M') dayBucket.DIURNO_M.push(diurnoEntry);
+          if (genderBucket === 'F') dayBucket.DIURNO_F.push(diurnoEntry);
         }
         if (hasWork && roleBucket === 'chefe') dayBucket.CHEFIA_CH.push(entry);
         if (hasWork && roleBucket === 'adjunto') dayBucket.CHEFIA_ADJ.push(entry);
@@ -985,7 +988,9 @@
                 : '—');
           const shortLbl = (colKey === 'FOLGAS' && x.folgaTag)
             ? `${baseShortLbl} - ${x.folgaTag}`
-            : baseShortLbl;
+            : ((colKey === 'DIURNO_ALL' || colKey === 'DIURNO_M' || colKey === 'DIURNO_F') && x.diurnoTag)
+              ? `${baseShortLbl} - ${x.diurnoTag}`
+              : baseShortLbl;
           return `
             <button type="button" data-el-id="${x.el.id}" data-date="${dISO}"
               class="pc-borrao-chip w-full text-left px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center justify-between gap-1 truncate transition
