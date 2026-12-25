@@ -994,7 +994,7 @@
       }).join('');
 
       return `
-        <tr data-row-date="${dISO}" class="hover:bg-slate-900/50">
+        <tr data-row-date="${dISO}" class="pc-borrao-day-row hover:bg-slate-900/50">
           <td data-focus-date="${dISO}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}Clique para posicionar na 1.ª linha">
             <div class="text-[11px] font-black leading-tight">${dNum} • ${WEEKDAY_SHORT[wdIdx]}</div>
             ${holiday ? `<div class="text-[8.5px] font-bold truncate max-w-[96px] opacity-90">${escapeHtml(holiday)}</div>` : ''}

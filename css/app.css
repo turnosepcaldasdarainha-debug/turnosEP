@@ -356,20 +356,14 @@
     }
 
 
-/* ==================== MODO PC ESCALADOR (v9.14.10) ==================== */
-.pc-matrix-table thead th {
+/* ==================== MODO PC ESCALADOR (v9.15.2) ==================== */
+.pc-matrix-table thead {
   position: sticky;
   top: 0;
-  z-index: 15;
-}
-.pc-matrix-table thead tr.pc-borrao-head-row1 th {
-  top: 0;
-  height: 28px;
   z-index: 20;
 }
-.pc-matrix-table thead tr.pc-borrao-head-row2 th {
-  top: 28px;
-  z-index: 18;
+.pc-matrix-table thead tr.pc-borrao-head-row1 th {
+  white-space: nowrap;
 }
 .pc-matrix-table .pc-sticky-col {
   position: sticky;
@@ -378,11 +372,12 @@
 }
 .pc-matrix-table thead .pc-sticky-corner {
   position: sticky;
-  top: 0;
   left: 0;
-  z-index: 25;
+  z-index: 30;
 }
-
 .pc-matrix-table .pc-borrao-group-start {
-  border-left: 3px solid #94a3b8 !important;
+  border-left: 2px solid #94a3b8 !important;
+}
+.pc-matrix-table tbody tr.pc-borrao-day-row td {
+  border-bottom: 1px solid #94a3b8 !important;
 }
