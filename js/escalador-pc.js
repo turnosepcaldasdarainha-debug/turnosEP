@@ -12,7 +12,6 @@
   let pcYear = new Date().getFullYear();
   let pcMonth = new Date().getMonth();
   let pcFocusDate = null;
-  let pcPinnedDate = null;
   let pcInitializedForSession = false;
   let pcActiveFilter = 'all';
   let pcSearchQuery = '';
@@ -771,7 +770,6 @@
     document.getElementById('btnTogglePcMobileLayout')?.addEventListener('click', () => {
       savePcPref(activePc ? 'mobile' : 'pc');
       pcFocusDate = null;
-      pcPinnedDate = null;
       if (typeof renderActiveView === 'function') renderActiveView();
     });
   }
@@ -792,6 +790,30 @@
     return '\uFEFF' + rows.join('\r\n');
   }
 
+  function scrollBorrãoRowToTop(dateISO, behavior = 'auto') {
+    if (!dateISO) return;
+    const applyScroll = () => {
+      const wrap = document.getElementById('pcMatrixScrollWrap');
+      if (!wrap) return;
+      const thead = wrap.querySelector('thead');
+      const row = wrap.querySelector(`tbody tr[data-row-date="${dateISO}"]`);
+      if (!row) return;
+      const headerHeight = thead ? thead.getBoundingClientRect().height : 0;
+      const wrapRect = wrap.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+      const targetTop = Math.max(0, wrap.scrollTop + (rowRect.top - wrapRect.top) - headerHeight);
+      if (behavior === 'smooth' && typeof wrap.scrollTo === 'function') {
+        wrap.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } else {
+        wrap.scrollTop = targetTop;
+      }
+    };
+    requestAnimationFrame(() => {
+      applyScroll();
+      setTimeout(applyScroll, 40);
+    });
+  }
+
   function renderBorrãoMatrixHTML(metrics, focusDateISO, todayISO, q) {
     const MAX_ROWS_PER_CELL = 4;
 
@@ -809,9 +831,7 @@
       return pool;
     };
 
-    const orderedDates = (pcPinnedDate && metrics.monthDates.includes(pcPinnedDate))
-      ? [pcPinnedDate, ...metrics.monthDates.filter((d) => d !== pcPinnedDate)]
-      : metrics.monthDates;
+    const orderedDates = metrics.monthDates;
 
     const poolsByDateAndCol = new Map();
     const colChunkCounts = new Map();
@@ -866,17 +886,13 @@
       const holiday = typeof getHolidayName === 'function' ? getHolidayName(dISO) : null;
       const isToday = dISO === todayISO;
       const isFocus = dISO === focusDateISO;
-      const isPinned = dISO === pcPinnedDate;
-
-      const dayCls = isPinned
-        ? 'bg-amber-400 text-slate-950 ring-2 ring-inset ring-white'
-        : (isFocus
-          ? 'bg-sky-500 text-slate-950 ring-2 ring-inset ring-white'
-          : (isToday
-            ? 'bg-sky-900/90 text-sky-100'
-            : (holiday
-              ? 'bg-rose-950/90 text-rose-200'
-              : (isWeekend ? 'bg-slate-800 text-amber-300' : 'bg-slate-900 text-slate-100'))));
+      const dayCls = isFocus
+        ? 'bg-sky-500 text-slate-950 ring-2 ring-inset ring-white'
+        : (isToday
+          ? 'bg-sky-900/90 text-sky-100'
+          : (holiday
+            ? 'bg-rose-950/90 text-rose-200'
+            : (isWeekend ? 'bg-slate-800 text-amber-300' : 'bg-slate-900 text-slate-100')));
 
       const tds = expandedCols.map(({ groupKey, colKey, chunkIdx }) => {
         const pool = poolsByDateAndCol.get(`${dISO}::${groupKey}::${colKey}`) || [];
@@ -906,15 +922,15 @@
         }).join('');
 
         return `
-          <td class="border border-slate-800/90 p-1 align-top ${isPinned ? 'bg-amber-950/20' : (isFocus ? 'bg-sky-950/25' : '')}">
+          <td class="border border-slate-800/90 p-1 align-top ${isFocus ? 'bg-sky-950/25' : ''}">
             <div class="flex flex-col gap-0.5 min-h-[24px]">${chips || '<span class="text-[9px] text-slate-700 text-center">—</span>'}</div>
           </td>`;
       }).join('');
 
       return `
-        <tr class="hover:bg-slate-900/50">
-          <td data-focus-date="${dISO}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}Clique para fixar na 1.ª linha">
-            <div class="text-[11px] font-black leading-tight">${isPinned ? '📌 ' : ''}${dNum} • ${WEEKDAY_SHORT[wdIdx]}</div>
+        <tr data-row-date="${dISO}" class="hover:bg-slate-900/50">
+          <td data-focus-date="${dISO}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}Clique para posicionar na 1.ª linha">
+            <div class="text-[11px] font-black leading-tight">${dNum} • ${WEEKDAY_SHORT[wdIdx]}</div>
             ${holiday ? `<div class="text-[8.5px] font-bold truncate max-w-[96px] opacity-90">${escapeHtml(holiday)}</div>` : ''}
           </td>
           ${tds}
@@ -933,6 +949,7 @@
           </thead>
           <tbody>${bodyRows}</tbody>
         </table>
+        <div class="h-[52vh] pointer-events-none" aria-hidden="true"></div>
       </div>`;
   }
 
@@ -1018,14 +1035,15 @@
       pcMonth = dtSeed.getMonth();
     }
 
-    if (!pcInitializedForSession && typeof isLevel1a === 'function' && isLevel1a()) {
+    if (!pcInitializedForSession) {
       const todayISO = formatDateISO(new Date());
       const dtToday = parseDateISO(todayISO);
       pcYear = dtToday.getFullYear();
       pcMonth = dtToday.getMonth();
       pcFocusDate = todayISO;
-      pcPinnedDate = todayISO;
-      pcStyleMode = 'borrao';
+      if (typeof isLevel1a === 'function' && isLevel1a()) {
+        pcStyleMode = 'borrao';
+      }
       pcInitializedForSession = true;
     }
 
@@ -1140,7 +1158,6 @@
           <div class="flex flex-wrap items-center gap-2">
             <span>Filtro ativo: <strong class="text-sky-300">${soloElObj ? `Apenas: ${escapeHtml(formatElementShortLabel(soloElObj))}` : (FILTER_LABELS[pcActiveFilter] || pcActiveFilter)}</strong></span>
             ${soloElObj ? `<button type="button" id="btnPcClearSoloEl" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold">✕ Mostrar todos</button>` : ''}
-            ${pcPinnedDate ? `<button type="button" id="btnPcClearPinnedDate" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold hover:bg-amber-500/30 transition">↩️ Ordem 01..${metrics.monthDates.length}</button>` : ''}
             ${!isBorrão ? `
               <label class="inline-flex items-center gap-1.5 text-[10.5px] text-slate-300">
                 <span>Ordenar:</span>
@@ -1200,7 +1217,6 @@
       const d = new Date(pcYear, pcMonth + delta, 1);
       pcYear = d.getFullYear();
       pcMonth = d.getMonth();
-      pcPinnedDate = null;
       pcFocusDate = `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
       if (appState) { appState.focusedDate = pcFocusDate; if (typeof saveState === 'function') saveState(false, true); }
       renderEscaladorPcDashboard();
@@ -1231,21 +1247,12 @@
       renderEscaladorPcDashboard();
     }));
     document.getElementById('btnPcClearSoloEl')?.addEventListener('click', () => { pcSoloElementId = null; renderEscaladorPcDashboard(); });
-    document.getElementById('btnPcClearPinnedDate')?.addEventListener('click', () => {
-      pcPinnedDate = null;
-      renderEscaladorPcDashboard();
-    });
 
     container.querySelectorAll('.pc-day-th').forEach((th) => th.addEventListener('click', () => {
       const picked = th.dataset.focusDate;
       pcFocusDate = picked;
-      pcPinnedDate = (pcPinnedDate === picked) ? null : picked;
       if (appState && pcFocusDate) { appState.focusedDate = pcFocusDate; if (typeof saveState === 'function') saveState(false, true); }
       renderEscaladorPcDashboard();
-      requestAnimationFrame(() => {
-        const matrixWrap = document.getElementById('pcMatrixScrollWrap');
-        if (matrixWrap) matrixWrap.scrollTop = 0;
-      });
     }));
 
     container.querySelectorAll('.pc-borrao-chip').forEach((chip) => {
@@ -1283,6 +1290,9 @@
       const outer = document.getElementById('calendarScrollContainer');
       if (outer) outer.scrollTop = 0;
     });
+    if (isBorrão && pcFocusDate) {
+      scrollBorrãoRowToTop(pcFocusDate, 'auto');
+    }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -1330,13 +1340,11 @@
     pcYear = dt.getFullYear();
     pcMonth = dt.getMonth();
     pcFocusDate = todayISO;
-    pcPinnedDate = todayISO;
     if (typeof appState === 'object' && appState) appState.focusedDate = todayISO;
-    if (isEscaladorPcActive()) renderEscaladorPcDashboard();
-    requestAnimationFrame(() => {
-      const matrixWrap = document.getElementById('pcMatrixScrollWrap');
-      if (matrixWrap) matrixWrap.scrollTop = 0;
-    });
+    if (isEscaladorPcActive()) {
+      renderEscaladorPcDashboard();
+      scrollBorrãoRowToTop(todayISO, 'auto');
+    }
   };
   window.getEscaladorPcFocusDate = function () {
     return pcFocusDate || `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
