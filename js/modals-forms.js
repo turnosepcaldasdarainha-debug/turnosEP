@@ -729,7 +729,11 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const code = btn.dataset.code;
  const isEscaladorForceOverride = Boolean(
  typeof isAdmin === 'function' && isAdmin() &&
- typeof isEscaladorPcActive === 'function' && isEscaladorPcActive()
+ (
+ (typeof isLevel1a === 'function' && isLevel1a()) ||
+ (typeof isSuperAdmin === 'function' && isSuperAdmin()) ||
+ (typeof isEscaladorPcActive === 'function' && isEscaladorPcActive())
+ )
  );
  const markEscaladorOverride = (list) => {
  if (!isEscaladorForceOverride || !Array.isArray(list)) return list;
@@ -994,7 +998,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const workCandidateCodes = candidateBase
  .map((it) => String(it.code || '').trim().toUpperCase())
  .filter((c) => WORK_SHIFT_CODES.includes(c));
- if (!isOffOrAbsence && wouldCauseThreeConsecutiveShifts(elId, dateISO, workCandidateCodes)) {
+ if (!isEscaladorForceOverride && !isOffOrAbsence && wouldCauseThreeConsecutiveShifts(elId, dateISO, workCandidateCodes)) {
  showToast('Não é permitido fazer 3 turnos seguidos nem combinação incompatível.');
  return;
  }
@@ -1031,7 +1035,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  .map((it) => String(it.code || '').trim().toUpperCase())
  .filter((c) => WORK_SHIFT_CODES.includes(c));
 
- if (!isOffOrAbsence && wouldCauseThreeConsecutiveShifts(elId, dateISO, workCandidateCodes)) {
+ if (!isEscaladorForceOverride && !isOffOrAbsence && wouldCauseThreeConsecutiveShifts(elId, dateISO, workCandidateCodes)) {
  showToast('Não é permitido fazer 3 turnos seguidos nem combinação incompatível.');
  return;
  }
@@ -6022,9 +6026,8 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  document.addEventListener('DOMContentLoaded', () => {
  try {
  const sortedOnStartup = getHeaderOrderedElements();
- if (sortedOnStartup.length > 0) {
+ if (sortedOnStartup.length > 0 && !appState.selectedElement) {
  appState.selectedElement = Number(sortedOnStartup[0].id);
- appState.displayMode = 'individual';
  }
  if (!['month', 'week', 'day'].includes(appState.viewMode)) {
  appState.viewMode = 'month';
@@ -6885,6 +6888,9 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  appState.displayMode = 'all';
  if (typeof window.enableEscaladorPcOnStartup === 'function') {
  window.enableEscaladorPcOnStartup();
+ }
+ if (typeof window.focusEscaladorPcToday === 'function') {
+ window.focusEscaladorPcToday();
  }
  } else if (!isAdmin() || !appState.selectedElement || !getElementById(appState.selectedElement)) {
  appState.selectedElement = Number(loginEl.id);

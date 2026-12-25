@@ -12,6 +12,8 @@
   let pcYear = new Date().getFullYear();
   let pcMonth = new Date().getMonth();
   let pcFocusDate = null;
+  let pcPinnedDate = null;
+  let pcInitializedForSession = false;
   let pcActiveFilter = 'all';
   let pcSearchQuery = '';
   let pcShowStats = false;
@@ -152,6 +154,8 @@
 
   function enableEscaladorPcOnStartup() {
     savePcPref('pc');
+    savePcStyle('borrao');
+    pcStyleMode = 'borrao';
     if (typeof appState === 'object' && appState) appState.displayMode = 'all';
   }
 
@@ -767,6 +771,7 @@
     document.getElementById('btnTogglePcMobileLayout')?.addEventListener('click', () => {
       savePcPref(activePc ? 'mobile' : 'pc');
       pcFocusDate = null;
+      pcPinnedDate = null;
       if (typeof renderActiveView === 'function') renderActiveView();
     });
   }
@@ -788,19 +793,72 @@
   }
 
   function renderBorrãoMatrixHTML(metrics, focusDateISO, todayISO, q) {
-    const allCols = BORRAO_GROUPS.flatMap((g) => g.cols.map((c) => ({ groupKey: g.key, colKey: c })));
+    const MAX_ROWS_PER_CELL = 4;
 
-    const groupThs = BORRAO_GROUPS.map((g) => `
-      <th colspan="${g.cols.length}" class="border border-slate-700 bg-slate-900 px-2 py-1.5 text-center text-[10.5px] font-extrabold uppercase tracking-wide ${g.accent}">
-        ${escapeHtml(g.label)}
-      </th>`).join('');
+    const filterPool = (rawPool, groupKey) => {
+      let pool = Array.isArray(rawPool) ? rawPool : [];
+      if (groupKey === 'grad') pool = pool.filter((x) => getElementRoleBucket(x.el) === 'graduado');
+      if (groupKey === 'elem') pool = pool.filter((x) => ['elemento', 'chefe', 'adjunto'].includes(getElementRoleBucket(x.el)));
+      if (pcSoloElementId !== null) pool = pool.filter((x) => Number(x.el.id) === Number(pcSoloElementId));
+      if (pcActiveFilter !== 'all' && metrics.sets[pcActiveFilter]) {
+        pool = pool.filter((x) => metrics.sets[pcActiveFilter].has(Number(x.el.id)));
+      }
+      if (q) {
+        pool = pool.filter((x) => normText(`${x.el.scaleNum || ''} ${x.el.name || ''} ${x.el.usualName || ''} ${getSectorName(x.el)}`).includes(q));
+      }
+      return pool;
+    };
 
-    const colThs = allCols.map(({ colKey }) => {
-      const meta = BORRAO_COL_META[colKey] || { label: colKey, title: colKey };
-      return `<th title="${escapeHtml(meta.title)}" class="border border-slate-700/90 bg-slate-950 px-1.5 py-1 text-center text-[10px] font-extrabold text-slate-200 min-w-[96px]">${escapeHtml(meta.label)}</th>`;
+    const orderedDates = (pcPinnedDate && metrics.monthDates.includes(pcPinnedDate))
+      ? [pcPinnedDate, ...metrics.monthDates.filter((d) => d !== pcPinnedDate)]
+      : metrics.monthDates;
+
+    const poolsByDateAndCol = new Map();
+    const colChunkCounts = new Map();
+
+    BORRAO_GROUPS.forEach((g) => {
+      g.cols.forEach((colKey) => {
+        const key = `${g.key}::${colKey}`;
+        let maxChunks = 1;
+        orderedDates.forEach((dISO) => {
+          const dayData = metrics.borraoByDate.get(dISO) || {};
+          const filtered = filterPool(dayData[colKey], g.key);
+          poolsByDateAndCol.set(`${dISO}::${key}`, filtered);
+          const chunks = Math.max(1, Math.ceil(filtered.length / MAX_ROWS_PER_CELL));
+          if (chunks > maxChunks) maxChunks = chunks;
+        });
+        colChunkCounts.set(key, maxChunks);
+      });
+    });
+
+    const expandedCols = [];
+    const groupThs = BORRAO_GROUPS.map((g) => {
+      let groupSpan = 0;
+      g.cols.forEach((colKey) => {
+        const key = `${g.key}::${colKey}`;
+        const chunks = colChunkCounts.get(key) || 1;
+        groupSpan += chunks;
+        for (let c = 0; c < chunks; c++) {
+          expandedCols.push({ groupKey: g.key, colKey, chunkIdx: c, chunksTotal: chunks });
+        }
+      });
+      return `
+        <th colspan="${groupSpan}" class="border border-slate-700 bg-slate-900 px-2 py-1.5 text-center text-[10.5px] font-extrabold uppercase tracking-wide ${g.accent}">
+          ${escapeHtml(g.label)}
+        </th>`;
     }).join('');
 
-    const bodyRows = metrics.monthDates.map((dISO) => {
+    const colThs = expandedCols.map(({ colKey, chunkIdx, chunksTotal }) => {
+      const meta = BORRAO_COL_META[colKey] || { label: colKey, title: colKey };
+      const suffix = chunksTotal > 1 ? ` +${chunkIdx + 1}` : '';
+      return `
+        <th title="${escapeHtml(`${meta.title}${suffix}`)}"
+          class="border border-slate-700/90 bg-slate-950 px-1.5 py-1 text-center text-[10px] font-extrabold text-slate-200 min-w-[96px]">
+          ${escapeHtml(`${meta.label}${suffix}`)}
+        </th>`;
+    }).join('');
+
+    const bodyRows = orderedDates.map((dISO) => {
       const dt = parseDateISO(dISO);
       const wdIdx = (dt.getDay() + 6) % 7;
       const dNum = dISO.slice(8, 10);
@@ -808,30 +866,23 @@
       const holiday = typeof getHolidayName === 'function' ? getHolidayName(dISO) : null;
       const isToday = dISO === todayISO;
       const isFocus = dISO === focusDateISO;
-      const dayData = metrics.borraoByDate.get(dISO) || {};
+      const isPinned = dISO === pcPinnedDate;
 
-      const dayCls = isFocus
-        ? 'bg-sky-500 text-slate-950 ring-2 ring-inset ring-white'
-        : (isToday
-          ? 'bg-sky-900/90 text-sky-100'
-          : (holiday
-            ? 'bg-rose-950/90 text-rose-200'
-            : (isWeekend ? 'bg-slate-800 text-amber-300' : 'bg-slate-900 text-slate-100')));
+      const dayCls = isPinned
+        ? 'bg-amber-400 text-slate-950 ring-2 ring-inset ring-white'
+        : (isFocus
+          ? 'bg-sky-500 text-slate-950 ring-2 ring-inset ring-white'
+          : (isToday
+            ? 'bg-sky-900/90 text-sky-100'
+            : (holiday
+              ? 'bg-rose-950/90 text-rose-200'
+              : (isWeekend ? 'bg-slate-800 text-amber-300' : 'bg-slate-900 text-slate-100'))));
 
-      const tds = allCols.map(({ groupKey, colKey }) => {
-        let pool = dayData[colKey] || [];
-        if (groupKey === 'grad') pool = pool.filter((x) => getElementRoleBucket(x.el) === 'graduado');
-        if (groupKey === 'elem') pool = pool.filter((x) => ['elemento', 'chefe', 'adjunto'].includes(getElementRoleBucket(x.el)));
+      const tds = expandedCols.map(({ groupKey, colKey, chunkIdx }) => {
+        const pool = poolsByDateAndCol.get(`${dISO}::${groupKey}::${colKey}`) || [];
+        const slice = pool.slice(chunkIdx * MAX_ROWS_PER_CELL, (chunkIdx + 1) * MAX_ROWS_PER_CELL);
 
-        if (pcSoloElementId !== null) pool = pool.filter((x) => Number(x.el.id) === Number(pcSoloElementId));
-        if (pcActiveFilter !== 'all' && metrics.sets[pcActiveFilter]) {
-          pool = pool.filter((x) => metrics.sets[pcActiveFilter].has(Number(x.el.id)));
-        }
-        if (q) {
-          pool = pool.filter((x) => normText(`${x.el.scaleNum || ''} ${x.el.name || ''} ${x.el.usualName || ''} ${getSectorName(x.el)}`).includes(q));
-        }
-
-        const chips = pool.map((x) => {
+        const chips = slice.map((x) => {
           const isSelected = Boolean(appState && Number(appState.selectedElement) === Number(x.el.id));
           const noteGlyph = x.noteMeta.hasEscalaDiaria ? '📋' : (x.noteMeta.hasRelatorioGraduado ? '📑' : (x.noteMeta.hasAny ? '📌' : ''));
           const swapGlyph = x.isPend ? '⏳' : (x.hasSwap ? '↻' : '');
@@ -855,15 +906,15 @@
         }).join('');
 
         return `
-          <td class="border border-slate-800/90 p-1 align-top ${isFocus ? 'bg-sky-950/25' : ''}">
+          <td class="border border-slate-800/90 p-1 align-top ${isPinned ? 'bg-amber-950/20' : (isFocus ? 'bg-sky-950/25' : '')}">
             <div class="flex flex-col gap-0.5 min-h-[24px]">${chips || '<span class="text-[9px] text-slate-700 text-center">—</span>'}</div>
           </td>`;
       }).join('');
 
       return `
         <tr class="hover:bg-slate-900/50">
-          <td data-focus-date="${dISO}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}Clique para focar o dia">
-            <div class="text-[11px] font-black leading-tight">${dNum} • ${WEEKDAY_SHORT[wdIdx]}</div>
+          <td data-focus-date="${dISO}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}Clique para fixar na 1.ª linha">
+            <div class="text-[11px] font-black leading-tight">${isPinned ? '📌 ' : ''}${dNum} • ${WEEKDAY_SHORT[wdIdx]}</div>
             ${holiday ? `<div class="text-[8.5px] font-bold truncate max-w-[96px] opacity-90">${escapeHtml(holiday)}</div>` : ''}
           </td>
           ${tds}
@@ -965,6 +1016,17 @@
       const dtSeed = parseDateISO(seed);
       pcYear = dtSeed.getFullYear();
       pcMonth = dtSeed.getMonth();
+    }
+
+    if (!pcInitializedForSession && typeof isLevel1a === 'function' && isLevel1a()) {
+      const todayISO = formatDateISO(new Date());
+      const dtToday = parseDateISO(todayISO);
+      pcYear = dtToday.getFullYear();
+      pcMonth = dtToday.getMonth();
+      pcFocusDate = todayISO;
+      pcPinnedDate = todayISO;
+      pcStyleMode = 'borrao';
+      pcInitializedForSession = true;
     }
 
     const monthDates = getMonthDates(pcYear, pcMonth);
@@ -1078,6 +1140,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <span>Filtro ativo: <strong class="text-sky-300">${soloElObj ? `Apenas: ${escapeHtml(formatElementShortLabel(soloElObj))}` : (FILTER_LABELS[pcActiveFilter] || pcActiveFilter)}</strong></span>
             ${soloElObj ? `<button type="button" id="btnPcClearSoloEl" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold">✕ Mostrar todos</button>` : ''}
+            ${pcPinnedDate ? `<button type="button" id="btnPcClearPinnedDate" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold hover:bg-amber-500/30 transition">↩️ Ordem 01..${metrics.monthDates.length}</button>` : ''}
             ${!isBorrão ? `
               <label class="inline-flex items-center gap-1.5 text-[10.5px] text-slate-300">
                 <span>Ordenar:</span>
@@ -1137,6 +1200,7 @@
       const d = new Date(pcYear, pcMonth + delta, 1);
       pcYear = d.getFullYear();
       pcMonth = d.getMonth();
+      pcPinnedDate = null;
       pcFocusDate = `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
       if (appState) { appState.focusedDate = pcFocusDate; if (typeof saveState === 'function') saveState(false, true); }
       renderEscaladorPcDashboard();
@@ -1167,11 +1231,21 @@
       renderEscaladorPcDashboard();
     }));
     document.getElementById('btnPcClearSoloEl')?.addEventListener('click', () => { pcSoloElementId = null; renderEscaladorPcDashboard(); });
+    document.getElementById('btnPcClearPinnedDate')?.addEventListener('click', () => {
+      pcPinnedDate = null;
+      renderEscaladorPcDashboard();
+    });
 
     container.querySelectorAll('.pc-day-th').forEach((th) => th.addEventListener('click', () => {
-      pcFocusDate = th.dataset.focusDate;
+      const picked = th.dataset.focusDate;
+      pcFocusDate = picked;
+      pcPinnedDate = (pcPinnedDate === picked) ? null : picked;
       if (appState && pcFocusDate) { appState.focusedDate = pcFocusDate; if (typeof saveState === 'function') saveState(false, true); }
       renderEscaladorPcDashboard();
+      requestAnimationFrame(() => {
+        const matrixWrap = document.getElementById('pcMatrixScrollWrap');
+        if (matrixWrap) matrixWrap.scrollTop = 0;
+      });
     }));
 
     container.querySelectorAll('.pc-borrao-chip').forEach((chip) => {
@@ -1256,8 +1330,13 @@
     pcYear = dt.getFullYear();
     pcMonth = dt.getMonth();
     pcFocusDate = todayISO;
+    pcPinnedDate = todayISO;
     if (typeof appState === 'object' && appState) appState.focusedDate = todayISO;
     if (isEscaladorPcActive()) renderEscaladorPcDashboard();
+    requestAnimationFrame(() => {
+      const matrixWrap = document.getElementById('pcMatrixScrollWrap');
+      if (matrixWrap) matrixWrap.scrollTop = 0;
+    });
   };
   window.getEscaladorPcFocusDate = function () {
     return pcFocusDate || `${pcYear}-${String(pcMonth + 1).padStart(2, '0')}-01`;
