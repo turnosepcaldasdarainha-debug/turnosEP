@@ -1,4 +1,4 @@
-/* Turnos EP — v9.15.0 — Modo Todos (PC Escalador)
+/* Turnos EP — v9.15.1 — Modo Todos (PC Escalador)
    Layout principal inspirado em "Borrão escala" (dias 1..30/31 à esquerda,
    colunas agrupadas na horizontal) + alternância para Layout Clássico. */
 (function () {
@@ -31,7 +31,6 @@
     { key: 'grad', label: 'Graduados', cols: ['T0', 'T1', 'T2', 'T3'], accent: 'text-indigo-300 border-indigo-500/40' },
     { key: 'elem', label: 'Elementos', cols: ['T0', 'T1', 'T2', 'T3'], accent: 'text-cyan-300 border-cyan-500/40' },
     { key: 'chefe_ala', label: 'Chefe de Ala', cols: ['CHEFE_ALA'], accent: 'text-violet-300 border-violet-500/40' },
-    { key: 'diurno_all', label: 'Diurnos (Todos)', cols: ['DIURNO_ALL'], accent: 'text-sky-300 border-sky-500/40' },
     { key: 'diurno_sex', label: 'Diurno', cols: ['DIURNO_M', 'DIURNO_F'], accent: 'text-teal-300 border-teal-500/40' },
     { key: 'chefia', label: 'Chefia', cols: ['CHEFIA_CH', 'CHEFIA_ADJ'], accent: 'text-amber-300 border-amber-500/40' },
     { key: 'folgas', label: 'Folgas', cols: ['FOLGAS'], accent: 'text-emerald-300 border-emerald-500/40' },
@@ -45,7 +44,6 @@
     T2: { label: 'T2', title: 'Turno 2 (08-19)' },
     T3: { label: 'T3', title: 'Turno 3 (16-00)' },
     CHEFE_ALA: { label: 'Ch. Ala', title: 'Chefe de Ala' },
-    DIURNO_ALL: { label: 'Todos', title: 'Diurnos (Todos)' },
     DIURNO_M: { label: 'Masc.', title: 'Diurno — Masculinos' },
     DIURNO_F: { label: 'Fem.', title: 'Diurno — Femininos' },
     CHEFIA_CH: { label: 'Chefe', title: 'Chefia — Chefe' },
@@ -54,6 +52,16 @@
     FERIAS: { label: 'F', title: 'Férias (F)' },
     AUSENCIAS: { label: 'A', title: 'Ausências (A)' }
   };
+
+  // Cores muito suaves (ao de leve) para distinguir trios de Graduados em Trocas Certas
+  const GRAD_CERTAS_PALETTE = [
+    { bg: 'rgba(99, 102, 241, 0.18)', border: 'rgba(129, 140, 248, 0.45)' },
+    { bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(52, 211, 153, 0.42)' },
+    { bg: 'rgba(245, 158, 11, 0.16)', border: 'rgba(251, 191, 36, 0.42)' },
+    { bg: 'rgba(217, 70, 239, 0.16)', border: 'rgba(232, 121, 249, 0.42)' },
+    { bg: 'rgba(6, 182, 212, 0.16)', border: 'rgba(34, 211, 238, 0.42)' },
+    { bg: 'rgba(244, 63, 94, 0.16)', border: 'rgba(251, 113, 133, 0.42)' }
+  ];
 
   const FILTER_LABELS = {
     all: 'Todos os elementos',
@@ -415,6 +423,9 @@
 
     const normalSwapDatesByEl = new Map();
     const certasTypeByEl = new Map();
+    const gradCertasColorByDateAndEl = new Map();
+    const gradTrioColorIndex = new Map();
+    const elementsByIdMap = new Map(elements.map((el) => [Number(el.id), el]));
 
     swapRules.forEach((rule) => {
       if (!rule || rule.status === 'rejected') return;
@@ -426,12 +437,31 @@
       }
       if (rule.category === 'certas' && rule.startDate && rule.endDate && rule.endDate >= monthStart && rule.startDate <= monthEnd) {
         const tag = rule.subType === '1_2' ? '1/2' : '2/4';
-        [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => n > 0).forEach((id) => {
+        const trioIds = [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => n > 0);
+        trioIds.forEach((id) => {
           if (rule.subType === '1_2') sets.certas_12.add(id);
           else sets.certas_24.add(id);
           if (!certasTypeByEl.has(id)) certasTypeByEl.set(id, new Set());
           certasTypeByEl.get(id).add(tag);
         });
+        const gradIdsInTrio = trioIds.filter((id) => {
+          const elObj = elementsByIdMap.get(id);
+          return elObj && getElementRoleBucket(elObj) === 'graduado';
+        });
+        if (gradIdsInTrio.length > 0) {
+          const trioKey = [...trioIds].sort((a, b) => a - b).join('-');
+          if (!gradTrioColorIndex.has(trioKey)) {
+            gradTrioColorIndex.set(trioKey, gradTrioColorIndex.size % GRAD_CERTAS_PALETTE.length);
+          }
+          const colorIdx = gradTrioColorIndex.get(trioKey);
+          monthDates.forEach((dISO) => {
+            if (dISO >= rule.startDate && dISO <= rule.endDate) {
+              gradIdsInTrio.forEach((gid) => {
+                gradCertasColorByDateAndEl.set(`${dISO}|${gid}`, colorIdx);
+              });
+            }
+          });
+        }
       } else if (rule.category === 'normal') {
         const sIn = Boolean(rule.startDate && rule.startDate >= monthStart && rule.startDate <= monthEnd);
         const eIn = Boolean(rule.endDate && rule.endDate >= monthStart && rule.endDate <= monthEnd);
@@ -458,7 +488,7 @@
       borraoByDate.set(dISO, {
         T0: [], T1: [], T2: [], T3: [],
         CHEFE_ALA: [],
-        DIURNO_ALL: [], DIURNO_M: [], DIURNO_F: [],
+        DIURNO_M: [], DIURNO_F: [],
         CHEFIA_CH: [], CHEFIA_ADJ: [],
         FOLGAS: [], FERIAS: [], AUSENCIAS: []
       });
@@ -532,7 +562,6 @@
         const isRegularDiurno = codes.some((c) => c === 'DIURNO' || c === 'DIA');
         if ((isRegularDiurno || hasPat) && !isChefiaCategory(el)) {
           const diurnoEntry = hasPat ? { ...entry, diurnoTag: 'PAT' } : entry;
-          dayBucket.DIURNO_ALL.push(diurnoEntry);
           if (genderBucket === 'M') dayBucket.DIURNO_M.push(diurnoEntry);
           if (genderBucket === 'F') dayBucket.DIURNO_F.push(diurnoEntry);
         }
@@ -584,7 +613,7 @@
       }
     });
 
-    return { elements, monthDates, sets, elStats, sectorTotals, normalSwapDatesByEl, certasTypeByEl, borraoByDate };
+    return { elements, monthDates, sets, elStats, sectorTotals, normalSwapDatesByEl, certasTypeByEl, borraoByDate, gradCertasColorByDateAndEl };
   }
 
   /* ==================== MODAL DE NOTAS DO ESCALADOR ==================== */
@@ -809,6 +838,13 @@
           chipBtn.classList.toggle('hover:bg-slate-700', !isMatch);
           chipBtn.classList.toggle('border', !isMatch);
           chipBtn.classList.toggle('border-slate-700/80', !isMatch);
+          if (isMatch) {
+            chipBtn.style.backgroundColor = '';
+            chipBtn.style.borderColor = '';
+          } else {
+            chipBtn.style.backgroundColor = chipBtn.dataset.gradBg || '';
+            chipBtn.style.borderColor = chipBtn.dataset.gradBorder || '';
+          }
         });
       }
       openEscaladorCellNoteModal(elId, dateISO);
@@ -988,11 +1024,21 @@
                 : '—');
           const shortLbl = (colKey === 'FOLGAS' && x.folgaTag)
             ? `${baseShortLbl} - ${x.folgaTag}`
-            : ((colKey === 'DIURNO_ALL' || colKey === 'DIURNO_M' || colKey === 'DIURNO_F') && x.diurnoTag)
+            : ((colKey === 'DIURNO_M' || colKey === 'DIURNO_F') && x.diurnoTag)
               ? `${baseShortLbl} - ${x.diurnoTag}`
               : baseShortLbl;
+          const gradColorIdx = groupKey === 'grad' && metrics.gradCertasColorByDateAndEl
+            ? metrics.gradCertasColorByDateAndEl.get(`${dISO}|${x.el.id}`)
+            : undefined;
+          const gradPalette = gradColorIdx !== undefined ? GRAD_CERTAS_PALETTE[gradColorIdx] : null;
+          const gradDataAttrs = gradPalette
+            ? `data-grad-bg="${gradPalette.bg}" data-grad-border="${gradPalette.border}"`
+            : '';
+          const gradStyleAttr = (!isSelected && gradPalette)
+            ? `style="background-color:${gradPalette.bg};border-color:${gradPalette.border};"`
+            : '';
           return `
-            <button type="button" data-el-id="${x.el.id}" data-date="${dISO}"
+            <button type="button" data-el-id="${x.el.id}" data-date="${dISO}" ${gradDataAttrs} ${gradStyleAttr}
               class="pc-borrao-chip w-full text-left px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center justify-between gap-1 truncate transition
               ${isSelected ? 'bg-sky-500/30 text-sky-100 ring-1 ring-sky-300' : 'bg-slate-800/95 hover:bg-slate-700 text-slate-100 border border-slate-700/80'}
               ${x.isEscEdited ? 'border-l-2 border-l-amber-400' : ''}"
