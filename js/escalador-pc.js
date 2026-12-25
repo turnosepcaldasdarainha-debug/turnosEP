@@ -30,6 +30,7 @@
   const BORRAO_GROUPS = [
     { key: 'grad', label: 'Graduados', cols: ['T0', 'T1', 'T2', 'T3'], accent: 'text-indigo-300 border-indigo-500/40' },
     { key: 'elem', label: 'Elementos', cols: ['T0', 'T1', 'T2', 'T3'], accent: 'text-cyan-300 border-cyan-500/40' },
+    { key: 'chefe_ala', label: 'Chefe de Ala', cols: ['CHEFE_ALA'], accent: 'text-violet-300 border-violet-500/40' },
     { key: 'diurno_all', label: 'Diurnos (Todos)', cols: ['DIURNO_ALL'], accent: 'text-sky-300 border-sky-500/40' },
     { key: 'diurno_sex', label: 'Diurno', cols: ['DIURNO_M', 'DIURNO_F'], accent: 'text-teal-300 border-teal-500/40' },
     { key: 'chefia', label: 'Chefia', cols: ['CHEFIA_CH', 'CHEFIA_ADJ'], accent: 'text-amber-300 border-amber-500/40' },
@@ -43,6 +44,7 @@
     T1: { label: 'T1', title: 'Turno 1 (08-16)' },
     T2: { label: 'T2', title: 'Turno 2 (08-19)' },
     T3: { label: 'T3', title: 'Turno 3 (16-00)' },
+    CHEFE_ALA: { label: 'Ch. Ala', title: 'Chefe de Ala' },
     DIURNO_ALL: { label: 'Todos', title: 'Diurnos (Todos)' },
     DIURNO_M: { label: 'Masc.', title: 'Diurno — Masculinos' },
     DIURNO_F: { label: 'Fem.', title: 'Diurno — Femininos' },
@@ -330,11 +332,18 @@
     return String((el && (el.sector || el.group || el.category)) || 'Sem sector').trim() || 'Sem sector';
   }
 
+  function isChefiaCategory(el) {
+    const cat = normText(el && el.category ? el.category : '');
+    return cat === 'chefe' || cat === 'chefe principal' || cat === 'comissario';
+  }
+
   function getElementRoleBucket(el) {
-    const role = normText(`${getEscalaEpMainRole(el)} ${el && el.role ? el.role : ''} ${el && el.category ? el.category : ''}`);
-    if (role.includes('adjunto')) return 'adjunto';
-    if (role.includes('chefe') || role.includes('comissario')) return 'chefe';
-    if (role.includes('graduado')) return 'graduado';
+    const mainRole = normText(`${getEscalaEpMainRole(el)} ${el && el.role ? el.role : ''}`);
+    const fullRole = normText(`${mainRole} ${el && el.category ? el.category : ''}`);
+    if (fullRole.includes('chefe de ala') || fullRole.includes('chefe ala')) return 'chefe_ala';
+    if (fullRole.includes('adjunto')) return 'adjunto';
+    if (isChefiaCategory(el) || mainRole.includes('chefe') || fullRole.includes('comissario')) return 'chefe';
+    if (fullRole.includes('graduado')) return 'graduado';
     return 'elemento';
   }
 
@@ -448,6 +457,7 @@
     monthDates.forEach((dISO) => {
       borraoByDate.set(dISO, {
         T0: [], T1: [], T2: [], T3: [],
+        CHEFE_ALA: [],
         DIURNO_ALL: [], DIURNO_M: [], DIURNO_F: [],
         CHEFIA_CH: [], CHEFIA_ADJ: [],
         FOLGAS: [], FERIAS: [], AUSENCIAS: []
@@ -513,7 +523,10 @@
         ['T0', 'T1', 'T2', 'T3'].forEach((tCode) => {
           if (codes.includes(tCode)) dayBucket[tCode].push(entry);
         });
-        if (codes.some((c) => c === 'DIURNO' || c === 'DIA')) {
+        if (hasWork && roleBucket === 'chefe_ala') {
+          dayBucket.CHEFE_ALA.push(entry);
+        }
+        if (codes.some((c) => c === 'DIURNO' || c === 'DIA') && !isChefiaCategory(el)) {
           dayBucket.DIURNO_ALL.push(entry);
           if (genderBucket === 'M') dayBucket.DIURNO_M.push(entry);
           if (genderBucket === 'F') dayBucket.DIURNO_F.push(entry);
@@ -970,11 +983,11 @@
       <div id="pcMatrixScrollWrap" class="bg-slate-950 border border-slate-700 rounded-2xl overflow-auto max-h-[64vh] shadow-xl">
         <table class="pc-matrix-table border-collapse w-full">
           <thead>
-            <tr>
+            <tr class="pc-borrao-head-row1">
               <th rowspan="2" class="pc-sticky-corner border border-slate-700 bg-slate-900 px-2.5 py-2 text-left text-[11px] font-extrabold text-white min-w-[104px]">Dia / Mês</th>
               ${groupThs}
             </tr>
-            <tr>${colThs}</tr>
+            <tr class="pc-borrao-head-row2">${colThs}</tr>
           </thead>
           <tbody>${bodyRows}</tbody>
         </table>

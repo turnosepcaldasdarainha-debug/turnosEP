@@ -362,6 +362,15 @@
   top: 0;
   z-index: 15;
 }
+.pc-matrix-table thead tr.pc-borrao-head-row1 th {
+  top: 0;
+  height: 28px;
+  z-index: 20;
+}
+.pc-matrix-table thead tr.pc-borrao-head-row2 th {
+  top: 28px;
+  z-index: 18;
+}
 .pc-matrix-table .pc-sticky-col {
   position: sticky;
   left: 0;
