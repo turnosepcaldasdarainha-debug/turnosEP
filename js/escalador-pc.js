@@ -1,4 +1,4 @@
-/* Turnos EP — v9.15.1 — Modo Todos (PC Escalador)
+/* Turnos EP — v9.15.2 — Modo Todos (PC Escalador)
    Layout principal inspirado em "Borrão escala" (dias 1..30/31 à esquerda,
    colunas agrupadas na horizontal) + alternância para Layout Clássico. */
 (function () {
@@ -345,7 +345,39 @@
     return cat === 'chefe' || cat === 'chefe principal' || cat === 'comissario';
   }
 
-  function getElementRoleBucket(el) {
+  const TEMP_ROLE_LABELS = {
+    graduado: 'Graduado de Serviço',
+    chefe_ala: 'Chefe de Ala',
+    chefe: 'Chefia — Chefe',
+    adjunto: 'Chefia — Adjunto',
+    elemento: 'Elemento (Guarda)'
+  };
+
+  function ensureRoleOverridesStore() {
+    if (typeof appState !== 'object' || !appState) return [];
+    if (!Array.isArray(appState.roleOverrides)) appState.roleOverrides = [];
+    return appState.roleOverrides;
+  }
+
+  function getActiveRoleOverrideForDate(elId, dateISO) {
+    if (!elId || !dateISO) return null;
+    const list = ensureRoleOverridesStore();
+    const idNum = Number(elId);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const r = list[i];
+      if (!r || Number(r.elementId) !== idNum) continue;
+      if (r.startDate && r.endDate && dateISO >= r.startDate && dateISO <= r.endDate) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  function getElementRoleBucket(el, dateISO = '') {
+    if (el && dateISO) {
+      const ov = getActiveRoleOverrideForDate(el.id, dateISO);
+      if (ov && ov.role) return String(ov.role);
+    }
     const mainRole = normText(`${getEscalaEpMainRole(el)} ${el && el.role ? el.role : ''}`);
     const fullRole = normText(`${mainRole} ${el && el.category ? el.category : ''}`);
     if (fullRole.includes('chefe de ala') || fullRole.includes('chefe ala')) return 'chefe_ala';
@@ -362,8 +394,8 @@
     return '';
   }
 
-  function getSectorTotalBucket(el) {
-    const bucket = getElementRoleBucket(el);
+  function getSectorTotalBucket(el, dateISO = '') {
+    const bucket = getElementRoleBucket(el, dateISO);
     if (bucket === 'graduado') return 'Graduado';
     if (bucket === 'chefe' || bucket === 'adjunto') return 'Chefe';
     const raw = getSectorName(el);
@@ -444,24 +476,23 @@
           if (!certasTypeByEl.has(id)) certasTypeByEl.set(id, new Set());
           certasTypeByEl.get(id).add(tag);
         });
-        const gradIdsInTrio = trioIds.filter((id) => {
-          const elObj = elementsByIdMap.get(id);
-          return elObj && getElementRoleBucket(elObj) === 'graduado';
-        });
-        if (gradIdsInTrio.length > 0) {
-          const trioKey = [...trioIds].sort((a, b) => a - b).join('-');
-          if (!gradTrioColorIndex.has(trioKey)) {
-            gradTrioColorIndex.set(trioKey, gradTrioColorIndex.size % GRAD_CERTAS_PALETTE.length);
-          }
-          const colorIdx = gradTrioColorIndex.get(trioKey);
-          monthDates.forEach((dISO) => {
-            if (dISO >= rule.startDate && dISO <= rule.endDate) {
-              gradIdsInTrio.forEach((gid) => {
-                gradCertasColorByDateAndEl.set(`${dISO}|${gid}`, colorIdx);
-              });
-            }
+        const trioKey = [...trioIds].sort((a, b) => a - b).join('-');
+        monthDates.forEach((dISO) => {
+          if (dISO < rule.startDate || dISO > rule.endDate) return;
+          const gradIdsOnDay = trioIds.filter((id) => {
+            const elObj = elementsByIdMap.get(id);
+            return elObj && getElementRoleBucket(elObj, dISO) === 'graduado';
           });
-        }
+          if (gradIdsOnDay.length > 0) {
+            if (!gradTrioColorIndex.has(trioKey)) {
+              gradTrioColorIndex.set(trioKey, gradTrioColorIndex.size % GRAD_CERTAS_PALETTE.length);
+            }
+            const colorIdx = gradTrioColorIndex.get(trioKey);
+            gradIdsOnDay.forEach((gid) => {
+              gradCertasColorByDateAndEl.set(`${dISO}|${gid}`, colorIdx);
+            });
+          }
+        });
       } else if (rule.category === 'normal') {
         const sIn = Boolean(rule.startDate && rule.startDate >= monthStart && rule.startDate <= monthEnd);
         const eIn = Boolean(rule.endDate && rule.endDate >= monthStart && rule.endDate <= monthEnd);
@@ -551,12 +582,14 @@
           else stat.OUTROS++;
         });
 
+        const dayRoleBucket = getElementRoleBucket(el, dISO);
+        const tempRoleOv = getActiveRoleOverrideForDate(elId, dISO);
         const dayBucket = borraoByDate.get(dISO);
-        const entry = { el, hasSwap, isPend, isEscEdited, noteMeta };
+        const entry = { el, hasSwap, isPend, isEscEdited, noteMeta, roleBucket: dayRoleBucket, isTempRole: Boolean(tempRoleOv), tempRoleNote: tempRoleOv ? (tempRoleOv.note || '') : '' };
         ['T0', 'T1', 'T2', 'T3'].forEach((tCode) => {
           if (codes.includes(tCode)) dayBucket[tCode].push(entry);
         });
-        if (hasWork && roleBucket === 'chefe_ala') {
+        if (hasWork && dayRoleBucket === 'chefe_ala') {
           dayBucket.CHEFE_ALA.push(entry);
         }
         const isRegularDiurno = codes.some((c) => c === 'DIURNO' || c === 'DIA');
@@ -565,8 +598,8 @@
           if (genderBucket === 'M') dayBucket.DIURNO_M.push(diurnoEntry);
           if (genderBucket === 'F') dayBucket.DIURNO_F.push(diurnoEntry);
         }
-        if (hasWork && roleBucket === 'chefe') dayBucket.CHEFIA_CH.push(entry);
-        if (hasWork && roleBucket === 'adjunto') dayBucket.CHEFIA_ADJ.push(entry);
+        if (hasWork && dayRoleBucket === 'chefe') dayBucket.CHEFIA_CH.push(entry);
+        if (hasWork && dayRoleBucket === 'adjunto') dayBucket.CHEFIA_ADJ.push(entry);
         if (hasFolga) {
           const folgaTag = folgaSpecialCodes.length > 0
             ? folgaSpecialCodes.join('/')
@@ -596,7 +629,7 @@
       if (hasFocusFolga) sets.folga.add(elId);
       if (focusCodes.some((c) => ['F', 'FÉRIAS', 'FERIAS'].includes(c))) sets.ferias.add(elId);
 
-      const sec = getSectorTotalBucket(el);
+      const sec = getSectorTotalBucket(el, focusDateISO);
       if (!sectorTotals.has(sec)) sectorTotals.set(sec, emptySec());
       const stSec = sectorTotals.get(sec);
       stSec.total++;
@@ -920,8 +953,8 @@
 
     const filterPool = (rawPool, groupKey) => {
       let pool = Array.isArray(rawPool) ? rawPool : [];
-      if (groupKey === 'grad') pool = pool.filter((x) => getElementRoleBucket(x.el) === 'graduado');
-      if (groupKey === 'elem') pool = pool.filter((x) => ['elemento', 'chefe', 'adjunto'].includes(getElementRoleBucket(x.el)));
+      if (groupKey === 'grad') pool = pool.filter((x) => (x.roleBucket || getElementRoleBucket(x.el)) === 'graduado');
+      if (groupKey === 'elem') pool = pool.filter((x) => ['elemento', 'chefe', 'adjunto'].includes(x.roleBucket || getElementRoleBucket(x.el)));
       if (pcSoloElementId !== null) pool = pool.filter((x) => Number(x.el.id) === Number(pcSoloElementId));
       if (pcActiveFilter !== 'all' && metrics.sets[pcActiveFilter]) {
         pool = pool.filter((x) => metrics.sets[pcActiveFilter].has(Number(x.el.id)));
@@ -1014,7 +1047,8 @@
           const isSelected = Boolean(appState && Number(appState.selectedElement) === Number(x.el.id));
           const noteGlyph = x.noteMeta.hasEscalaDiaria ? '📋' : (x.noteMeta.hasRelatorioGraduado ? '📑' : (x.noteMeta.hasAny ? '📌' : ''));
           const swapGlyph = x.isPend ? '⏳' : (x.hasSwap ? '↻' : '');
-          const isNamedRole = groupKey === 'chefe_ala' || ['graduado', 'chefe', 'adjunto', 'chefe_ala'].includes(getElementRoleBucket(x.el));
+          const chipRole = x.roleBucket || getElementRoleBucket(x.el, dISO);
+          const isNamedRole = groupKey === 'chefe_ala' || ['graduado', 'chefe', 'adjunto', 'chefe_ala'].includes(chipRole);
           const baseShortLbl = isNamedRole
             ? (x.el.scaleName && String(x.el.scaleName).trim()
                 ? String(x.el.scaleName).trim().toUpperCase()
@@ -1042,9 +1076,9 @@
               class="pc-borrao-chip w-full text-left px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center justify-between gap-1 truncate transition
               ${isSelected ? 'bg-sky-500/30 text-sky-100 ring-1 ring-sky-300' : 'bg-slate-800/95 hover:bg-slate-700 text-slate-100 border border-slate-700/80'}
               ${x.isEscEdited ? 'border-l-2 border-l-amber-400' : ''}"
-              title="${escapeHtml(formatElementShortLabel(x.el))} • ${formatDatePT(dISO)} • Clique: Notas | Segure: Alterar Turno">
+              title="${escapeHtml(formatElementShortLabel(x.el))} • ${formatDatePT(dISO)}${x.isTempRole ? ` • Função Temporária: ${escapeHtml(TEMP_ROLE_LABELS[chipRole] || chipRole)}${x.tempRoleNote ? ` (${escapeHtml(x.tempRoleNote)})` : ''}` : ''} • Clique: Notas | Segure: Alterar Turno">
               <span class="truncate">${escapeHtml(shortLbl)}</span>
-              <span class="shrink-0 text-[9px]">${swapGlyph}${noteGlyph}</span>
+              <span class="shrink-0 text-[9px]">${x.isTempRole ? '🔄' : ''}${swapGlyph}${noteGlyph}</span>
             </button>`;
         }).join('');
 
@@ -1268,6 +1302,10 @@
                 class="bg-slate-950 border border-slate-700 rounded-xl pl-2.5 pr-7 py-1 text-xs text-white w-48 xl:w-56 focus:outline-none focus:border-sky-400" />
               <button type="button" id="btnPcClearSearch" class="${String(pcSearchQuery || '').trim() ? '' : 'hidden '}absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center text-[11px] font-black">✕</button>
             </div>
+            <button type="button" id="btnPcTempRoles" class="px-2.5 py-1 rounded-xl border border-violet-500/60 bg-violet-950/50 hover:bg-violet-900/60 text-violet-200 text-xs font-bold transition whitespace-nowrap flex items-center gap-1" title="Registar substituições temporárias de função (ex.: férias de Graduados) preservando o histórico">
+              <span>🔄 Função Temp.</span>
+              ${ensureRoleOverridesStore().length > 0 ? `<span class="px-1.5 rounded-full bg-violet-400 text-slate-950 text-[10px] font-black">${ensureRoleOverridesStore().length}</span>` : ''}
+            </button>
             <button type="button" id="btnPcToggleStats" class="px-2.5 py-1 rounded-xl border text-xs font-bold transition whitespace-nowrap ${pcShowStats ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">
               📊 ${pcShowStats ? 'Ocultar Estatística' : 'Ver Estatística'}
             </button>
@@ -1356,6 +1394,7 @@
       const inp = document.getElementById('pcEscaladorSearch');
       if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
+    document.getElementById('btnPcTempRoles')?.addEventListener('click', openTempRoleModal);
     document.getElementById('btnPcToggleStats')?.addEventListener('click', () => { pcShowStats = !pcShowStats; renderEscaladorPcDashboard(); });
     document.getElementById('btnPcExportCsv')?.addEventListener('click', () => {
       const blob = new Blob([buildMonthCsv(metrics)], { type: 'text/csv;charset=utf-8;' });
@@ -1447,6 +1486,157 @@
         });
       }
     }
+  }
+
+  /* ==================== MODAL FUNÇÃO TEMPORÁRIA (SUBSTITUIÇÕES POR DATAS) ==================== */
+
+  function ensureTempRoleModalDOM() {
+    let modal = document.getElementById('pcTempRoleModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'pcTempRoleModal';
+    modal.className = 'fixed inset-0 bg-black/75 z-[69] hidden flex items-end sm:items-center justify-center p-0 sm:p-4';
+    modal.innerHTML = `
+      <div class="bg-slate-900 border border-violet-500/50 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <h3 class="font-extrabold text-sm sm:text-base text-white">🔄 Função Temporária (Substituições)</h3>
+            <p class="text-[11px] text-violet-300 font-semibold">Define funções por período sem apagar o histórico passado</p>
+          </div>
+          <button id="btnCloseTempRoleModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white shrink-0">✕</button>
+        </div>
+        <div id="pcTempRoleModalBody" class="p-4 overflow-y-auto space-y-3.5 text-xs sm:text-sm"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'pcTempRoleModal') closeTempRoleModal();
+    });
+    modal.querySelector('#btnCloseTempRoleModal')?.addEventListener('click', closeTempRoleModal);
+    return modal;
+  }
+
+  function closeTempRoleModal() {
+    document.getElementById('pcTempRoleModal')?.classList.add('hidden');
+  }
+
+  function openTempRoleModal() {
+    const modal = ensureTempRoleModalDOM();
+    const body = document.getElementById('pcTempRoleModalBody');
+    if (!modal || !body) return;
+
+    const ordered = getOrderedAllElements();
+    const defaultDate = pcFocusDate || formatDateISO(new Date());
+    const overrides = [...ensureRoleOverridesStore()].sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
+
+    const elOptions = ordered.map((el) =>
+      `<option value="${el.id}">${escapeHtml(formatElementShortLabel(el))}</option>`
+    ).join('');
+
+    const roleOptions = Object.entries(TEMP_ROLE_LABELS).map(([k, lbl]) =>
+      `<option value="${k}">${escapeHtml(lbl)}</option>`
+    ).join('');
+
+    const listHtml = overrides.length === 0
+      ? `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">Nenhuma função temporária registada.</p>`
+      : overrides.map((ov) => {
+          const elObj = typeof getElementById === 'function' ? getElementById(ov.elementId) : null;
+          const elLbl = elObj ? formatElementShortLabel(elObj) : `Elemento #${ov.elementId}`;
+          const roleLbl = TEMP_ROLE_LABELS[ov.role] || ov.role;
+          return `
+            <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <div class="font-bold text-white truncate">${escapeHtml(elLbl)}</div>
+                <div class="text-[11px] text-violet-300 font-semibold">${escapeHtml(roleLbl)} • ${formatDatePT(ov.startDate)} a ${formatDatePT(ov.endDate)}</div>
+                ${ov.note ? `<div class="text-[10.5px] text-slate-300 truncate mt-0.5">${escapeHtml(ov.note)}</div>` : ''}
+              </div>
+              <button type="button" data-ov-id="${ov.id}" class="btn-del-temp-role px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>
+            </div>
+          `;
+        }).join('');
+
+    body.innerHTML = `
+      <div class="bg-slate-800/80 border border-violet-500/40 rounded-2xl p-3 space-y-2.5">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-violet-300">Nova Substituição de Função</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label for="tempRoleElSelect" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento *</label>
+            <select id="tempRoleElSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-semibold">${elOptions}</select>
+          </div>
+          <div>
+            <label for="tempRoleSelect" class="block text-[11px] font-semibold text-slate-300 mb-1">Função Temporária *</label>
+            <select id="tempRoleSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white font-semibold">${roleOptions}</select>
+          </div>
+          <div>
+            <label for="tempRoleStartDate" class="block text-[11px] font-semibold text-slate-300 mb-1">Data Início *</label>
+            <input id="tempRoleStartDate" type="date" value="${defaultDate}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
+          </div>
+          <div>
+            <label for="tempRoleEndDate" class="block text-[11px] font-semibold text-slate-300 mb-1">Data Fim *</label>
+            <input id="tempRoleEndDate" type="date" value="${defaultDate}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
+          </div>
+        </div>
+        <div>
+          <label for="tempRoleNoteInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Observação (opcional)</label>
+          <input id="tempRoleNoteInput" type="text" placeholder="Ex.: Substituição de férias do Graduado..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
+        </div>
+        <button id="btnSaveTempRole" type="button" class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-extrabold text-xs transition shadow">
+          💾 Guardar Função Temporária
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Funções Temporárias Registadas (${overrides.length})</div>
+        <div class="space-y-1.5">${listHtml}</div>
+      </div>
+    `;
+
+    body.querySelector('#btnSaveTempRole')?.addEventListener('click', () => {
+      const elementId = Number(body.querySelector('#tempRoleElSelect')?.value || 0);
+      const role = String(body.querySelector('#tempRoleSelect')?.value || '').trim();
+      const startDate = String(body.querySelector('#tempRoleStartDate')?.value || '').trim();
+      const endDate = String(body.querySelector('#tempRoleEndDate')?.value || '').trim();
+      const note = String(body.querySelector('#tempRoleNoteInput')?.value || '').trim();
+
+      if (!elementId || !role || !startDate || !endDate) {
+        if (typeof showToast === 'function') showToast('Preencha o Elemento, a Função e as Datas.');
+        return;
+      }
+      if (endDate < startDate) {
+        if (typeof showToast === 'function') showToast('A Data Fim deve ser igual ou posterior à Data Início.');
+        return;
+      }
+
+      const store = ensureRoleOverridesStore();
+      store.push({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        elementId,
+        role,
+        startDate,
+        endDate,
+        note
+      });
+
+      if (typeof saveState === 'function') saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+      renderEscaladorPcDashboard();
+      openTempRoleModal();
+      if (typeof showToast === 'function') showToast('Função temporária guardada e sincronizada com o Supabase!');
+    });
+
+    body.querySelectorAll('.btn-del-temp-role').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.ovId);
+        appState.roleOverrides = ensureRoleOverridesStore().filter((r) => Number(r.id) !== id);
+        if (typeof saveState === 'function') saveState();
+        if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+        renderEscaladorPcDashboard();
+        openTempRoleModal();
+        if (typeof showToast === 'function') showToast('Função temporária removida.');
+      });
+    });
+
+    modal.classList.remove('hidden');
   }
 
   document.addEventListener('DOMContentLoaded', () => {

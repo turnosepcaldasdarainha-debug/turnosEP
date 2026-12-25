@@ -214,6 +214,7 @@
         notes,
         escaladorNotes,
         userPrefs,
+        roleOverrides: Array.isArray(metaVal.roleOverrides) ? metaVal.roleOverrides : [],
         nextElementId: Number(metaVal.nextElementId || (elements.reduce((a, b) => Math.max(a, b.id), 0) + 1)),
         nextGuestId: Number(metaVal.nextGuestId || (guests.reduce((a, b) => Math.max(a, b.id), 0) + 1)),
         shiftSchemaVersion: Number(metaVal.shiftSchemaVersion || 3),
@@ -226,11 +227,11 @@
       if (typeof appState === 'object' && appState !== null) {
         const prevSig = JSON.stringify({
           e: appState.elements, g: appState.guests, s: appState.schedules,
-          w: appState.swapRules, m: appState.manualOverrides, n: appState.notes, en: appState.escaladorNotes
+          w: appState.swapRules, m: appState.manualOverrides, n: appState.notes, en: appState.escaladorNotes, ro: appState.roleOverrides
         });
         const nextSig = JSON.stringify({
           e: normalized.elements, g: normalized.guests, s: normalized.schedules,
-          w: normalized.swapRules, m: normalized.manualOverrides, n: normalized.notes, en: normalized.escaladorNotes
+          w: normalized.swapRules, m: normalized.manualOverrides, n: normalized.notes, en: normalized.escaladorNotes, ro: normalized.roleOverrides
         });
 
         const prevSnap = typeof snapshotCalendarDiffState === 'function' ? snapshotCalendarDiffState(appState) : null;
@@ -483,6 +484,7 @@
             nextGuestId: Number(s.nextGuestId || 1),
             shiftSchemaVersion: Number(s.shiftSchemaVersion || 3),
             accessLevelSchemaVersion: Number(s.accessLevelSchemaVersion || 2),
+            roleOverrides: Array.isArray(s.roleOverrides) ? s.roleOverrides : [],
             _updatedAt: Date.now()
           }
         }], 'key')
