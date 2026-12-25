@@ -755,7 +755,15 @@
         longPressFired = true;
         const { elId, dateISO } = getPayload();
         if (!elId || !dateISO) return;
-        appState.selectedElement = elId;
+        pcFocusDate = dateISO;
+        const dtPicked = parseDateISO(dateISO);
+        pcYear = dtPicked.getFullYear();
+        pcMonth = dtPicked.getMonth();
+        if (typeof appState === 'object' && appState) {
+          appState.selectedElement = Number(elId);
+          appState.focusedDate = dateISO;
+          if (typeof saveState === 'function') saveState(false, true);
+        }
         if (typeof syncControlsUI === 'function') syncControlsUI();
         if (typeof openQuickShiftEditModal === 'function') openQuickShiftEditModal(dateISO);
       }, 520);
@@ -769,8 +777,13 @@
       if (longPressFired) { e.preventDefault(); e.stopPropagation(); longPressFired = false; return; }
       const { elId, dateISO } = getPayload();
       if (!elId || !dateISO) return;
+      pcFocusDate = dateISO;
+      const dtPicked = parseDateISO(dateISO);
+      pcYear = dtPicked.getFullYear();
+      pcMonth = dtPicked.getMonth();
       if (typeof appState === 'object' && appState) {
         appState.selectedElement = Number(elId);
+        appState.focusedDate = dateISO;
         if (typeof saveState === 'function') saveState(false, true);
       }
       if (typeof syncControlsUI === 'function') syncControlsUI();
@@ -894,28 +907,38 @@
     });
 
     const expandedCols = [];
-    const groupThs = BORRAO_GROUPS.map((g) => {
+    const groupThs = BORRAO_GROUPS.map((g, gIdx) => {
       let groupSpan = 0;
+      let firstColInGroup = true;
       g.cols.forEach((colKey) => {
         const key = `${g.key}::${colKey}`;
         const chunks = colChunkCounts.get(key) || 1;
         groupSpan += chunks;
         for (let c = 0; c < chunks; c++) {
-          expandedCols.push({ groupKey: g.key, colKey, chunkIdx: c, chunksTotal: chunks });
+          expandedCols.push({
+            groupKey: g.key,
+            colKey,
+            chunkIdx: c,
+            chunksTotal: chunks,
+            isGroupStart: firstColInGroup
+          });
+          firstColInGroup = false;
         }
       });
+      const sepCls = gIdx >= 0 ? 'pc-borrao-group-start' : '';
       return `
-        <th colspan="${groupSpan}" class="border border-slate-700 bg-slate-900 px-2 py-1.5 text-center text-[10.5px] font-extrabold uppercase tracking-wide ${g.accent}">
+        <th colspan="${groupSpan}" class="border border-slate-700 bg-slate-900 px-2 py-1.5 text-center text-[10.5px] font-extrabold uppercase tracking-wide ${sepCls} ${g.accent}">
           ${escapeHtml(g.label)}
         </th>`;
     }).join('');
 
-    const colThs = expandedCols.map(({ colKey, chunkIdx, chunksTotal }) => {
+    const colThs = expandedCols.map(({ colKey, chunkIdx, chunksTotal, isGroupStart }) => {
       const meta = BORRAO_COL_META[colKey] || { label: colKey, title: colKey };
       const suffix = chunksTotal > 1 ? ` +${chunkIdx + 1}` : '';
+      const sepCls = isGroupStart ? 'pc-borrao-group-start' : '';
       return `
         <th title="${escapeHtml(`${meta.title}${suffix}`)}"
-          class="border border-slate-700/90 bg-slate-950 px-1.5 py-1 text-center text-[10px] font-extrabold text-slate-200 min-w-[96px]">
+          class="border border-slate-700/90 bg-slate-950 px-1.5 py-1 text-center text-[10px] font-extrabold text-slate-200 min-w-[96px] ${sepCls}">
           ${escapeHtml(`${meta.label}${suffix}`)}
         </th>`;
     }).join('');
@@ -936,16 +959,17 @@
             ? 'bg-rose-950/90 text-rose-200'
             : (isWeekend ? 'bg-slate-800 text-amber-300' : 'bg-slate-900 text-slate-100')));
 
-      const tds = expandedCols.map(({ groupKey, colKey, chunkIdx }) => {
+      const tds = expandedCols.map(({ groupKey, colKey, chunkIdx, isGroupStart }) => {
         const pool = poolsByDateAndCol.get(`${dISO}::${groupKey}::${colKey}`) || [];
         const slice = pool.slice(chunkIdx * MAX_ROWS_PER_CELL, (chunkIdx + 1) * MAX_ROWS_PER_CELL);
+        const sepCls = isGroupStart ? 'pc-borrao-group-start' : '';
 
         const chips = slice.map((x) => {
           const isSelected = Boolean(appState && Number(appState.selectedElement) === Number(x.el.id));
           const noteGlyph = x.noteMeta.hasEscalaDiaria ? '📋' : (x.noteMeta.hasRelatorioGraduado ? '📑' : (x.noteMeta.hasAny ? '📌' : ''));
           const swapGlyph = x.isPend ? '⏳' : (x.hasSwap ? '↻' : '');
-          const isGradOrChefia = ['graduado', 'chefe', 'adjunto'].includes(getElementRoleBucket(x.el));
-          const shortLbl = isGradOrChefia
+          const isNamedRole = groupKey === 'chefe_ala' || ['graduado', 'chefe', 'adjunto', 'chefe_ala'].includes(getElementRoleBucket(x.el));
+          const shortLbl = isNamedRole
             ? (x.el.scaleName && String(x.el.scaleName).trim()
                 ? String(x.el.scaleName).trim().toUpperCase()
                 : getElementUsualNameUpper(x.el))
@@ -964,7 +988,7 @@
         }).join('');
 
         return `
-          <td class="border border-slate-800/90 p-1 align-top ${isFocus ? 'bg-sky-950/25' : ''}">
+          <td class="border border-slate-800/90 p-1 align-top ${sepCls} ${isFocus ? 'bg-sky-950/25' : ''}">
             <div class="flex flex-col gap-0.5 min-h-[24px]">${chips || '<span class="text-[9px] text-slate-700 text-center">—</span>'}</div>
           </td>`;
       }).join('');
@@ -1334,6 +1358,33 @@
     });
     if (isBorrão && pcFocusDate) {
       scrollBorrãoRowToTop(pcFocusDate, 'auto');
+    }
+    if (isBorrão) {
+      const mWrap = document.getElementById('pcMatrixScrollWrap');
+      if (mWrap) {
+        let borraoScrollTimer = null;
+        mWrap.addEventListener('scroll', () => {
+          clearTimeout(borraoScrollTimer);
+          borraoScrollTimer = setTimeout(() => {
+            const thead = mWrap.querySelector('thead');
+            const headerBottom = thead ? thead.getBoundingClientRect().bottom : mWrap.getBoundingClientRect().top;
+            const rows = mWrap.querySelectorAll('tbody tr[data-row-date]');
+            for (const r of rows) {
+              const rect = r.getBoundingClientRect();
+              if (rect.bottom > headerBottom + 4) {
+                const topDate = r.dataset.rowDate;
+                if (topDate && topDate !== pcFocusDate) {
+                  pcFocusDate = topDate;
+                  if (typeof appState === 'object' && appState) {
+                    appState.focusedDate = topDate;
+                  }
+                }
+                break;
+              }
+            }
+          }, 120);
+        });
+      }
     }
   }
 
