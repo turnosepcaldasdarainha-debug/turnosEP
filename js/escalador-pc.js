@@ -1535,21 +1535,33 @@
     document.getElementById('pcTempRoleModal')?.classList.add('hidden');
   }
 
-  function openTempRoleModal() {
+  function openTempRoleModal(editingOverrideId = null) {
     const modal = ensureTempRoleModalDOM();
     const body = document.getElementById('pcTempRoleModalBody');
     if (!modal || !body) return;
 
     const ordered = getOrderedAllElements();
     const defaultDate = pcFocusDate || formatDateISO(new Date());
-    const overrides = [...ensureRoleOverridesStore()].sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
+    const storeAll = ensureRoleOverridesStore();
+    const editingObj = editingOverrideId !== null
+      ? (storeAll.find((r) => Number(r.id) === Number(editingOverrideId)) || null)
+      : null;
+    const isEditing = Boolean(editingObj);
+
+    const overrides = [...storeAll].sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
+
+    const selectedElId = isEditing ? Number(editingObj.elementId) : (ordered[0] ? Number(ordered[0].id) : 0);
+    const selectedRole = isEditing ? String(editingObj.role || 'graduado') : 'graduado';
+    const selectedStart = isEditing ? String(editingObj.startDate || defaultDate) : defaultDate;
+    const selectedEnd = isEditing ? String(editingObj.endDate || defaultDate) : defaultDate;
+    const selectedNote = isEditing ? String(editingObj.note || '') : '';
 
     const elOptions = ordered.map((el) =>
-      `<option value="${el.id}">${escapeHtml(formatElementShortLabel(el))}</option>`
+      `<option value="${el.id}" ${Number(el.id) === selectedElId ? 'selected' : ''}>${escapeHtml(formatElementShortLabel(el))}</option>`
     ).join('');
 
     const roleOptions = Object.entries(TEMP_ROLE_LABELS).map(([k, lbl]) =>
-      `<option value="${k}">${escapeHtml(lbl)}</option>`
+      `<option value="${k}" ${k === selectedRole ? 'selected' : ''}>${escapeHtml(lbl)}</option>`
     ).join('');
 
     const listHtml = overrides.length === 0
@@ -1558,21 +1570,30 @@
           const elObj = typeof getElementById === 'function' ? getElementById(ov.elementId) : null;
           const elLbl = elObj ? formatElementShortLabel(elObj) : `Elemento #${ov.elementId}`;
           const roleLbl = TEMP_ROLE_LABELS[ov.role] || ov.role;
+          const isBeingEdited = isEditing && Number(ov.id) === Number(editingObj.id);
           return `
-            <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+            <div class="bg-slate-800/80 border ${isBeingEdited ? 'border-amber-400/80 ring-1 ring-amber-400/40' : 'border-slate-700'} rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
               <div class="min-w-0">
-                <div class="font-bold text-white truncate">${escapeHtml(elLbl)}</div>
+                <div class="font-bold text-white truncate">${escapeHtml(elLbl)}${isBeingEdited ? ' <span class="text-[10px] text-amber-300 font-extrabold">(A editar)</span>' : ''}</div>
                 <div class="text-[11px] text-violet-300 font-semibold">${escapeHtml(roleLbl)} • ${formatDatePT(ov.startDate)} a ${formatDatePT(ov.endDate)}</div>
                 ${ov.note ? `<div class="text-[10.5px] text-slate-300 truncate mt-0.5">${escapeHtml(ov.note)}</div>` : ''}
               </div>
-              <button type="button" data-ov-id="${ov.id}" class="btn-del-temp-role px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-ov-id="${ov.id}" title="Editar função temporária" class="btn-edit-temp-role px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-amber-200 font-bold">✏️ Editar</button>
+                <button type="button" data-ov-id="${ov.id}" title="Apagar função temporária" class="btn-del-temp-role px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold">✕</button>
+              </div>
             </div>
           `;
         }).join('');
 
     body.innerHTML = `
-      <div class="bg-slate-800/80 border border-violet-500/40 rounded-2xl p-3 space-y-2.5">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-violet-300">Nova Substituição de Função</div>
+      <div class="bg-slate-800/80 border ${isEditing ? 'border-amber-400/60' : 'border-violet-500/40'} rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider ${isEditing ? 'text-amber-300' : 'text-violet-300'}">
+            ${isEditing ? '✏️ Editar Substituição de Função' : 'Nova Substituição de Função'}
+          </div>
+          ${isEditing ? `<button id="btnCancelEditTempRole" type="button" class="text-[11px] font-bold text-slate-300 hover:text-white underline">Cancelar edição</button>` : ''}
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label for="tempRoleElSelect" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento *</label>
@@ -1584,19 +1605,19 @@
           </div>
           <div>
             <label for="tempRoleStartDate" class="block text-[11px] font-semibold text-slate-300 mb-1">Data Início *</label>
-            <input id="tempRoleStartDate" type="date" value="${defaultDate}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
+            <input id="tempRoleStartDate" type="date" value="${escapeHtml(selectedStart)}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
           </div>
           <div>
             <label for="tempRoleEndDate" class="block text-[11px] font-semibold text-slate-300 mb-1">Data Fim *</label>
-            <input id="tempRoleEndDate" type="date" value="${defaultDate}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
+            <input id="tempRoleEndDate" type="date" value="${escapeHtml(selectedEnd)}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
           </div>
         </div>
         <div>
           <label for="tempRoleNoteInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Observação (opcional)</label>
-          <input id="tempRoleNoteInput" type="text" placeholder="Ex.: Substituição de férias do Graduado..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
+          <input id="tempRoleNoteInput" type="text" value="${escapeHtml(selectedNote)}" placeholder="Ex.: Substituição de férias do Graduado..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" />
         </div>
-        <button id="btnSaveTempRole" type="button" class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-extrabold text-xs transition shadow">
-          💾 Guardar Função Temporária
+        <button id="btnSaveTempRole" type="button" class="w-full py-2.5 rounded-xl ${isEditing ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-violet-600 hover:bg-violet-500 text-white'} font-extrabold text-xs transition shadow">
+          ${isEditing ? '💾 Guardar Alterações' : '💾 Guardar Função Temporária'}
         </button>
       </div>
 
@@ -1605,6 +1626,10 @@
         <div class="space-y-1.5">${listHtml}</div>
       </div>
     `;
+
+    body.querySelector('#btnCancelEditTempRole')?.addEventListener('click', () => {
+      openTempRoleModal(null);
+    });
 
     body.querySelector('#btnSaveTempRole')?.addEventListener('click', () => {
       const elementId = Number(body.querySelector('#tempRoleElSelect')?.value || 0);
@@ -1623,31 +1648,81 @@
       }
 
       const store = ensureRoleOverridesStore();
-      store.push({
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        elementId,
-        role,
-        startDate,
-        endDate,
-        note
-      });
+      if (isEditing && editingObj) {
+        const idx = store.findIndex((r) => Number(r.id) === Number(editingObj.id));
+        if (idx !== -1) {
+          store[idx] = {
+            ...store[idx],
+            elementId,
+            role,
+            startDate,
+            endDate,
+            note
+          };
+        }
+      } else {
+        store.push({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          elementId,
+          role,
+          startDate,
+          endDate,
+          note
+        });
+      }
 
       if (typeof saveState === 'function') saveState();
       if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
       renderEscaladorPcDashboard();
-      openTempRoleModal();
-      if (typeof showToast === 'function') showToast('Função temporária guardada e sincronizada com o Supabase!');
+      openTempRoleModal(null);
+      if (typeof showToast === 'function') {
+        showToast(isEditing
+          ? 'Função temporária atualizada e sincronizada com o Supabase!'
+          : 'Função temporária guardada e sincronizada com o Supabase!');
+      }
+    });
+
+    body.querySelectorAll('.btn-edit-temp-role').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.ovId);
+        openTempRoleModal(id);
+        body.scrollTo({ top: 0, behavior: 'smooth' });
+      });
     });
 
     body.querySelectorAll('.btn-del-temp-role').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = Number(btn.dataset.ovId);
-        appState.roleOverrides = ensureRoleOverridesStore().filter((r) => Number(r.id) !== id);
-        if (typeof saveState === 'function') saveState();
-        if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-        renderEscaladorPcDashboard();
-        openTempRoleModal();
-        if (typeof showToast === 'function') showToast('Função temporária removida.');
+        const targetOv = ensureRoleOverridesStore().find((r) => Number(r.id) === id);
+        if (!targetOv) return;
+
+        const elObj = typeof getElementById === 'function' ? getElementById(targetOv.elementId) : null;
+        const elLbl = elObj ? formatElementShortLabel(elObj) : `Elemento #${targetOv.elementId}`;
+        const roleLbl = TEMP_ROLE_LABELS[targetOv.role] || targetOv.role;
+        const confirmMsg =
+          `Tem a certeza que pretende apagar esta Função Temporária?
+
+` +
+          `• Elemento: ${elLbl}
+` +
+          `• Função: ${roleLbl}
+` +
+          `• Período: ${formatDatePT(targetOv.startDate)} a ${formatDatePT(targetOv.endDate)}`;
+
+        const performDelete = () => {
+          appState.roleOverrides = ensureRoleOverridesStore().filter((r) => Number(r.id) !== id);
+          if (typeof saveState === 'function') saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          renderEscaladorPcDashboard();
+          openTempRoleModal(isEditing && Number(editingObj.id) === id ? null : (isEditing ? editingObj.id : null));
+          if (typeof showToast === 'function') showToast('Função temporária removida.');
+        };
+
+        if (typeof openConfirmDialog === 'function') {
+          openConfirmDialog('Apagar Função Temporária', confirmMsg, performDelete);
+        } else if (window.confirm(confirmMsg)) {
+          performDelete();
+        }
       });
     });
 
