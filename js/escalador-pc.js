@@ -1541,7 +1541,6 @@
     if (!modal || !body) return;
 
     const ordered = getOrderedAllElements();
-    const defaultDate = pcFocusDate || formatDateISO(new Date());
     const storeAll = ensureRoleOverridesStore();
     const editingObj = editingOverrideId !== null
       ? (storeAll.find((r) => Number(r.id) === Number(editingOverrideId)) || null)
@@ -1550,19 +1549,26 @@
 
     const overrides = [...storeAll].sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
 
-    const selectedElId = isEditing ? Number(editingObj.elementId) : (ordered[0] ? Number(ordered[0].id) : 0);
-    const selectedRole = isEditing ? String(editingObj.role || 'graduado') : 'graduado';
-    const selectedStart = isEditing ? String(editingObj.startDate || defaultDate) : defaultDate;
-    const selectedEnd = isEditing ? String(editingObj.endDate || defaultDate) : defaultDate;
+    const selectedElId = isEditing ? Number(editingObj.elementId) : 0;
+    const selectedRole = isEditing ? String(editingObj.role || '') : '';
+    const selectedStart = isEditing ? String(editingObj.startDate || '') : '';
+    const selectedEnd = isEditing ? String(editingObj.endDate || '') : '';
     const selectedNote = isEditing ? String(editingObj.note || '') : '';
 
-    const elOptions = ordered.map((el) =>
-      `<option value="${el.id}" ${Number(el.id) === selectedElId ? 'selected' : ''}>${escapeHtml(formatElementShortLabel(el))}</option>`
-    ).join('');
+    const buildElOptionsHtml = (list, currentId) => {
+      const placeholder = `<option value="" ${!currentId ? 'selected' : ''}>-- Selecione o Elemento (${list.length}) --</option>`;
+      return placeholder + list.map((el) =>
+        `<option value="${el.id}" ${Number(el.id) === Number(currentId) ? 'selected' : ''}>${escapeHtml(formatElementShortLabel(el))}</option>`
+      ).join('');
+    };
 
-    const roleOptions = Object.entries(TEMP_ROLE_LABELS).map(([k, lbl]) =>
-      `<option value="${k}" ${k === selectedRole ? 'selected' : ''}>${escapeHtml(lbl)}</option>`
-    ).join('');
+    const elOptions = buildElOptionsHtml(ordered, selectedElId);
+
+    const roleOptions =
+      `<option value="" ${!selectedRole ? 'selected' : ''}>-- Selecione a Função --</option>` +
+      Object.entries(TEMP_ROLE_LABELS).map(([k, lbl]) =>
+        `<option value="${k}" ${k === selectedRole ? 'selected' : ''}>${escapeHtml(lbl)}</option>`
+      ).join('');
 
     const listHtml = overrides.length === 0
       ? `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">Nenhuma função temporária registada.</p>`
@@ -1594,6 +1600,15 @@
           </div>
           ${isEditing ? `<button id="btnCancelEditTempRole" type="button" class="text-[11px] font-bold text-slate-300 hover:text-white underline">Cancelar edição</button>` : ''}
         </div>
+
+        <div class="relative">
+          <input id="tempRoleElSearch" type="text" autocomplete="off" data-lpignore="true" data-form-type="other"
+            placeholder="🔎 Pesquisar elemento por nome ou nr. escala..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-3 pr-8 py-1.5 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-violet-400" />
+          <button id="btnClearTempRoleElSearch" type="button" title="Limpar pesquisa"
+            class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label for="tempRoleElSelect" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento *</label>
@@ -1626,6 +1641,32 @@
         <div class="space-y-1.5">${listHtml}</div>
       </div>
     `;
+
+    const elSearchInp = body.querySelector('#tempRoleElSearch');
+    const clearSearchBtn = body.querySelector('#btnClearTempRoleElSearch');
+    const elSelectEl = body.querySelector('#tempRoleElSelect');
+
+    const applyElSearch = () => {
+      if (!elSearchInp || !elSelectEl) return;
+      const q = normText(elSearchInp.value || '');
+      if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', !q);
+      const prevVal = Number(elSelectEl.value || 0);
+      const filtered = q
+        ? ordered.filter((el) => normText(`${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${el.scaleName || ''} ${el.srh || ''}`).includes(q))
+        : ordered;
+      const keepId = filtered.some((el) => Number(el.id) === prevVal)
+        ? prevVal
+        : (q && filtered.length === 1 ? Number(filtered[0].id) : 0);
+      elSelectEl.innerHTML = buildElOptionsHtml(filtered, keepId);
+    };
+
+    elSearchInp?.addEventListener('input', applyElSearch);
+    clearSearchBtn?.addEventListener('click', () => {
+      if (!elSearchInp) return;
+      elSearchInp.value = '';
+      applyElSearch();
+      elSearchInp.focus();
+    });
 
     body.querySelector('#btnCancelEditTempRole')?.addEventListener('click', () => {
       openTempRoleModal(null);
@@ -1677,8 +1718,8 @@
       openTempRoleModal(null);
       if (typeof showToast === 'function') {
         showToast(isEditing
-          ? 'Função temporária atualizada e sincronizada com o Supabase!'
-          : 'Função temporária guardada e sincronizada com o Supabase!');
+          ? 'Função temporária atualizada e sincronizada com a Base!'
+          : 'Função temporária guardada e sincronizada com a Base!');
       }
     });
 
