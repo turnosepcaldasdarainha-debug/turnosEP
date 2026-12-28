@@ -1,4 +1,4 @@
-/* Turnos EP — v9.15.2 — Modo Todos (PC Escalador)
+/* Turnos EP — v9.15.3 — Modo Todos (PC Escalador)
    Layout principal inspirado em "Borrão escala" (dias 1..30/31 à esquerda,
    colunas agrupadas na horizontal) + alternância para Layout Clássico. */
 (function () {
@@ -79,6 +79,178 @@
     alterados_esc: 'Alterados pelo Escalador (mês)',
     por_validar: 'Por Validar (Escalador)'
   };
+
+  /* ==================== PERSONALIZAÇÃO DE APARÊNCIA (PC ESCALADOR) ==================== */
+  const PC_THEME_PRESETS = {
+    noite_tatica: {
+      name: 'Noite Tática',
+      desc: 'Escuro original • ideal para pouca luz',
+      isLight: false,
+      bg: '#020617',
+      surface: '#0f172a',
+      headerBg: '#0f172a',
+      subheadBg: '#020617',
+      border: '#334155',
+      groupSep: '#94a3b8',
+      text: '#f8fafc',
+      chipBg: '#1e293b',
+      chipBorder: '#334155',
+      chipText: '#f1f5f9',
+      weekendBg: '#1e293b',
+      focusBg: '#0369a1'
+    },
+    papel_borrao: {
+      name: 'Papel de Borrão',
+      desc: 'Claro limpo • estilo folha de Excel',
+      isLight: true,
+      bg: '#f8fafc',
+      surface: '#ffffff',
+      headerBg: '#e2e8f0',
+      subheadBg: '#f1f5f9',
+      border: '#cbd5e1',
+      groupSep: '#64748b',
+      text: '#0f172a',
+      chipBg: '#f1f5f9',
+      chipBorder: '#cbd5e1',
+      chipText: '#0f172a',
+      weekendBg: '#fef3c7',
+      focusBg: '#bae6fd'
+    },
+    ardosia_suave: {
+      name: 'Ardósia Suave',
+      desc: 'Escuro médio • contraste mais descansado',
+      isLight: false,
+      bg: '#1e293b',
+      surface: '#273549',
+      headerBg: '#334155',
+      subheadBg: '#1e293b',
+      border: '#475569',
+      groupSep: '#94a3b8',
+      text: '#f1f5f9',
+      chipBg: '#334155',
+      chipBorder: '#475569',
+      chipText: '#f8fafc',
+      weekendBg: '#334155',
+      focusBg: '#0284c7'
+    },
+    azul_institucional: {
+      name: 'Azul Institucional',
+      desc: 'Paleta oficial Turnos EP (azul-marinho e ciano)',
+      isLight: false,
+      bg: '#08101c',
+      surface: '#0d1a2c',
+      headerBg: '#13253d',
+      subheadBg: '#091322',
+      border: '#1e3a5f',
+      groupSep: '#38bdf8',
+      text: '#f8fafc',
+      chipBg: '#152b47',
+      chipBorder: '#23446d',
+      chipText: '#e0f2fe',
+      weekendBg: '#10233b',
+      focusBg: '#0284c7'
+    },
+    alto_contraste: {
+      name: 'Alto Contraste',
+      desc: 'Branco puro e grelha bem marcada',
+      isLight: true,
+      bg: '#ffffff',
+      surface: '#ffffff',
+      headerBg: '#e2e8f0',
+      subheadBg: '#f8fafc',
+      border: '#94a3b8',
+      groupSep: '#0f172a',
+      text: '#020617',
+      chipBg: '#ffffff',
+      chipBorder: '#64748b',
+      chipText: '#020617',
+      weekendBg: '#fde68a',
+      focusBg: '#7dd3fc'
+    }
+  };
+
+  const PC_GROUP_TINTS = {
+    grad: { dark: 'rgba(99,102,241,0.22)', light: 'rgba(99,102,241,0.14)', bar: '#6366f1' },
+    elem: { dark: 'rgba(6,182,212,0.18)', light: 'rgba(6,182,212,0.13)', bar: '#06b6d4' },
+    chefe_ala: { dark: 'rgba(139,92,246,0.22)', light: 'rgba(139,92,246,0.14)', bar: '#8b5cf6' },
+    diurno_sex: { dark: 'rgba(20,184,166,0.20)', light: 'rgba(20,184,166,0.14)', bar: '#14b8a6' },
+    chefia: { dark: 'rgba(245,158,11,0.22)', light: 'rgba(245,158,11,0.16)', bar: '#f59e0b' },
+    folgas: { dark: 'rgba(16,185,129,0.20)', light: 'rgba(16,185,129,0.14)', bar: '#10b981' },
+    ferias: { dark: 'rgba(249,115,22,0.22)', light: 'rgba(249,115,22,0.16)', bar: '#f97316' },
+    ausencias: { dark: 'rgba(244,63,94,0.22)', light: 'rgba(244,63,94,0.15)', bar: '#f43f5e' }
+  };
+
+  const PC_COL_BAR_COLORS = {
+    T0: '#ef4444', T1: '#14b8a6', T2: '#3b82f6', T3: '#eab308',
+    CHEFE_ALA: '#8b5cf6', DIURNO_M: '#0ea5e9', DIURNO_F: '#ec4899',
+    CHEFIA_CH: '#f59e0b', CHEFIA_ADJ: '#fbbf24',
+    FOLGAS: '#22c55e', FERIAS: '#f97316', AUSENCIAS: '#dc2626'
+  };
+
+  function getDefaultPcTheme() {
+    return {
+      preset: 'noite_tatica',
+      chipStyle: 'neutral', // 'neutral' | 'bar' | 'group'
+      density: 'normal',    // 'compact' | 'normal' | 'comfortable'
+      bg: PC_THEME_PRESETS.noite_tatica.bg,
+      headerBg: PC_THEME_PRESETS.noite_tatica.headerBg,
+      weekendBg: PC_THEME_PRESETS.noite_tatica.weekendBg,
+      focusBg: PC_THEME_PRESETS.noite_tatica.focusBg
+    };
+  }
+
+  function getPcThemeConfig() {
+    const def = getDefaultPcTheme();
+    if (typeof getCurrentUserPrefs !== 'function') return def;
+    const prefs = getCurrentUserPrefs();
+    if (!prefs.pcTheme || typeof prefs.pcTheme !== 'object') return def;
+    return { ...def, ...prefs.pcTheme };
+  }
+
+  function savePcThemeConfig(nextTheme) {
+    if (typeof getCurrentUserPrefs !== 'function') return;
+    const prefs = getCurrentUserPrefs();
+    prefs.pcTheme = { ...getDefaultPcTheme(), ...nextTheme };
+    if (typeof saveState === 'function') saveState(true);
+    if (typeof window.pushUserPrefsFast === 'function' && typeof getUserPrefKey === 'function') {
+      window.pushUserPrefsFast(getUserPrefKey(), prefs);
+    }
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = String(hex || '').replace('#', '').trim();
+    if (clean.length !== 6) return hex;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function applyPcThemeToContainer(container) {
+    if (!container) return;
+    const cfg = getPcThemeConfig();
+    const base = PC_THEME_PRESETS[cfg.preset] || PC_THEME_PRESETS.noite_tatica;
+    const isLight = typeof isHexColorLight === 'function'
+      ? isHexColorLight(cfg.bg || base.bg)
+      : Boolean(base.isLight);
+
+    container.classList.toggle('pc-theme-light', isLight);
+    container.classList.remove('pc-density-compact', 'pc-density-normal', 'pc-density-comfortable');
+    container.classList.add(`pc-density-${cfg.density || 'normal'}`);
+
+    container.style.setProperty('--pc-bg', cfg.bg || base.bg);
+    container.style.setProperty('--pc-surface', isLight ? '#ffffff' : base.surface);
+    container.style.setProperty('--pc-header-bg', cfg.headerBg || base.headerBg);
+    container.style.setProperty('--pc-subhead-bg', isLight ? '#f1f5f9' : base.subheadBg);
+    container.style.setProperty('--pc-border', base.border);
+    container.style.setProperty('--pc-group-sep', base.groupSep);
+    container.style.setProperty('--pc-text', base.text);
+    container.style.setProperty('--pc-chip-bg', base.chipBg);
+    container.style.setProperty('--pc-chip-border', base.chipBorder);
+    container.style.setProperty('--pc-chip-text', base.chipText);
+    container.style.setProperty('--pc-weekend-bg', hexToRgba(cfg.weekendBg || base.weekendBg, isLight ? 0.55 : 0.42));
+    container.style.setProperty('--pc-focus-bg', hexToRgba(cfg.focusBg || base.focusBg, isLight ? 0.45 : 0.22));
+  }
 
   function loadPcPref() {
     try {
@@ -878,20 +1050,18 @@
       if (wrap) {
         wrap.querySelectorAll('.pc-borrao-chip').forEach((chipBtn) => {
           const isMatch = Number(chipBtn.dataset.elId) === Number(elId);
+          chipBtn.classList.toggle('pc-chip-selected', isMatch);
           chipBtn.classList.toggle('bg-sky-500/30', isMatch);
           chipBtn.classList.toggle('text-sky-100', isMatch);
           chipBtn.classList.toggle('ring-1', isMatch);
           chipBtn.classList.toggle('ring-sky-300', isMatch);
-          chipBtn.classList.toggle('bg-slate-800/95', !isMatch);
-          chipBtn.classList.toggle('hover:bg-slate-700', !isMatch);
           chipBtn.classList.toggle('border', !isMatch);
-          chipBtn.classList.toggle('border-slate-700/80', !isMatch);
           if (isMatch) {
             chipBtn.style.backgroundColor = '';
             chipBtn.style.borderColor = '';
           } else {
-            chipBtn.style.backgroundColor = chipBtn.dataset.gradBg || '';
-            chipBtn.style.borderColor = chipBtn.dataset.gradBorder || '';
+            chipBtn.style.backgroundColor = chipBtn.dataset.chipBg || chipBtn.dataset.gradBg || '';
+            chipBtn.style.borderColor = chipBtn.dataset.chipBorder || chipBtn.dataset.gradBorder || '';
           }
         });
       }
@@ -965,6 +1135,10 @@
 
   function renderBorrãoMatrixHTML(metrics, focusDateISO, todayISO, q) {
     const MAX_ROWS_PER_CELL = 4;
+    const pcTheme = getPcThemeConfig();
+    const pcIsLight = typeof isHexColorLight === 'function'
+      ? isHexColorLight(pcTheme.bg)
+      : Boolean((PC_THEME_PRESETS[pcTheme.preset] || {}).isLight);
 
     const filterPool = (rawPool, groupKey) => {
       let pool = Array.isArray(rawPool) ? rawPool : [];
@@ -1080,16 +1254,29 @@
             ? metrics.gradCertasColorByDateAndEl.get(`${dISO}|${x.el.id}`)
             : undefined;
           const gradPalette = gradColorIdx !== undefined ? GRAD_CERTAS_PALETTE[gradColorIdx] : null;
-          const gradDataAttrs = gradPalette
-            ? `data-grad-bg="${gradPalette.bg}" data-grad-border="${gradPalette.border}"`
-            : '';
-          const gradStyleAttr = (!isSelected && gradPalette)
-            ? `style="background-color:${gradPalette.bg};border-color:${gradPalette.border};"`
-            : '';
+          const chipBgVal = gradPalette
+            ? gradPalette.bg
+            : (pcTheme.chipStyle === 'group' && PC_GROUP_TINTS[groupKey]
+              ? (pcIsLight ? PC_GROUP_TINTS[groupKey].light : PC_GROUP_TINTS[groupKey].dark)
+              : '');
+          const chipBorderVal = gradPalette ? gradPalette.border : '';
+          const chipDataAttrs =
+            (gradPalette ? `data-grad-bg="${gradPalette.bg}" data-grad-border="${gradPalette.border}" ` : '') +
+            (chipBgVal ? `data-chip-bg="${chipBgVal}" ` : '') +
+            (chipBorderVal ? `data-chip-border="${chipBorderVal}" ` : '');
+          const extraStyles = [];
+          if (!isSelected) {
+            if (chipBgVal) extraStyles.push(`background-color:${chipBgVal}`);
+            if (chipBorderVal) extraStyles.push(`border-color:${chipBorderVal}`);
+            if (pcTheme.chipStyle === 'bar' && PC_COL_BAR_COLORS[colKey]) {
+              extraStyles.push(`border-left:3px solid ${PC_COL_BAR_COLORS[colKey]}`);
+            }
+          }
+          const chipStyleAttr = extraStyles.length ? `style="${extraStyles.join(';')};"` : '';
           return `
-            <button type="button" data-el-id="${x.el.id}" data-date="${dISO}" ${gradDataAttrs} ${gradStyleAttr}
+            <button type="button" data-el-id="${x.el.id}" data-date="${dISO}" ${chipDataAttrs}${chipStyleAttr}
               class="pc-borrao-chip w-full text-left px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center justify-between gap-1 truncate transition
-              ${isSelected ? 'bg-sky-500/30 text-sky-100 ring-1 ring-sky-300' : 'bg-slate-800/95 hover:bg-slate-700 text-slate-100 border border-slate-700/80'}
+              ${isSelected ? 'pc-chip-selected bg-sky-500/30 text-sky-100 ring-1 ring-sky-300' : 'border'}
               ${x.isEscEdited ? 'border-l-2 border-l-amber-400' : ''}"
               title="${escapeHtml(formatElementShortLabel(x.el))} • ${formatDatePT(dISO)}${x.isTempRole ? ` • Função Temporária: ${escapeHtml(TEMP_ROLE_LABELS[chipRole] || chipRole)}${x.tempRoleNote ? ` (${escapeHtml(x.tempRoleNote)})` : ''}` : ''} • Clique: Notas | Segure: Alterar Turno">
               <span class="truncate">${escapeHtml(shortLbl)}</span>
@@ -1104,7 +1291,7 @@
       }).join('');
 
       return `
-        <tr data-row-date="${dISO}" class="pc-borrao-day-row hover:bg-slate-900/50">
+        <tr data-row-date="${dISO}" data-weekend="${isWeekend ? '1' : '0'}" data-focus="${isFocus ? '1' : '0'}" class="pc-borrao-day-row hover:bg-slate-900/50">
           <td data-focus-date="${dISO}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}Clique para posicionar na 1.ª linha">
             <div class="text-[11px] font-black leading-tight">${dNum} • ${WEEKDAY_SHORT[wdIdx]}</div>
             ${holiday ? `<div class="text-[8.5px] font-bold truncate max-w-[96px] opacity-90">${escapeHtml(holiday)}</div>` : ''}
@@ -1195,6 +1382,7 @@
   function renderEscaladorPcDashboard() {
     const container = document.getElementById('escaladorPcView');
     if (!container) return;
+    applyPcThemeToContainer(container);
 
     if (typeof getUserT1Minus1 === 'function' && getUserT1Minus1() && typeof getCurrentUserPrefs === 'function') {
       getCurrentUserPrefs().t1Minus1 = false;
@@ -1321,6 +1509,9 @@
               <span>🔄 Função Temp.</span>
               ${ensureRoleOverridesStore().length > 0 ? `<span class="px-1.5 rounded-full bg-violet-400 text-slate-950 text-[10px] font-black">${ensureRoleOverridesStore().length}</span>` : ''}
             </button>
+            <button type="button" id="btnPcAppearance" class="px-2.5 py-1 rounded-xl border border-pink-500/60 bg-pink-950/40 hover:bg-pink-900/50 text-pink-200 text-xs font-bold transition whitespace-nowrap" title="Personalizar tema, cores e densidade do PC Escalador">
+              🎨 Aparência
+            </button>
             <button type="button" id="btnPcToggleStats" class="px-2.5 py-1 rounded-xl border text-xs font-bold transition whitespace-nowrap ${pcShowStats ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">
               📊 ${pcShowStats ? 'Ocultar Estatística' : 'Ver Estatística'}
             </button>
@@ -1410,6 +1601,7 @@
       if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
     document.getElementById('btnPcTempRoles')?.addEventListener('click', openTempRoleModal);
+    document.getElementById('btnPcAppearance')?.addEventListener('click', openPcAppearanceModal);
     document.getElementById('btnPcToggleStats')?.addEventListener('click', () => { pcShowStats = !pcShowStats; renderEscaladorPcDashboard(); });
     document.getElementById('btnPcExportCsv')?.addEventListener('click', () => {
       const blob = new Blob([buildMonthCsv(metrics)], { type: 'text/csv;charset=utf-8;' });
@@ -1764,6 +1956,168 @@
         } else if (window.confirm(confirmMsg)) {
           performDelete();
         }
+      });
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  /* ==================== MODAL DE APARÊNCIA (PC ESCALADOR) ==================== */
+
+  function ensurePcAppearanceModalDOM() {
+    let modal = document.getElementById('pcAppearanceModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'pcAppearanceModal';
+    modal.className = 'fixed inset-0 bg-black/60 z-[72] hidden flex items-end sm:items-center justify-end p-0 sm:p-4';
+    modal.innerHTML = `
+      <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div>
+            <h3 class="font-extrabold text-sm sm:text-base text-white">🎨 Aparência do PC Escalador</h3>
+            <p class="text-[11px] text-slate-400">Independente do modo Individual • alterações em tempo real</p>
+          </div>
+          <button id="btnClosePcAppearance" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+        </div>
+        <div id="pcAppearanceBody" class="p-4 overflow-y-auto space-y-4 text-xs"></div>
+        <div class="px-4 py-3 border-t border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60 shrink-0">
+          <button id="btnResetPcAppearance" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">Repor Padrão</button>
+          <button id="btnDonePcAppearance" type="button" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow">Concluir</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    const closeFn = () => modal.classList.add('hidden');
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeFn(); });
+    modal.querySelector('#btnClosePcAppearance')?.addEventListener('click', closeFn);
+    modal.querySelector('#btnDonePcAppearance')?.addEventListener('click', closeFn);
+    modal.querySelector('#btnResetPcAppearance')?.addEventListener('click', () => {
+      savePcThemeConfig(getDefaultPcTheme());
+      renderEscaladorPcDashboard();
+      openPcAppearanceModal();
+      if (typeof showToast === 'function') showToast('Aparência do PC Escalador reposta para o padrão.');
+    });
+    return modal;
+  }
+
+  function openPcAppearanceModal() {
+    const modal = ensurePcAppearanceModalDOM();
+    const body = document.getElementById('pcAppearanceBody');
+    if (!modal || !body) return;
+    const cur = getPcThemeConfig();
+
+    const presetsHtml = Object.entries(PC_THEME_PRESETS).map(([key, p]) => {
+      const active = cur.preset === key;
+      return `
+        <button type="button" data-preset="${key}"
+          class="btn-pc-preset w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between gap-2 ${active ? 'border-sky-400 ring-2 ring-sky-400/40 bg-slate-800' : 'border-slate-700 bg-slate-950/70 hover:bg-slate-800/80'}">
+          <div class="min-w-0">
+            <div class="font-extrabold text-white text-xs">${escapeHtml(p.name)}</div>
+            <div class="text-[10.5px] text-slate-400 truncate">${escapeHtml(p.desc)}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="w-4 h-4 rounded-full border border-slate-500" style="background:${p.bg};"></span>
+            <span class="w-4 h-4 rounded-full border border-slate-500" style="background:${p.headerBg};"></span>
+            <span class="w-4 h-4 rounded-full border border-slate-500" style="background:${p.focusBg};"></span>
+          </div>
+        </button>`;
+    }).join('');
+
+    const chipStyles = [
+      { key: 'neutral', label: 'Minimalista', desc: 'Fundo neutro' },
+      { key: 'bar', label: 'Barra Turno', desc: 'Risca colorida' },
+      { key: 'group', label: 'Por Grupo', desc: 'Fundo suave' }
+    ];
+    const densities = [
+      { key: 'compact', label: 'Compacto' },
+      { key: 'normal', label: 'Normal' },
+      { key: 'comfortable', label: 'Confortável' }
+    ];
+
+    body.innerHTML = `
+      <div class="space-y-2">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-sky-300">1. Temas Prontos (1 clique)</div>
+        <div class="space-y-1.5">${presetsHtml}</div>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-slate-800">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-300">2. Cores Livres da Grelha</div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Fundo Geral</span>
+            <input type="color" id="pcColorBg" value="${cur.bg}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Cabeçalhos</span>
+            <input type="color" id="pcColorHeader" value="${cur.headerBg}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Fim de Semana</span>
+            <input type="color" id="pcColorWeekend" value="${cur.weekendBg}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Dia em Foco</span>
+            <input type="color" id="pcColorFocus" value="${cur.focusBg}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-slate-800">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-300">3. Estilo dos Chips (Borrão)</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          ${chipStyles.map((s) => `
+            <button type="button" data-chip-style="${s.key}"
+              class="btn-pc-chip-style p-2 rounded-xl border text-center transition ${cur.chipStyle === s.key ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'}">
+              <div class="font-extrabold text-[11px]">${s.label}</div>
+              <div class="text-[9.5px] opacity-80">${s.desc}</div>
+            </button>`).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-slate-800">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-violet-300">4. Densidade da Grelha</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          ${densities.map((d) => `
+            <button type="button" data-density="${d.key}"
+              class="btn-pc-density py-2 px-2 rounded-xl border font-extrabold text-[11px] transition ${cur.density === d.key ? 'border-violet-400 bg-violet-500/20 text-violet-200' : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'}">
+              ${d.label}
+            </button>`).join('')}
+        </div>
+      </div>
+    `;
+
+    const applyAndRefresh = (patch) => {
+      const updated = { ...getPcThemeConfig(), ...patch };
+      savePcThemeConfig(updated);
+      renderEscaladorPcDashboard();
+    };
+
+    body.querySelectorAll('.btn-pc-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        const p = PC_THEME_PRESETS[key];
+        if (!p) return;
+        applyAndRefresh({ preset: key, bg: p.bg, headerBg: p.headerBg, weekendBg: p.weekendBg, focusBg: p.focusBg });
+        openPcAppearanceModal();
+      });
+    });
+
+    body.querySelector('#pcColorBg')?.addEventListener('input', (e) => applyAndRefresh({ bg: e.target.value }));
+    body.querySelector('#pcColorHeader')?.addEventListener('input', (e) => applyAndRefresh({ headerBg: e.target.value }));
+    body.querySelector('#pcColorWeekend')?.addEventListener('input', (e) => applyAndRefresh({ weekendBg: e.target.value }));
+    body.querySelector('#pcColorFocus')?.addEventListener('input', (e) => applyAndRefresh({ focusBg: e.target.value }));
+
+    body.querySelectorAll('.btn-pc-chip-style').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyAndRefresh({ chipStyle: btn.dataset.chipStyle });
+        openPcAppearanceModal();
+      });
+    });
+
+    body.querySelectorAll('.btn-pc-density').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyAndRefresh({ density: btn.dataset.density });
+        openPcAppearanceModal();
       });
     });
 

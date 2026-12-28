@@ -381,3 +381,138 @@
 .pc-matrix-table tbody tr.pc-borrao-day-row td {
   border-bottom: 1px solid #94a3b8 !important;
 }
+
+/* ==================== TEMAS E APARÊNCIA — PC ESCALADOR (v9.15.3) ==================== */
+#escaladorPcView {
+  --pc-bg: #020617;
+  --pc-surface: #0f172a;
+  --pc-header-bg: #0f172a;
+  --pc-subhead-bg: #020617;
+  --pc-border: #334155;
+  --pc-group-sep: #94a3b8;
+  --pc-text: #f8fafc;
+  --pc-muted: #94a3b8;
+  --pc-chip-bg: #1e293b;
+  --pc-chip-border: #334155;
+  --pc-chip-text: #f1f5f9;
+  --pc-weekend-bg: rgba(30, 41, 59, 0.42);
+  --pc-focus-bg: rgba(14, 165, 233, 0.16);
+  background-color: var(--pc-bg) !important;
+  color: var(--pc-text);
+  min-height: 100%;
+}
+
+#escaladorPcView .pc-surface-card {
+  background-color: var(--pc-surface) !important;
+  border-color: var(--pc-border) !important;
+  color: var(--pc-text) !important;
+}
+
+#escaladorPcView #pcMatrixScrollWrap {
+  background-color: var(--pc-bg) !important;
+  border-color: var(--pc-border) !important;
+}
+
+#escaladorPcView .pc-matrix-table thead tr.pc-borrao-head-row1 th,
+#escaladorPcView .pc-matrix-table thead th.pc-sticky-corner {
+  background-color: var(--pc-header-bg) !important;
+  border-color: var(--pc-border) !important;
+}
+
+#escaladorPcView .pc-matrix-table thead tr.pc-borrao-head-row2 th {
+  background-color: var(--pc-subhead-bg) !important;
+  border-color: var(--pc-border) !important;
+  color: var(--pc-text) !important;
+}
+
+#escaladorPcView .pc-matrix-table tbody td {
+  border-color: var(--pc-border) !important;
+}
+
+#escaladorPcView .pc-borrao-group-start {
+  border-left: 2px solid var(--pc-group-sep) !important;
+}
+
+#escaladorPcView tbody tr.pc-borrao-day-row td {
+  border-bottom: 1px solid var(--pc-group-sep) !important;
+}
+
+#escaladorPcView tbody tr.pc-borrao-day-row[data-weekend="1"] td:not(.pc-sticky-col) {
+  background-color: var(--pc-weekend-bg);
+}
+
+#escaladorPcView tbody tr.pc-borrao-day-row[data-focus="1"] td:not(.pc-sticky-col) {
+  background-color: var(--pc-focus-bg) !important;
+}
+
+#escaladorPcView .pc-borrao-chip:not(.pc-chip-selected) {
+  background-color: var(--pc-chip-bg);
+  border-color: var(--pc-chip-border);
+  color: var(--pc-chip-text);
+}
+
+#escaladorPcView .pc-borrao-chip:not(.pc-chip-selected):hover {
+  filter: brightness(1.08);
+}
+
+/* Adaptação de contraste para temas claros (Papel de Borrão / Alto Contraste) */
+#escaladorPcView.pc-theme-light .text-white,
+#escaladorPcView.pc-theme-light .text-slate-100,
+#escaladorPcView.pc-theme-light .text-slate-200 {
+  color: #0f172a !important;
+}
+
+#escaladorPcView.pc-theme-light .text-slate-300,
+#escaladorPcView.pc-theme-light .text-slate-400 {
+  color: #475569 !important;
+}
+
+#escaladorPcView.pc-theme-light .bg-slate-900,
+#escaladorPcView.pc-theme-light .bg-slate-900\/90,
+#escaladorPcView.pc-theme-light .bg-slate-950,
+#escaladorPcView.pc-theme-light .bg-slate-950\/70 {
+  background-color: var(--pc-surface) !important;
+  border-color: var(--pc-border) !important;
+}
+
+#escaladorPcView.pc-theme-light .bg-slate-800 {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th {
+  filter: brightness(0.72) saturate(1.35);
+}
+
+#escaladorPcView.pc-theme-light .pc-sticky-col:not(.bg-sky-500):not(.bg-rose-950\/90) {
+  background-color: var(--pc-header-bg) !important;
+  color: #0f172a !important;
+}
+
+#escaladorPcView.pc-theme-light tbody tr.pc-borrao-day-row:hover {
+  background-color: rgba(15, 23, 42, 0.04) !important;
+}
+
+#escaladorPcView.pc-theme-light .pc-borrao-chip:not(.pc-chip-selected):hover {
+  filter: brightness(0.95);
+}
+
+/* Densidade da grelha */
+#escaladorPcView.pc-density-compact .pc-borrao-chip {
+  padding: 1px 4px !important;
+  font-size: 9px !important;
+  line-height: 1.15 !important;
+}
+#escaladorPcView.pc-density-compact .pc-matrix-table td {
+  padding: 2px !important;
+}
+
+#escaladorPcView.pc-density-comfortable .pc-borrao-chip {
+  padding: 4px 7px !important;
+  font-size: 11.5px !important;
+  line-height: 1.25 !important;
+}
+#escaladorPcView.pc-density-comfortable .pc-matrix-table td {
+  padding: 5px !important;
+}
