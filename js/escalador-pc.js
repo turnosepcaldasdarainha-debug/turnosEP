@@ -1,14 +1,12 @@
-/* Turnos EP — v9.15.3 — Modo Todos (PC Escalador)
-   Layout principal inspirado em "Borrão escala" (dias 1..30/31 à esquerda,
-   colunas agrupadas na horizontal) + alternância para Layout Clássico. */
+/* Turnos EP — v9.15.4 — Modo Todos (PC Escalador — Borrão Escala)
+   Layout inspirado em "Borrão escala" (dias 1..30/31 à esquerda,
+   colunas agrupadas na horizontal) com personalização de aparência individual. */
 (function () {
   'use strict';
 
   const PC_PREF_KEY = 'turnos_ep_pc_escalador_mode_v1'; // 'auto' | 'pc' | 'mobile'
-  const PC_STYLE_KEY = 'turnos_ep_pc_escalador_style_v1'; // 'borrao' | 'classic'
 
   let pcLayoutPref = loadPcPref();
-  let pcStyleMode = loadPcStyle(); // 'borrao' (principal) | 'classic' (anterior)
   let pcYear = new Date().getFullYear();
   let pcMonth = new Date().getMonth();
   let pcFocusDate = null;
@@ -16,7 +14,6 @@
   let pcActiveFilter = 'all';
   let pcSearchQuery = '';
   let pcShowStats = false;
-  let pcSortMode = 'scale'; // 'scale' | 'shift' | 'alpha'
   let pcSoloElementId = null;
 
   let activeEscNoteElId = null;
@@ -265,19 +262,6 @@
     try { localStorage.setItem(PC_PREF_KEY, mode); } catch (e) {}
   }
 
-  function loadPcStyle() {
-    try {
-      const v = localStorage.getItem(PC_STYLE_KEY);
-      if (v === 'borrao' || v === 'classic') return v;
-    } catch (e) {}
-    return 'borrao';
-  }
-
-  function savePcStyle(mode) {
-    pcStyleMode = mode === 'classic' ? 'classic' : 'borrao';
-    try { localStorage.setItem(PC_STYLE_KEY, pcStyleMode); } catch (e) {}
-  }
-
   function loadEscalaEpProfilesFromLocal() {
     try {
       const raw = localStorage.getItem(ESCALA_EP_LOCAL_KEY);
@@ -338,8 +322,6 @@
 
   function enableEscaladorPcOnStartup() {
     savePcPref('pc');
-    savePcStyle('borrao');
-    pcStyleMode = 'borrao';
     if (typeof appState === 'object' && appState) appState.displayMode = 'all';
   }
 
@@ -589,20 +571,6 @@
     const n = normText(raw);
     if (n.includes('guarda') || n.includes('instruendo') || n === 'g') return 'Guarda Principal/Guarda';
     return raw;
-  }
-
-  function getShiftSortRankForFocus(elId, focusDateISO) {
-    const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, focusDateISO) : [];
-    const codes = (items || []).filter((it) => it && !it.isCededNormalCard).map((it) => String(it.code || '').toUpperCase());
-    if (codes.includes('T0')) return 0;
-    if (codes.includes('T1')) return 1;
-    if (codes.includes('T2')) return 2;
-    if (codes.includes('T3')) return 3;
-    if (codes.some((c) => c === 'DIURNO' || c === 'DIA')) return 4;
-    if (codes.some((c) => c === 'O' || c === 'O +SE' || c === 'FOLGA')) return 5;
-    if (codes.some((c) => c === 'F' || c === 'FÉRIAS' || c === 'FERIAS')) return 6;
-    if (codes.some((c) => c === 'A' || c === 'AUSÊNCIA' || c === 'AUSENCIA')) return 7;
-    return 8;
   }
 
   function getMonthDates(year, monthIndex) {
@@ -1149,7 +1117,7 @@
         pool = pool.filter((x) => metrics.sets[pcActiveFilter].has(Number(x.el.id)));
       }
       if (q) {
-        pool = pool.filter((x) => normText(`${x.el.scaleNum || ''} ${x.el.name || ''} ${x.el.usualName || ''} ${getSectorName(x.el)}`).includes(q));
+        pool = pool.filter((x) => normText(`${x.el.scaleNum || ''} ${x.el.name || ''} ${x.el.usualName || ''} ${x.el.scaleName || ''} ${getSectorName(x.el)}`).includes(q));
       }
       return pool;
     };
@@ -1316,69 +1284,6 @@
       </div>`;
   }
 
-  function renderClassicMatrixHTML(metrics, focusDateISO, todayISO, q) {
-    const visibleElements = metrics.elements.filter((el) => {
-      const id = Number(el.id);
-      if (pcSoloElementId !== null) return id === Number(pcSoloElementId);
-      if (pcActiveFilter !== 'all' && (!metrics.sets[pcActiveFilter] || !metrics.sets[pcActiveFilter].has(id))) return false;
-      if (q && !normText(`${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${getSectorName(el)}`).includes(q)) return false;
-      return true;
-    });
-
-    if (pcSortMode === 'shift') {
-      visibleElements.sort((a, b) => getShiftSortRankForFocus(Number(a.id), focusDateISO) - getShiftSortRankForFocus(Number(b.id), focusDateISO) || compareScaleNumbers(a, b));
-    } else if (pcSortMode === 'alpha') {
-      visibleElements.sort((a, b) => String(getElementDisplayName(a) || '').localeCompare(String(getElementDisplayName(b) || ''), 'pt'));
-    }
-
-    const dayHeadersHtml = metrics.monthDates.map((dISO) => {
-      const dt = parseDateISO(dISO);
-      const wdIdx = (dt.getDay() + 6) % 7;
-      const isFocus = dISO === focusDateISO;
-      const cls = isFocus ? 'bg-sky-500 text-slate-950' : (dISO === todayISO ? 'bg-sky-900/80 text-sky-200' : (wdIdx >= 5 ? 'bg-slate-800/90 text-amber-300' : 'bg-slate-900 text-slate-300'));
-      return `<th data-focus-date="${dISO}" class="pc-day-th cursor-pointer border border-slate-700/80 px-1 py-1 text-center text-[10px] font-extrabold min-w-[36px] ${cls}"><div>${WEEKDAY_SHORT[wdIdx].slice(0, 1)}</div><div>${dISO.slice(8, 10)}</div></th>`;
-    }).join('');
-
-    const rowsHtml = !visibleElements.length
-      ? `<tr><td colspan="${metrics.monthDates.length + 3}" class="text-center py-8 text-slate-400 text-xs">Nenhum elemento encontrado.</td></tr>`
-      : visibleElements.map((el) => {
-          const id = Number(el.id);
-          const normDates = metrics.normalSwapDatesByEl.has(id) ? Array.from(metrics.normalSwapDatesByEl.get(id)).join(', ') : '';
-          const st = metrics.elStats.get(id) || {};
-          const dayCells = metrics.monthDates.map((dISO) => {
-            const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(id, dISO) : [];
-            const noteMeta = getEscaladorNotesSummaryForCell(id, dISO);
-            const noteIcon = noteMeta.hasAny ? `<span class="ml-0.5 text-[8px]">${noteMeta.hasEscalaDiaria ? '📋' : '📌'}</span>` : '';
-            if (!items || !items.length) return `<td data-el-id="${id}" data-date="${dISO}" class="pc-matrix-cell cursor-pointer border border-slate-800/90 text-center text-[9px] text-slate-600">—${noteIcon}</td>`;
-            const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(items[0].code) : { code: items[0].code, bg: '#334155', text: '#fff' };
-            const codesTxt = items.map((it) => (typeof getShiftConfig === 'function' ? getShiftConfig(it.code).code : it.code)).join('+');
-            return `<td data-el-id="${id}" data-date="${dISO}" class="pc-matrix-cell cursor-pointer border border-slate-800/90 p-0.5 text-center"><div class="rounded text-[10.5px] font-extrabold px-1 py-1 truncate" style="background-color:${cfg.bg};color:${cfg.text};">${escapeHtml(codesTxt)}${noteIcon}</div></td>`;
-          }).join('');
-          return `
-            <tr>
-              <td data-select-el-id="${id}" class="pc-sticky-col pc-select-element-cell cursor-pointer border border-slate-700/80 bg-slate-900 px-2 py-1 text-left text-[11px] font-extrabold text-white truncate">${el.scaleNum ? `<span class="text-sky-400 mr-1">${escapeHtml(el.scaleNum)}</span>` : ''}${escapeHtml(getElementUsualNameUpper(el))}</td>
-              <td class="border border-slate-700/80 bg-slate-950/70 px-1.5 py-1 text-[9.5px] text-rose-300 truncate">${escapeHtml(normDates || '—')}</td>
-              ${dayCells}
-              <td class="border border-slate-700/80 bg-slate-950/70 px-1.5 py-1 text-center text-[9.5px] font-mono text-slate-300 whitespace-nowrap">T0:${st.T0 || 0} T1:${st.T1 || 0} T2:${st.T2 || 0} T3:${st.T3 || 0}</td>
-            </tr>`;
-        }).join('');
-
-    return `
-      <div id="pcMatrixScrollWrap" class="bg-slate-950 border border-slate-700 rounded-2xl overflow-auto max-h-[64vh] shadow-xl">
-        <table class="pc-matrix-table border-collapse w-full">
-          <thead>
-            <tr>
-              <th class="pc-sticky-corner border border-slate-700 bg-slate-900 px-2 py-2 text-left text-[11px] font-extrabold text-white min-w-[210px]">Elemento / Sector</th>
-              <th class="border border-slate-700 bg-slate-900 px-1.5 py-2 text-left text-[10px] font-extrabold text-rose-300 min-w-[95px]">Trocas Norm.</th>
-              ${dayHeadersHtml}
-              <th class="border border-slate-700 bg-slate-900 px-2 py-2 text-center text-[10px] font-extrabold text-slate-300 min-w-[125px]">Resumo Mês</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </div>`;
-  }
-
   function renderEscaladorPcDashboard() {
     const container = document.getElementById('escaladorPcView');
     if (!container) return;
@@ -1405,9 +1310,6 @@
       pcYear = dtToday.getFullYear();
       pcMonth = dtToday.getMonth();
       pcFocusDate = todayISO;
-      if (typeof isLevel1a === 'function' && isLevel1a()) {
-        pcStyleMode = 'borrao';
-      }
       pcInitializedForSession = true;
     }
 
@@ -1417,7 +1319,6 @@
     const metrics = computeEscaladorMetrics(pcYear, pcMonth, pcFocusDate);
     const todayISO = formatDateISO(new Date());
     const q = normText(pcSearchQuery);
-    const isBorrão = pcStyleMode !== 'classic';
 
     const cards = [
       { key: 'all', title: 'Todos', count: metrics.sets.all.size, cls: 'border-slate-600 text-white' },
@@ -1482,13 +1383,8 @@
         <div class="bg-slate-900 border border-slate-700 rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold whitespace-nowrap">
-              ${isBorrão ? '📋 Borrão Escala (PC)' : '🖥️ PC Escalador Clássico'}
+              📋 Borrão Escala (PC)
             </span>
-            <button type="button" id="btnPcToggleStyle"
-              class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-sky-500/50 text-[11px] font-extrabold text-sky-200 transition whitespace-nowrap"
-              title="Alternar entre o novo layout Borrão Escala e o PC Escalador clássico">
-              ${isBorrão ? '↩️ Layout Clássico' : '📋 Layout Borrão'}
-            </button>
             <button type="button" id="btnPcPrevMonth" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">◀</button>
             <span class="text-xs sm:text-sm font-extrabold text-white min-w-[116px] text-center whitespace-nowrap">${MONTH_NAMES[pcMonth]} ${pcYear}</span>
             <button type="button" id="btnPcNextMonth" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">▶</button>
@@ -1529,20 +1425,12 @@
           <div class="flex flex-wrap items-center gap-2">
             <span>Filtro ativo: <strong class="text-sky-300">${soloElObj ? `Apenas: ${escapeHtml(formatElementShortLabel(soloElObj))}` : (FILTER_LABELS[pcActiveFilter] || pcActiveFilter)}</strong></span>
             ${soloElObj ? `<button type="button" id="btnPcClearSoloEl" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold">✕ Mostrar todos</button>` : ''}
-            ${!isBorrão ? `
-              <label class="inline-flex items-center gap-1.5 text-[10.5px] text-slate-300">
-                <span>Ordenar:</span>
-                <select id="pcEscaladorSortSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-[10.5px] font-bold text-white">
-                  <option value="scale" ${pcSortMode === 'scale' ? 'selected' : ''}>Nr. Escala</option>
-                  <option value="shift" ${pcSortMode === 'shift' ? 'selected' : ''}>Ordem de turno</option>
-                  <option value="alpha" ${pcSortMode === 'alpha' ? 'selected' : ''}>Alfabética</option>
-                </select>
-              </label>` : ''}
+
           </div>
           <span>Clique: Notas privadas (Nível 1a) &amp; Trocas • Segure: Alterar turno / Troca Normal</span>
         </div>
 
-        ${isBorrão ? renderBorrãoMatrixHTML(metrics, pcFocusDate, todayISO, q) : renderClassicMatrixHTML(metrics, pcFocusDate, todayISO, q)}
+        ${renderBorrãoMatrixHTML(metrics, pcFocusDate, todayISO, q)}
 
         <div class="bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden">
           <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
@@ -1580,10 +1468,6 @@
         </div>` : ''}
       </div>`;
 
-    document.getElementById('btnPcToggleStyle')?.addEventListener('click', () => {
-      savePcStyle(isBorrão ? 'classic' : 'borrao');
-      renderEscaladorPcDashboard();
-    });
     const shiftMonth = (delta) => {
       const d = new Date(pcYear, pcMonth + delta, 1);
       pcYear = d.getFullYear();
@@ -1596,7 +1480,26 @@
     document.getElementById('btnPcNextMonth')?.addEventListener('click', () => shiftMonth(1));
     document.getElementById('btnPcClearSearch')?.addEventListener('click', () => { pcSoloElementId = null; pcSearchQuery = ''; renderEscaladorPcDashboard(); document.getElementById('pcEscaladorSearch')?.focus(); });
     document.getElementById('pcEscaladorSearch')?.addEventListener('input', (e) => {
-      pcSoloElementId = null; pcSearchQuery = e.target.value || ''; renderEscaladorPcDashboard();
+      pcSoloElementId = null;
+      pcSearchQuery = e.target.value || '';
+      const qNorm = normText(pcSearchQuery);
+      if (qNorm && typeof appState === 'object' && appState) {
+        const matches = metrics.elements.filter((el) =>
+          normText(`${el.scaleNum || ''} ${el.name || ''} ${el.usualName || ''} ${el.scaleName || ''} ${getSectorName(el)}`).includes(qNorm)
+        );
+        let identifiedEl = null;
+        if (matches.length === 1) {
+          identifiedEl = matches[0];
+        } else if (matches.length > 1 && /^\d+$/.test(qNorm)) {
+          identifiedEl = matches.find((el) => normText(el.scaleNum || '') === qNorm) || null;
+        }
+        if (identifiedEl && Number(appState.selectedElement) !== Number(identifiedEl.id)) {
+          appState.selectedElement = Number(identifiedEl.id);
+          if (typeof saveState === 'function') saveState(false, true);
+          if (typeof syncControlsUI === 'function') syncControlsUI();
+        }
+      }
+      renderEscaladorPcDashboard();
       const inp = document.getElementById('pcEscaladorSearch');
       if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
@@ -1612,7 +1515,6 @@
       document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
       if (typeof showToast === 'function') showToast('CSV mensal exportado com sucesso!');
     });
-    document.getElementById('pcEscaladorSortSelect')?.addEventListener('change', (e) => { pcSortMode = e.target.value || 'scale'; renderEscaladorPcDashboard(); });
     container.querySelectorAll('.pc-filter-card').forEach((btn) => btn.addEventListener('click', () => {
       pcSoloElementId = null;
       const picked = btn.dataset.pcFilter || 'all';
@@ -1638,35 +1540,14 @@
       });
     });
 
-    container.querySelectorAll('.pc-select-element-cell').forEach((td) => {
-      td.addEventListener('click', () => {
-        const elId = Number(td.dataset.selectElId);
-        if (!elId) return;
-        appState.selectedElement = elId;
-        if (typeof saveState === 'function') saveState(false, true);
-        if (typeof syncControlsUI === 'function') syncControlsUI();
-        renderEscaladorPcDashboard();
-      });
-      td.addEventListener('dblclick', (e) => {
-        e.preventDefault(); e.stopPropagation();
-        const elId = Number(td.dataset.selectElId);
-        pcSoloElementId = (Number(pcSoloElementId) === elId) ? null : elId;
-        renderEscaladorPcDashboard();
-      });
-    });
-
-    container.querySelectorAll('.pc-matrix-cell').forEach((td) => {
-      bindCellGestures(td, () => ({ elId: Number(td.dataset.elId), dateISO: td.dataset.date }));
-    });
-
     requestAnimationFrame(() => {
       const outer = document.getElementById('calendarScrollContainer');
       if (outer) outer.scrollTop = 0;
     });
-    if (isBorrão && pcFocusDate) {
+    if (pcFocusDate) {
       scrollBorrãoRowToTop(pcFocusDate, 'auto');
     }
-    if (isBorrão) {
+    {
       const mWrap = document.getElementById('pcMatrixScrollWrap');
       if (mWrap) {
         let borraoScrollTimer = null;
