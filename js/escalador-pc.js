@@ -125,28 +125,31 @@
 
   async function fetchEscalaEpProfilesIfNeeded(force = false) {
     const now = Date.now();
-    if (!force && (isFetchingEscalaEpProfiles || (now - escalaEpProfilesFetchedAt < 120000))) return;
-    const cfg = window.scriptSyncCfg;
-    if (!cfg || !cfg.execUrl || !cfg.secret) return;
+    if (!force && (isFetchingEscalaEpProfiles || (now - escalaEpProfilesFetchedAt < 60000))) return;
+    if (typeof window === 'undefined' || !window.supabase) return;
 
     isFetchingEscalaEpProfiles = true;
     try {
-      const res = await fetch(cfg.execUrl, {
-        method: 'POST',
-        mode: 'cors',
-        redirect: 'follow',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ key: cfg.secret, secret: cfg.secret, action: 'getEscala' })
+      const sb = window.supabase.createClient(
+        'https://zauzqdnppzayqwngpaog.supabase.co',
+        'sb_publishable_gX5hkGh8Ny3tnL2FBDJ-XA_sezNpsM7'
+      );
+      const { data, error } = await sb.from('escala_profiles').select('element_id, main_role, restricted');
+      if (error) throw error;
+
+      const nextProfiles = {};
+      (data || []).forEach((p) => {
+        nextProfiles[String(p.element_id)] = {
+          mainRole: p.main_role || 'Guarda (Geral)',
+          restricted: Array.isArray(p.restricted) ? p.restricted : []
+        };
       });
-      const json = await res.json();
-      if (json && json.ok && json.escalaData && json.escalaData.profiles) {
-        const prevSig = JSON.stringify(escalaEpProfiles);
-        escalaEpProfiles = json.escalaData.profiles;
-        escalaEpProfilesFetchedAt = Date.now();
-        if (prevSig !== JSON.stringify(escalaEpProfiles) && isEscaladorPcActive()) {
-          renderEscaladorPcDashboard();
-        }
+
+      const prevSig = JSON.stringify(escalaEpProfiles);
+      escalaEpProfiles = nextProfiles;
+      escalaEpProfilesFetchedAt = Date.now();
+      if (prevSig !== JSON.stringify(escalaEpProfiles) && isEscaladorPcActive()) {
+        renderEscaladorPcDashboard();
       }
     } catch (e) {} finally {
       isFetchingEscalaEpProfiles = false;
@@ -374,16 +377,28 @@
   }
 
   function getElementRoleBucket(el, dateISO = '') {
+    // 1. Prioridade máxima: Função Temporária ativa na data
     if (el && dateISO) {
       const ov = getActiveRoleOverrideForDate(el.id, dateISO);
       if (ov && ov.role) return String(ov.role);
     }
-    const mainRole = normText(`${getEscalaEpMainRole(el)} ${el && el.role ? el.role : ''}`);
-    const fullRole = normText(`${mainRole} ${el && el.category ? el.category : ''}`);
-    if (fullRole.includes('chefe de ala') || fullRole.includes('chefe ala')) return 'chefe_ala';
-    if (fullRole.includes('adjunto')) return 'adjunto';
-    if (isChefiaCategory(el) || mainRole.includes('chefe') || fullRole.includes('comissario')) return 'chefe';
-    if (fullRole.includes('graduado')) return 'graduado';
+
+    // 2. Prioridade seguinte: Função Principal definida na Escala EP (sobrepõe-se à categoria)
+    const escalaMain = normText(getEscalaEpMainRole(el));
+    if (escalaMain) {
+      if (escalaMain.includes('graduado')) return 'graduado';
+      if (escalaMain.includes('chefe de ala') || escalaMain.includes('chefe ala')) return 'chefe_ala';
+      if (escalaMain.includes('adjunto')) return 'adjunto';
+      if (escalaMain === 'chefia' || escalaMain.includes('chefe')) return 'chefe';
+      return 'elemento';
+    }
+
+    // 3. Fallback (apenas se não tiver Função Principal definida na Escala EP)
+    const fallbackRole = normText(`${el && el.role ? el.role : ''} ${el && el.category ? el.category : ''}`);
+    if (fallbackRole.includes('chefe de ala') || fallbackRole.includes('chefe ala')) return 'chefe_ala';
+    if (fallbackRole.includes('adjunto')) return 'adjunto';
+    if (fallbackRole.includes('graduado')) return 'graduado';
+    if (isChefiaCategory(el) || fallbackRole.includes('comissario')) return 'chefe';
     return 'elemento';
   }
 
@@ -593,7 +608,7 @@
           dayBucket.CHEFE_ALA.push(entry);
         }
         const isRegularDiurno = codes.some((c) => c === 'DIURNO' || c === 'DIA');
-        if ((isRegularDiurno || hasPat) && !isChefiaCategory(el)) {
+        if ((isRegularDiurno || hasPat) && dayRoleBucket !== 'chefe' && dayRoleBucket !== 'adjunto') {
           const diurnoEntry = hasPat ? { ...entry, diurnoTag: 'PAT' } : entry;
           if (genderBucket === 'M') dayBucket.DIURNO_M.push(diurnoEntry);
           if (genderBucket === 'F') dayBucket.DIURNO_F.push(diurnoEntry);
