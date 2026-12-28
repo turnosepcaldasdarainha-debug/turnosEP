@@ -515,20 +515,15 @@
         const s = JSON.parse(raw);
         if (!s || !s.email) return null;
         const emailLower = String(s.email).trim().toLowerCase();
-        const savedPass = String(s.password || '');
 
         if (s.isGuest === true || String(s.level) === '4') {
           const g = (appState.guests || []).find(
             (item) => String(item.email || '').trim().toLowerCase() === emailLower
           );
           if (!g) return null;
-          if (String(g.password || '').trim() && savedPass && savedPass !== String(g.password)) {
-            return null;
-          }
           return {
             id: Number(g.id),
             email: String(g.email).trim(),
-            password: savedPass || String(g.password || ''),
             level: '4',
             isGuest: true,
             hostElementId: g.hostElementId ? Number(g.hostElementId) : null,
@@ -543,13 +538,9 @@
           (e) => String(e.email || '').trim().toLowerCase() === emailLower
         );
         if (!el) return null;
-        if (String(el.password || '').trim() && savedPass && savedPass !== String(el.password)) {
-          return null;
-        }
         return {
           id: Number(el.id),
           email: String(el.email).trim(),
-          password: savedPass || String(el.password || ''),
           level: normalizeAccessLevel(el.level || '3'),
           isGuest: false
         };
@@ -1531,7 +1522,7 @@
       }
     }
 
-    function handleChangePasswordInLogin() {
+    async function handleChangePasswordInLogin() {
       const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
       const currentPass = document.getElementById('loginCurrentPassInput').value || '';
       const newPass = document.getElementById('loginNewPassInput').value || '';
@@ -1545,27 +1536,15 @@
       };
 
       if (!email) return showErr('Introduza o seu email.');
-
-      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-      const guest = !el
-        ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
-        : null;
-      const account = el || guest;
-
-      if (!account) return showErr('Email não encontrado.');
-      if (!String(account.password || '').trim()) {
-        return showErr('Esta conta ainda não tem palavra-passe definida. Entre normalmente para definir na 1.ª entrada.');
-      }
       if (!currentPass) return showErr('Introduza a palavra-passe atual.');
-      if (currentPass !== account.password) return showErr('A palavra-passe atual está incorreta.');
       if (newPass.length < 4) return showErr('A nova palavra-passe deve ter pelo menos 4 caracteres.');
       if (newPass !== newPassConfirm) return showErr('A confirmação da nova palavra-passe não coincide.');
 
-      account.password = newPass;
-      saveState(true);
-      if (typeof pushToAppsScript === 'function') {
-        pushToAppsScript('saveAll', true, { allowPasswordOnly: true });
+      const res = await window.rpcSetPassword(email, newPass, currentPass);
+      if (!res || !res.ok) {
+        return showErr((res && res.error) || 'Não foi possível alterar a palavra-passe.');
       }
+
       const savedEmail = email;
       resetLoginFormUI();
       document.getElementById('loginEmailInput').value = savedEmail;
@@ -1695,62 +1674,47 @@
       const needsDriveRefresh = Boolean(
         typeof pullFromAppsScript === 'function' &&
         hasSavedAppSecret() &&
-        (
-          !Array.isArray(appState.elements) ||
-          appState.elements.length === 0 ||
-          !Array.isArray(appState.schedules) ||
-          appState.schedules.length === 0 ||
-          (
-            !appState.elements.some((e) => String(e.email || '').trim().toLowerCase() === email) &&
-            !(appState.guests || []).some((g) => String(g.email || '').trim().toLowerCase() === email)
-          )
-        )
+        (!Array.isArray(appState.elements) || appState.elements.length === 0 || !Array.isArray(appState.schedules) || appState.schedules.length === 0)
       );
-
       if (needsDriveRefresh) {
-        showErr('A atualizar dados do Drive...');
+        showErr('A atualizar dados...');
         await pullFromAppsScript(true, { forceApply: true });
         if (errEl) errEl.classList.add('hidden');
       }
 
-      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-      const guest = !el
-        ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
-        : null;
+      const loginRes = await window.rpcLogin(email, pass);
+      if (!loginRes || !loginRes.ok) {
+        return showErr((loginRes && loginRes.error) || 'Credenciais inválidas.');
+      }
 
-      const account = el || guest;
-      const accountType = el ? 'element' : (guest ? 'guest' : null);
+      const accountType = loginRes.accountType;
+      const account = accountType === 'guest'
+        ? (appState.guests || []).find((g) => Number(g.id) === Number(loginRes.id))
+        : appState.elements.find((e) => Number(e.id) === Number(loginRes.id));
 
-      if (!account) return showErr('Email não autorizado. Contacte o Administrador ou o seu anfitrião.');
-
-      const hasPassword = Boolean(String(account.password || '').trim());
-      let isNewPasswordSet = false;
-
-      if (!hasPassword) {
+      if (loginRes.needsPasswordSetup) {
         const savedDraft = loadFirstLoginDraft();
         const isSameTarget =
           pendingFirstLoginTarget &&
           pendingFirstLoginTarget.type === accountType &&
-          Number(pendingFirstLoginTarget.id) === Number(account.id);
+          Number(pendingFirstLoginTarget.id) === Number(loginRes.id);
 
         if (!isSameTarget) {
-          if (pass.length < 4) {
-            return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
-          }
-          pendingFirstLoginTarget = { type: accountType, id: Number(account.id) };
-          saveFirstLoginDraft({ type: accountType, id: Number(account.id), email, pass });
+          if (pass.length < 4) return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
+          pendingFirstLoginTarget = { type: accountType, id: Number(loginRes.id) };
+          saveFirstLoginDraft({ type: accountType, id: Number(loginRes.id), email, pass });
 
           document.getElementById('loginPasswordLabel').textContent = 'Palavra-passe (1.ª Entrada)';
           document.getElementById('loginConfirmPasswordWrap').classList.remove('hidden');
           if (confirmPassInput) confirmPassInput.value = '';
           document.getElementById('loginSubtitle').textContent =
-            `Bem-vindo, ${getElementDisplayName(account)}. Confirme a palavra-passe que inseriu.`;
+            `Bem-vindo, ${account ? getElementDisplayName(account) : email}. Confirme a palavra-passe que inseriu.`;
           document.getElementById('btnDoLogin').textContent = 'Guardar Palavra-passe e Entrar';
           confirmPassInput?.focus();
           return;
         }
 
-        if (!pass && savedDraft && savedDraft.email === email && Number(savedDraft.id) === Number(account.id)) {
+        if (!pass && savedDraft && savedDraft.email === email && Number(savedDraft.id) === Number(loginRes.id)) {
           pass = String(savedDraft.pass || '');
           if (passInput && pass) passInput.value = pass;
         }
@@ -1761,50 +1725,42 @@
           return showErr('Repita a palavra-passe no campo de confirmação.');
         }
         if (pass !== confirmPass) {
-          if (confirmPassInput) {
-            confirmPassInput.value = '';
-            confirmPassInput.focus();
-          }
+          if (confirmPassInput) { confirmPassInput.value = ''; confirmPassInput.focus(); }
           return showErr('As palavras-passe não coincidem. Repita a confirmação.');
         }
 
-        account.password = pass;
+        const setRes = await window.rpcSetPassword(email, pass, null);
+        if (!setRes || !setRes.ok) {
+          return showErr((setRes && setRes.error) || 'Erro ao guardar palavra-passe.');
+        }
         pendingFirstLoginTarget = null;
         saveFirstLoginDraft(null);
-        saveState(true);
-        isNewPasswordSet = true;
       } else {
         saveFirstLoginDraft(null);
-        if (!pass) return showErr('Introduza a sua palavra-passe.');
-        if (pass !== account.password) return showErr('Palavra-passe incorreta.');
       }
 
       if (accountType === 'guest') {
         saveSession({
-          id: Number(guest.id),
-          email: String(guest.email).trim(),
-          password: pass,
+          id: Number(loginRes.id),
+          email: String(loginRes.email).trim(),
           level: '4',
           isGuest: true,
-          hostElementId: guest.hostElementId ? Number(guest.hostElementId) : null,
-          preferredElementId: guest.preferredElementId ? Number(guest.preferredElementId) : null
+          hostElementId: loginRes.hostElementId ? Number(loginRes.hostElementId) : null,
+          preferredElementId: loginRes.preferredElementId ? Number(loginRes.preferredElementId) : null
         });
       } else {
-        const normLvl = normalizeAccessLevel(el.level || '3');
-        appState.preferredElementId = Number(el.id);
-        appState.selectedElement = Number(el.id);
+        const normLvl = normalizeAccessLevel(loginRes.level || '3');
+        appState.preferredElementId = Number(loginRes.id);
+        appState.selectedElement = Number(loginRes.id);
         if (normLvl === '1a') {
           appState.displayMode = 'all';
-          if (typeof window.enableEscaladorPcOnStartup === 'function') {
-            window.enableEscaladorPcOnStartup();
-          }
+          if (typeof window.enableEscaladorPcOnStartup === 'function') window.enableEscaladorPcOnStartup();
         } else {
           appState.displayMode = 'individual';
         }
         saveSession({
-          id: Number(el.id),
-          email: String(el.email).trim(),
-          password: pass,
+          id: Number(loginRes.id),
+          email: String(loginRes.email).trim(),
           level: normLvl,
           isGuest: false
         });
@@ -1818,16 +1774,7 @@
       applyRoleRestrictionsUI(true);
       syncControlsUI();
       renderActiveView();
-
-      if (isNewPasswordSet && typeof pushToAppsScript === 'function') {
-        pushToAppsScript('saveAll', true, { allowPasswordOnly: true }).then((ok) => {
-          if (!ok) {
-            showToast('Palavra-passe guardada neste dispositivo; será sincronizada com o Drive assim que possível.');
-          }
-        });
-      }
-
-      showToast(`Sessão iniciada: ${getElementDisplayName(account)}`);
+      showToast(`Sessão iniciada: ${account ? getElementDisplayName(account) : email}`);
       maybeAutoOpenNotificationsOnStartup();
     }
 

@@ -1,30 +1,30 @@
-/* Service Worker — Turnos EP (v3.5.18) */
-const CACHE_NAME = 'turnos-ep-cache-v3-5-25';
+/* Service Worker — Turnos EP (v3.5.19) */
+const CACHE_NAME = 'turnos-ep-cache-v3-5-26';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './manifest.webmanifest?v=3.5.18',
+  './manifest.webmanifest?v=3.5.19',
   './css/app.css',
-  './js/state.js?v=3.5.18',
-  './js/shifts-engine.js?v=3.5.18',
-  './js/auth-notifications.js?v=3.5.18',
-  './js/drive-sync.js?v=3.5.18',
-  './js/pdf-exports.js?v=3.5.18',
-  './js/calendar-views.js?v=3.5.18',
-  './js/modals-forms.js?v=3.5.18',
-  './js/mini-calendars.js?v=3.5.18',
-  './js/turnos-reader.js?v=3.5.18',
-  './js/hours-engine.js?v=3.5.18',
-  './js/hours-readonly.js?v=3.5.18',
-  './js/escalador-pc.js?v=3.5.18',
+  './js/state.js?v=3.5.19',
+  './js/shifts-engine.js?v=3.5.19',
+  './js/auth-notifications.js?v=3.5.19',
+  './js/drive-sync.js?v=3.5.19',
+  './js/pdf-exports.js?v=3.5.19',
+  './js/calendar-views.js?v=3.5.19',
+  './js/modals-forms.js?v=3.5.19',
+  './js/mini-calendars.js?v=3.5.19',
+  './js/turnos-reader.js?v=3.5.19',
+  './js/hours-engine.js?v=3.5.19',
+  './js/hours-readonly.js?v=3.5.19',
+  './js/escalador-pc.js?v=3.5.19',
   './LogoEPCR.png',
-  './LogoEPCR.png?v=3.5.18',
+  './LogoEPCR.png?v=3.5.19',
   './LogoEPCR-192.png',
-  './LogoEPCR-192.png?v=3.5.18',
+  './LogoEPCR-192.png?v=3.5.19',
   './LogoTurnosEP.png',
-  './LogoTurnosEP.png?v=3.5.18'
+  './LogoTurnosEP.png?v=3.5.19'
 ];
 
 self.addEventListener('install', (event) => {

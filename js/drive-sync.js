@@ -1,11 +1,10 @@
-/* ==================== SINCRONIZAÇÃO SUPABASE (Drop-in para drive-sync.js) ==================== */
+/* ==================== SINCRONIZAÇÃO SUPABASE + REALTIME + RPC SEGURO ==================== */
 (function () {
   const SUPABASE_URL = 'https://zauzqdnppzayqwngpaog.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_gX5hkGh8Ny3tnL2FBDJ-XA_sezNpsM7';
   const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
-  const POLL_INTERVAL_MS = 10000;
+  const POLL_INTERVAL_MS = 60000; // Fallback leve de 60s (Realtime trata das atualizações instantâneas)
 
-  // Mantém URL/secret do Apps Script apenas caso precises de enviar emails de trocas
   const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyhES5vW4NKia7WdY8czF-CadZiViqZSixm0RKBe46JwwqKgPQoWurJjHHX2GfEov4pUA/exec';
   const DEFAULT_APP_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
 
@@ -25,10 +24,12 @@
 
   let syncTimer = null;
   let pollTimer = null;
+  let realtimeChannel = null;
+  let realtimeRefreshTimer = null;
   let isSyncing = false;
   let needsAnotherPush = false;
   let lastSyncError = false;
-  let lastDeletedQueue = []; // { table, pkCol, key }
+  let lastDeletedQueue = [];
 
   function updateDriveStatusLed() {
     const led = document.getElementById('driveConnectionLed');
@@ -38,7 +39,7 @@
 
     if (healthy) {
       led.className = 'w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-400/40 shrink-0 transition-colors duration-200';
-      led.title = 'Supabase ligado e sincronizado';
+      led.title = 'Supabase ligado (Realtime ativo)';
     } else {
       led.className = 'w-3 h-3 rounded-full bg-rose-500 ring-2 ring-rose-400/40 shrink-0 transition-colors duration-200';
       led.title = !online
@@ -72,7 +73,7 @@
         ? 'A comunicar com o Supabase...'
         : (scriptSyncCfg.pendingPush
           ? 'Alterações locais pendentes de envio para o Supabase.'
-          : 'Sincronização ativa com a base de dados Supabase.');
+          : 'Sincronização em tempo real ativa com o Supabase.');
     }
     if (lastSyncEl && scriptSyncCfg.lastSyncAt) {
       lastSyncEl.textContent = `Última sincronização: ${scriptSyncCfg.lastSyncAt}`;
@@ -101,7 +102,139 @@
     ));
   }
 
-  /* ==================== LER DO SUPABASE ==================== */
+  /* ==================== FUNÇÕES RPC SEGURAS (AUTENTICAÇÃO NO SERVIDOR) ==================== */
+  async function rpcLogin(email, password) {
+    if (!db) return { ok: false, error: 'Ligação ao Supabase indisponível.' };
+    try {
+      const { data, error } = await db.rpc('rpc_login', {
+        p_email: String(email || '').trim().toLowerCase(),
+        p_password: String(password || '')
+      });
+      if (error) return { ok: false, error: error.message || 'Erro ao validar login.' };
+      return data || { ok: false, error: 'Resposta inválida do servidor.' };
+    } catch (e) {
+      return { ok: false, error: 'Falha de rede ao contactar o servidor.' };
+    }
+  }
+
+  async function rpcSetPassword(email, newPassword, currentPassword = null) {
+    if (!db) return { ok: false, error: 'Ligação ao Supabase indisponível.' };
+    try {
+      const { data, error } = await db.rpc('rpc_set_password', {
+        p_email: String(email || '').trim().toLowerCase(),
+        p_new_password: String(newPassword || ''),
+        p_current_password: currentPassword ? String(currentPassword) : null
+      });
+      if (error) return { ok: false, error: error.message || 'Erro ao guardar palavra-passe.' };
+      return data || { ok: false, error: 'Resposta inválida do servidor.' };
+    } catch (e) {
+      return { ok: false, error: 'Falha de rede ao guardar palavra-passe.' };
+    }
+  }
+
+  async function rpcAdminSetPassword(targetType, targetId, newPassword = '') {
+    if (!db) return { ok: false, error: 'Ligação ao Supabase indisponível.' };
+    try {
+      const { data, error } = await db.rpc('rpc_admin_set_password', {
+        p_target_type: targetType,
+        p_target_id: Number(targetId),
+        p_new_password: String(newPassword || '')
+      });
+      if (error) return { ok: false, error: error.message || 'Erro ao atualizar palavra-passe.' };
+      return data || { ok: true };
+    } catch (e) {
+      return { ok: false, error: 'Falha de rede ao atualizar palavra-passe.' };
+    }
+  }
+
+  /* ==================== REALTIME (ATUALIZAÇÕES INSTANTÂNEAS) ==================== */
+  function scheduleRealtimeUIRefresh() {
+    clearTimeout(realtimeRefreshTimer);
+    realtimeRefreshTimer = setTimeout(() => {
+      if (typeof saveState === 'function') saveState(true, true);
+      else localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
+      if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(true);
+      if (typeof syncControlsUI === 'function') syncControlsUI();
+      if (typeof renderActiveView === 'function') renderActiveView();
+    }, 250);
+  }
+
+  function handleRealtimeEvent(table, payload) {
+    if (isSyncing || scriptSyncCfg.pendingPush || syncTimer !== null) return;
+    if (typeof appState !== 'object' || !appState) return;
+
+    const ev = payload.eventType; // INSERT | UPDATE | DELETE
+    const row = payload.new || {};
+    const oldRow = payload.old || {};
+
+    if (table === 'swap_rules') {
+      if (!Array.isArray(appState.swapRules)) appState.swapRules = [];
+      if (ev === 'DELETE') {
+        const delId = Number(oldRow.id);
+        appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== delId);
+      } else if (row.data) {
+        const idx = appState.swapRules.findIndex((r) => Number(r.id) === Number(row.id));
+        if (idx !== -1) appState.swapRules[idx] = row.data;
+        else appState.swapRules.push(row.data);
+      }
+      scheduleRealtimeUIRefresh();
+    } else if (table === 'manual_overrides') {
+      if (!appState.manualOverrides) appState.manualOverrides = {};
+      if (ev === 'DELETE' && oldRow.override_key) {
+        delete appState.manualOverrides[oldRow.override_key];
+      } else if (row.override_key) {
+        appState.manualOverrides[row.override_key] = Array.isArray(row.items) ? row.items : [];
+      }
+      scheduleRealtimeUIRefresh();
+    } else if (table === 'schedules') {
+      if (!Array.isArray(appState.schedules)) appState.schedules = [];
+      if (ev === 'DELETE') {
+        appState.schedules = appState.schedules.filter((s) => Number(s.id) !== Number(oldRow.id));
+      } else if (row.id !== undefined) {
+        const mapped = {
+          id: Number(row.id),
+          elementId: Number(row.element_id),
+          startDate: row.start_date,
+          endDate: row.end_date,
+          startCycleIndex: /^\d+$/.test(String(row.start_cycle_index)) ? Number(row.start_cycle_index) : row.start_cycle_index,
+          autoRolling: Boolean(row.auto_rolling)
+        };
+        const idx = appState.schedules.findIndex((s) => Number(s.id) === mapped.id);
+        if (idx !== -1) appState.schedules[idx] = mapped;
+        else appState.schedules.push(mapped);
+      }
+      scheduleRealtimeUIRefresh();
+    } else if (table === 'escalador_notes') {
+      if (!appState.escaladorNotes) appState.escaladorNotes = {};
+      if (ev === 'DELETE' && oldRow.esc_note_key) {
+        delete appState.escaladorNotes[oldRow.esc_note_key];
+      } else if (row.esc_note_key) {
+        appState.escaladorNotes[row.esc_note_key] = row.payload || {};
+      }
+      scheduleRealtimeUIRefresh();
+    } else if (table === 'notes') {
+      if (!appState.notes) appState.notes = {};
+      if (ev === 'DELETE' && oldRow.note_key) {
+        delete appState.notes[oldRow.note_key];
+      } else if (row.note_key) {
+        appState.notes[row.note_key] = row.note_text || '';
+      }
+      scheduleRealtimeUIRefresh();
+    }
+  }
+
+  function startRealtimeSubscription() {
+    if (!db || realtimeChannel) return;
+    realtimeChannel = db.channel('turnos-ep-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'swap_rules' }, (p) => handleRealtimeEvent('swap_rules', p))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'manual_overrides' }, (p) => handleRealtimeEvent('manual_overrides', p))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'schedules' }, (p) => handleRealtimeEvent('schedules', p))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'escalador_notes' }, (p) => handleRealtimeEvent('escalador_notes', p))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, (p) => handleRealtimeEvent('notes', p))
+      .subscribe();
+  }
+
+  /* ==================== LER DO SUPABASE (SEM COLUNA PASSWORD) ==================== */
   async function pullFromAppsScript(silent = false, options = {}) {
     const forceApply = Boolean(options && options.forceApply);
     const isBackgroundPoll = Boolean(options && options.isBackgroundPoll);
@@ -130,8 +263,8 @@
         resPrefs,
         resMeta
       ] = await Promise.all([
-        db.from('elements').select('*'),
-        db.from('guests').select('*'),
+        db.from('elements').select('id, name, category, scale_num, scale_name, usual_name, srh, email, level, gender'),
+        db.from('guests').select('id, name, email, notes, level, host_element_id, preferred_element_id, created_by_level'),
         db.from('schedules').select('*'),
         db.from('swap_rules').select('*'),
         db.from('manual_overrides').select('*'),
@@ -155,7 +288,7 @@
         srh: r.srh || '',
         email: r.email || '',
         level: r.level || '3',
-        password: r.password || '',
+        password: '', // Nunca exposta no cliente
         gender: r.gender || ''
       }));
 
@@ -164,7 +297,7 @@
         name: g.name || '',
         email: g.email || '',
         notes: g.notes || '',
-        password: g.password || '',
+        password: '', // Nunca exposta no cliente
         level: g.level || '4',
         hostElementId: g.host_element_id ? Number(g.host_element_id) : null,
         preferredElementId: g.preferred_element_id ? Number(g.preferred_element_id) : null,
@@ -279,7 +412,6 @@
     }
   }
 
-  /* ==================== GRAVAÇÃO CIRÚRGICA RÁPIDA (1 PEDIDO HTTP) ==================== */
   async function pushManualOverridesBatchFast(entries) {
     if (!db || !Array.isArray(entries) || entries.length === 0) return false;
     const upsertRows = [];
@@ -307,15 +439,11 @@
 
     try {
       const ops = [];
-      if (upsertRows.length > 0) {
-        ops.push(upsertBatched('manual_overrides', upsertRows, 'override_key'));
-      }
+      if (upsertRows.length > 0) ops.push(upsertBatched('manual_overrides', upsertRows, 'override_key'));
       if (deleteKeys.length > 0) {
-        ops.push(
-          db.from('manual_overrides').delete().in('override_key', deleteKeys).then(({ error }) => {
-            if (error) throw new Error(`manual_overrides delete: ${error.message}`);
-          })
-        );
+        ops.push(db.from('manual_overrides').delete().in('override_key', deleteKeys).then(({ error }) => {
+          if (error) throw new Error(`manual_overrides delete: ${error.message}`);
+        }));
       }
       await Promise.all(ops);
       scriptSyncCfg.lastSyncAt = new Date().toLocaleString('pt-PT');
@@ -385,7 +513,6 @@
     updateScriptSyncUI();
 
     try {
-      // 1. Apagar registos marcados como eliminados (em paralelo)
       const toDelete = [...lastDeletedQueue];
       lastDeletedQueue = [];
       if (toDelete.length > 0) {
@@ -396,7 +523,7 @@
 
       const s = (typeof appState === 'object' && appState) ? appState : {};
 
-      // 2. Gravar elements primeiro (para garantir integridade referencial de schedules/guests)
+      // Gravar elements SEM tocar na coluna password (protegida no servidor)
       await upsertBatched('elements', (s.elements || []).map((el) => ({
         id: Number(el.id),
         name: String(el.name || ''),
@@ -407,20 +534,18 @@
         srh: String(el.srh || ''),
         email: String(el.email || ''),
         level: String(el.level || '3'),
-        password: String(el.password || ''),
         gender: String(el.gender || '')
       })), 'id');
 
       const validElIds = new Set((s.elements || []).map((e) => Number(e.id)));
 
-      // 3. Gravar todas as restantes tabelas em paralelo
       await Promise.all([
+        // Gravar guests SEM tocar na coluna password
         upsertBatched('guests', (s.guests || []).map((g) => ({
           id: Number(g.id),
           name: String(g.name || ''),
           email: String(g.email || ''),
           notes: String(g.notes || ''),
-          password: String(g.password || ''),
           level: String(g.level || '4'),
           host_element_id: g.hostElementId ? Number(g.hostElementId) : null,
           preferred_element_id: g.preferredElementId ? Number(g.preferredElementId) : null,
@@ -512,7 +637,7 @@
     }
   }
 
-  /* ==================== EMAIL DE TROCAS (via Apps Script existente) ==================== */
+  /* ==================== EMAIL DE TROCAS ==================== */
   async function sendSwapEmailViaAppsScript(emailPayload, silent = false) {
     if (!emailPayload || !emailPayload.to) return { ok: false, error: 'Destinatário em falta' };
     try {
@@ -560,6 +685,9 @@
     }, POLL_INTERVAL_MS);
   }
 
+  window.rpcLogin = rpcLogin;
+  window.rpcSetPassword = rpcSetPassword;
+  window.rpcAdminSetPassword = rpcAdminSetPassword;
   window.scheduleAppsScriptAutoSync = scheduleAppsScriptAutoSync;
   window.flushPendingAppsScriptSync = flushPendingAppsScriptSync;
   window.pullFromAppsScript = pullFromAppsScript;
@@ -581,6 +709,7 @@
 
   function init() {
     updateScriptSyncUI();
+    startRealtimeSubscription();
     startPolling();
     if (db) {
       pullFromAppsScript(true, { forceApply: true }).then(() => {

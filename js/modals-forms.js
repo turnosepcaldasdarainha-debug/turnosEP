@@ -2738,6 +2738,15 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
 
  saveState();
+ const gPwdInp = document.getElementById('guestInputPassword');
+ const targetGuestId = editId ? Number(editId) : Number((appState.guests || [])[appState.guests.length - 1]?.id || 0);
+ if (admin && targetGuestId && typeof window.rpcAdminSetPassword === 'function') {
+   if (gPwdInp && gPwdInp.dataset.passwordCleared === '1') {
+     window.rpcAdminSetPassword('guest', targetGuestId, '');
+   } else if (password) {
+     window.rpcAdminSetPassword('guest', targetGuestId, password);
+   }
+ }
  closeGuestFormModal();
  if (!document.getElementById('elementsModal').classList.contains('hidden')) {
  renderElementsManagementList();
@@ -2908,6 +2917,15 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  saveState();
  if (isAdmin() && typeof pushToAppsScript === 'function') {
  pushToAppsScript('saveAll', true);
+ }
+ const pwdInp = document.getElementById('elInputPassword');
+ const targetSavedId = editId ? Number(editId) : Number(appState.elements[appState.elements.length - 1]?.id || 0);
+ if (targetSavedId && typeof window.rpcAdminSetPassword === 'function') {
+   if (pwdInp && pwdInp.dataset.passwordCleared === '1') {
+     window.rpcAdminSetPassword('element', targetSavedId, '');
+   } else if (password) {
+     window.rpcAdminSetPassword('element', targetSavedId, password);
+   }
  }
  resetElementForm();
  syncControlsUI();
