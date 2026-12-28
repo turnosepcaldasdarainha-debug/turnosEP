@@ -497,6 +497,25 @@
     }
   }
 
+  async function pushUserPrefsFast(prefKey, prefs) {
+    if (!db || !prefKey) return false;
+    try {
+      const { error } = await db.from('user_prefs').upsert([{
+        pref_key: String(prefKey),
+        prefs: prefs || {}
+      }], { onConflict: 'pref_key' });
+      if (error) throw error;
+      scriptSyncCfg.lastSyncAt = new Date().toLocaleString('pt-PT');
+      lastSyncError = false;
+      updateDriveStatusLed();
+      return true;
+    } catch (err) {
+      lastSyncError = true;
+      updateDriveStatusLed();
+      return false;
+    }
+  }
+
   async function pushToAppsScript(action = 'saveAll', silent = false) {
     if (!db) return false;
     if (isSyncing) {
@@ -695,6 +714,7 @@
   window.pushManualOverrideFast = pushManualOverrideFast;
   window.pushManualOverridesBatchFast = pushManualOverridesBatchFast;
   window.pushEscaladorNoteFast = pushEscaladorNoteFast;
+  window.pushUserPrefsFast = pushUserPrefsFast;
   window.sendSwapEmailViaAppsScript = sendSwapEmailViaAppsScript;
   window.updateScriptSyncUI = updateScriptSyncUI;
   window.openScriptSyncModal = function () {

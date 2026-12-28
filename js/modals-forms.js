@@ -5832,7 +5832,10 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  bg,
  text
  };
- saveState();
+ saveState(true);
+ if (typeof window.pushUserPrefsFast === 'function') {
+ window.pushUserPrefsFast(getUserPrefKey(), getCurrentUserPrefs());
+ }
  syncControlsUI();
  openCustomizeModal();
  showToast(`Turno pessoal "${code}" (${label}) criado!`);
@@ -5913,7 +5916,10 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  if (!prefs.shifts[key]) return;
  prefs.shifts[key].text = inp.value;
  });
- saveState();
+ saveState(true);
+ if (typeof window.pushUserPrefsFast === 'function') {
+ window.pushUserPrefsFast(getUserPrefKey(), prefs);
+ }
  syncControlsUI();
  renderActiveView();
  closeCustomizeModal();
@@ -6260,21 +6266,30 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  document.getElementById('btnViewMonth').addEventListener('click', () => {
  updateFocusedDateFromScroll();
  setUserViewMode('month');
- saveState();
+ saveState(true);
+ if (typeof window.pushUserPrefsFast === 'function') {
+ window.pushUserPrefsFast(getUserPrefKey(), getCurrentUserPrefs());
+ }
  syncControlsUI();
  renderActiveView();
  });
  document.getElementById('btnViewWeek').addEventListener('click', () => {
  updateFocusedDateFromScroll();
  setUserViewMode('week');
- saveState();
+ saveState(true);
+ if (typeof window.pushUserPrefsFast === 'function') {
+ window.pushUserPrefsFast(getUserPrefKey(), getCurrentUserPrefs());
+ }
  syncControlsUI();
  renderActiveView();
  });
  document.getElementById('btnViewDay').addEventListener('click', () => {
  updateFocusedDateFromScroll();
  setUserViewMode('day');
- saveState();
+ saveState(true);
+ if (typeof window.pushUserPrefsFast === 'function') {
+ window.pushUserPrefsFast(getUserPrefKey(), getCurrentUserPrefs());
+ }
  syncControlsUI();
  renderActiveView();
  });
@@ -6297,7 +6312,10 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  document.getElementById('btnToggleT1Minus1').addEventListener('click', () => {
  const prefs = getCurrentUserPrefs();
  prefs.t1Minus1 = !Boolean(prefs.t1Minus1);
- saveState();
+ saveState(true);
+ if (typeof window.pushUserPrefsFast === 'function') {
+ window.pushUserPrefsFast(getUserPrefKey(), prefs);
+ }
  syncControlsUI();
  renderActiveView();
  showToast(
@@ -6786,7 +6804,10 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  prefs.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
  prefs.appBgColor = '#ffffff';
  applyAppBackgroundColor('#ffffff');
- saveState();
+ saveState(true);
+ if (typeof window.pushUserPrefsFast === 'function') {
+ window.pushUserPrefsFast(getUserPrefKey(), prefs);
+ }
  openCustomizeModal();
  renderActiveView();
  showToast('Cores, siglas e fundo branco padrão repostos para a sua conta.');
