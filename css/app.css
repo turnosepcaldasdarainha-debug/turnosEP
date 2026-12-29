@@ -531,3 +531,29 @@
   border-left: 4px solid #b45309 !important;
   color: #78350f !important;
 }
+
+/* Contraste inverso garantido para cartões, filtros, botões e cabeçalho superior em temas claros */
+#appMainHeader.pc-top-header-light {
+  color: #0f172a !important;
+}
+#escaladorPcView.pc-theme-light .pc-filter-card {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #64748b !important;
+}
+#escaladorPcView.pc-theme-light .pc-filter-card span,
+#escaladorPcView.pc-theme-light .pc-filter-card div {
+  color: #0f172a !important;
+}
+#escaladorPcView.pc-theme-light button:not(.bg-emerald-600):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-amber-500) {
+  color: #0f172a !important;
+}
+#escaladorPcView.pc-theme-light table th,
+#escaladorPcView.pc-theme-light table td {
+  color: #0f172a !important;
+}
+#escaladorPcView.pc-theme-light .pc-borrao-chip:not(.pc-chip-selected):not(.pc-chip-esc-edited) {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
+}
