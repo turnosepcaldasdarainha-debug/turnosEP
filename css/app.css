@@ -614,3 +614,37 @@
   background-color: #fbbf24 !important;
   color: #0f172a !important;
 }
+
+/* Cores personalizadas do cabeçalho dos dias (Fins-de-semana, Feriados e Dia em Foco) */
+#escaladorPcView .pc-sticky-col.pc-day-th[data-weekend="1"][data-holiday="0"][data-focus="0"] {
+  background-color: var(--pc-weekend-header-bg) !important;
+  color: var(--pc-weekend-header-text) !important;
+}
+
+#escaladorPcView .pc-sticky-col.pc-day-th[data-holiday="1"][data-focus="0"] {
+  background-color: var(--pc-holiday-header-bg) !important;
+  color: var(--pc-holiday-header-text) !important;
+}
+
+#escaladorPcView .pc-sticky-col.pc-day-th[data-focus="1"] {
+  background-color: var(--pc-focus-header-bg) !important;
+  color: var(--pc-focus-header-text) !important;
+}
+
+/* Dia em foco num Feriado: mantém cor de foco + destaque lateral/moldura com cor de Feriado */
+#escaladorPcView .pc-sticky-col.pc-day-th[data-focus="1"][data-holiday="1"] {
+  border-left: 5px solid var(--pc-holiday-header-bg) !important;
+  box-shadow: inset 0 0 0 2px var(--pc-holiday-header-bg) !important;
+}
+
+/* Dia em foco num Fim-de-semana: mantém cor de foco + destaque lateral/moldura com cor de Fim-de-semana */
+#escaladorPcView .pc-sticky-col.pc-day-th[data-focus="1"][data-weekend="1"][data-holiday="0"] {
+  border-left: 5px solid var(--pc-weekend-header-bg) !important;
+  box-shadow: inset 0 0 0 2px var(--pc-weekend-header-bg) !important;
+}
+
+/* Garante sinalização de alteração avulsa do Escalador mesmo quando o chip está selecionado */
+#escaladorPcView .pc-borrao-chip.pc-chip-esc-edited.pc-chip-selected {
+  border-left: 4px solid #f59e0b !important;
+  box-shadow: 0 0 0 1.5px #f59e0b;
+}

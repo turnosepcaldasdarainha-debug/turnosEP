@@ -962,14 +962,14 @@
     function syncControlsUI() {
       applyAppBackgroundColor(getUserAppBgColor());
 
+      const inPcEscalador = typeof isEscaladorPcActive === 'function' && isEscaladorPcActive();
       const btnT1M1 = document.getElementById('btnToggleT1Minus1');
       if (btnT1M1) {
         const t0CustomCode = getCustomShiftSigla('T0') || 'T0';
-        const inPcEscalador = typeof isEscaladorPcActive === 'function' && isEscaladorPcActive();
         btnT1M1.textContent = `${t0CustomCode}-1`;
         btnT1M1.disabled = inPcEscalador;
         if (inPcEscalador) {
-          btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-slate-800 bg-slate-900 text-slate-500 opacity-45 cursor-not-allowed shrink-0';
+          btnT1M1.className = 'hidden px-2 py-1 text-[11px] font-extrabold rounded-lg border border-slate-800 bg-slate-900 text-slate-500 opacity-45 cursor-not-allowed shrink-0';
           btnT1M1.title = `${t0CustomCode}-1 indisponível na Vista PC Escalador (sempre desativado).`;
         } else if (getUserT1Minus1()) {
           btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-amber-400 bg-amber-500 text-slate-950 shadow-xs transition active:scale-95 shrink-0';
@@ -1035,6 +1035,11 @@
       btnInd.className = appState.displayMode === 'individual' ? activeModeClass : inactiveModeClass;
       btnElTr.className = (appState.displayMode === 'el_trocas' ? activeModeClass : inactiveModeClass) + (guestOnlyIndividual ? ' hidden' : '');
       btnAll.className = (appState.displayMode === 'all' ? activeModeClass : inactiveModeClass) + (guestOnlyIndividual ? ' hidden' : '');
+
+      const viewModeGroup = document.getElementById('btnViewMonth')?.parentElement;
+      if (viewModeGroup) {
+        viewModeGroup.classList.toggle('hidden', inPcEscalador);
+      }
 
       const views = [
         { id: 'btnViewMonth', mode: 'month' },

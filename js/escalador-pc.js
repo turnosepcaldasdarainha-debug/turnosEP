@@ -84,49 +84,56 @@
       bg: '#f1f5f9', surface: '#ffffff', headerBg: '#e2e8f0', subheadBg: '#f8fafc',
       border: '#cbd5e1', groupSep: '#64748b', text: '#0f172a', muted: '#334155',
       chipBg: '#ffffff', chipBorder: '#cbd5e1', chipText: '#0f172a',
-      weekendBg: '#fef9c3', focusBg: '#dbeafe', topHeaderBg: '#f8fafc'
+      weekendBg: '#fef9c3', focusBg: '#dbeafe', topHeaderBg: '#f8fafc',
+      holidayHeaderBg: '#fecdd3', weekendHeaderBg: '#fde68a'
     },
     noite_tatica: {
       name: 'Noite Tática', desc: 'Escuro original • ideal para pouca luz', isLight: false,
       bg: '#020617', surface: '#0f172a', headerBg: '#0f172a', subheadBg: '#020617',
       border: '#334155', groupSep: '#94a3b8', text: '#f8fafc',
       chipBg: '#1e293b', chipBorder: '#334155', chipText: '#f1f5f9',
-      weekendBg: '#1e293b', focusBg: '#0369a1', topHeaderBg: '#0f172a'
+      weekendBg: '#1e293b', focusBg: '#0369a1', topHeaderBg: '#0f172a',
+      holidayHeaderBg: '#881337', weekendHeaderBg: '#334155'
     },
     papel_borrao: {
       name: 'Papel de Borrão', desc: 'Claro limpo • estilo folha de Excel', isLight: true,
       bg: '#f8fafc', surface: '#ffffff', headerBg: '#e2e8f0', subheadBg: '#f1f5f9',
       border: '#cbd5e1', groupSep: '#64748b', text: '#0f172a',
       chipBg: '#f1f5f9', chipBorder: '#cbd5e1', chipText: '#0f172a',
-      weekendBg: '#fef3c7', focusBg: '#bae6fd', topHeaderBg: '#e2e8f0'
+      weekendBg: '#fef3c7', focusBg: '#bae6fd', topHeaderBg: '#e2e8f0',
+      holidayHeaderBg: '#fecdd3', weekendHeaderBg: '#fde68a'
     },
     ardosia_suave: {
       name: 'Ardósia Suave', desc: 'Escuro médio • contraste mais descansado', isLight: false,
       bg: '#1e293b', surface: '#273549', headerBg: '#334155', subheadBg: '#1e293b',
       border: '#475569', groupSep: '#94a3b8', text: '#f1f5f9',
       chipBg: '#334155', chipBorder: '#475569', chipText: '#f8fafc',
-      weekendBg: '#334155', focusBg: '#0284c7', topHeaderBg: '#334155'
+      weekendBg: '#334155', focusBg: '#0284c7', topHeaderBg: '#334155',
+      holidayHeaderBg: '#9f1239', weekendHeaderBg: '#475569'
     },
     azul_institucional: {
       name: 'Azul Institucional', desc: 'Paleta oficial Turnos EP (azul-marinho e ciano)', isLight: false,
       bg: '#08101c', surface: '#0d1a2c', headerBg: '#13253d', subheadBg: '#091322',
       border: '#1e3a5f', groupSep: '#38bdf8', text: '#f8fafc',
       chipBg: '#152b47', chipBorder: '#23446d', chipText: '#e0f2fe',
-      weekendBg: '#10233b', focusBg: '#0284c7', topHeaderBg: '#13253d'
+      weekendBg: '#10233b', focusBg: '#0284c7', topHeaderBg: '#13253d',
+      holidayHeaderBg: '#881337', weekendHeaderBg: '#1e3a5f'
     },
     alto_contraste: {
       name: 'Alto Contraste', desc: 'Branco limpo com grelha nítida e letra sem desfoque', isLight: true,
       bg: '#ffffff', surface: '#ffffff', headerBg: '#e2e8f0', subheadBg: '#f8fafc',
       border: '#cbd5e1', groupSep: '#475569', text: '#1e293b', muted: '#475569',
       chipBg: '#f8fafc', chipBorder: '#94a3b8', chipText: '#0f172a',
-      weekendBg: '#fef3c7', focusBg: '#bae6fd', topHeaderBg: '#e2e8f0'
+      weekendBg: '#fef3c7', focusBg: '#bae6fd', topHeaderBg: '#e2e8f0',
+      holidayHeaderBg: '#fda4af', weekendHeaderBg: '#fcd34d'
     },
     brisa_oceanica: {
       name: 'Brisa Oceânica', desc: 'Tons claros azul-gelo com letras em azul-marinho', isLight: true,
       bg: '#f0f7ff', surface: '#ffffff', headerBg: '#dbeafe', subheadBg: '#eff6ff',
       border: '#bfdbfe', groupSep: '#3b82f6', text: '#1e3a5f', muted: '#3b6291',
       chipBg: '#eff6ff', chipBorder: '#93c5fd', chipText: '#1e40af',
-      weekendBg: '#fef3c7', focusBg: '#93c5fd', topHeaderBg: '#dbeafe'
+      weekendBg: '#fef3c7', focusBg: '#93c5fd', topHeaderBg: '#dbeafe',
+      holidayHeaderBg: '#fecdd3', weekendHeaderBg: '#fde68a'
     }
   };
 
@@ -153,7 +160,9 @@
       preset: 'noite_tatica', chipStyle: 'neutral', density: 'normal',
       bg: PC_THEME_PRESETS.noite_tatica.bg, headerBg: PC_THEME_PRESETS.noite_tatica.headerBg,
       weekendBg: PC_THEME_PRESETS.noite_tatica.weekendBg, focusBg: PC_THEME_PRESETS.noite_tatica.focusBg,
-      topHeaderBg: PC_THEME_PRESETS.noite_tatica.topHeaderBg, textColor: ''
+      topHeaderBg: PC_THEME_PRESETS.noite_tatica.topHeaderBg, textColor: '',
+      holidayHeaderBg: PC_THEME_PRESETS.noite_tatica.holidayHeaderBg,
+      weekendHeaderBg: PC_THEME_PRESETS.noite_tatica.weekendHeaderBg
     };
   }
 
@@ -211,6 +220,16 @@
     container.style.setProperty('--pc-chip-text', resolvedChipText);
     container.style.setProperty('--pc-weekend-bg', hexToRgba(cfg.weekendBg || base.weekendBg, isLight ? 0.55 : 0.42));
     container.style.setProperty('--pc-focus-bg', hexToRgba(cfg.focusBg || base.focusBg, isLight ? 0.45 : 0.22));
+    const holHdrBg = cfg.holidayHeaderBg || base.holidayHeaderBg || '#881337';
+    const wkndHdrBg = cfg.weekendHeaderBg || base.weekendHeaderBg || '#334155';
+    const focHdrBg = cfg.focusBg || base.focusBg || '#0369a1';
+    const contrastFor = (hex) => (typeof isHexColorLight === 'function' && isHexColorLight(hex) ? '#0f172a' : '#ffffff');
+    container.style.setProperty('--pc-holiday-header-bg', holHdrBg);
+    container.style.setProperty('--pc-holiday-header-text', contrastFor(holHdrBg));
+    container.style.setProperty('--pc-weekend-header-bg', wkndHdrBg);
+    container.style.setProperty('--pc-weekend-header-text', contrastFor(wkndHdrBg));
+    container.style.setProperty('--pc-focus-header-bg', focHdrBg);
+    container.style.setProperty('--pc-focus-header-text', contrastFor(focHdrBg));
     applyTopHeaderPcTheme(cfg, base);
   }
 
@@ -1173,6 +1192,7 @@
     document.getElementById('btnTogglePcMobileLayout')?.addEventListener('click', () => {
       savePcPref(activePc ? 'mobile' : 'pc');
       pcFocusDate = null;
+      if (typeof syncControlsUI === 'function') syncControlsUI();
       if (typeof renderActiveView === 'function') renderActiveView();
     });
   }
@@ -1359,14 +1379,15 @@
             }
           }
           const chipStyleAttr = extraStyles.length ? `style="${extraStyles.join(';')};"` : '';
+          const escGlyph = x.isEscEdited ? '<span title="Turno alterado (avulso) pelo Escalador">✏️</span>' : '';
           return `
             <button type="button" data-el-id="${x.el.id}" data-date="${dISO}" ${chipDataAttrs}${chipStyleAttr}
               class="pc-borrao-chip w-full text-left px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center justify-between gap-1 truncate transition
               ${isSelected ? 'pc-chip-selected bg-sky-500/30 text-sky-100 ring-1 ring-sky-300' : 'border'}
-              ${x.isEscEdited ? 'border-l-2 border-l-amber-400' : ''}"
-              title="${escapeHtml(formatElementShortLabel(x.el))} • ${formatDatePT(dISO)}${x.isTempRole ? ` • Função Temporária: ${escapeHtml(TEMP_ROLE_LABELS[chipRole] || chipRole)}${x.tempRoleNote ? ` (${escapeHtml(x.tempRoleNote)})` : ''}` : ''} • Clique: Notas | Botão Dir.: Selecionar no Topo | Segure: Alterar Turno">
+              ${x.isEscEdited ? 'pc-chip-esc-edited' : ''}"
+              title="${escapeHtml(formatElementShortLabel(x.el))} • ${formatDatePT(dISO)}${x.isEscEdited ? ' • ✏️ Alteração avulsa do Escalador' : ''}${x.isTempRole ? ` • Função Temporária: ${escapeHtml(TEMP_ROLE_LABELS[chipRole] || chipRole)}${x.tempRoleNote ? ` (${escapeHtml(x.tempRoleNote)})` : ''}` : ''} • Clique: Notas | Botão Dir.: Selecionar no Topo | Segure: Alterar Turno">
               <span class="truncate">${escapeHtml(shortLbl)}</span>
-              <span class="shrink-0 text-[9px]">${x.isTempRole ? '🔄' : ''}${swapGlyph}${noteGlyph}</span>
+              <span class="shrink-0 text-[9px]">${escGlyph}${x.isTempRole ? '🔄' : ''}${swapGlyph}${noteGlyph}</span>
             </button>`;
         }).join('');
 
@@ -1376,10 +1397,23 @@
           </td>`;
       }).join('');
 
+      const focusSpecialBadge = isFocus
+        ? (holiday && isWeekend
+          ? '<span class="ml-1 px-1 py-[1px] rounded bg-black/30 text-[8px] font-black uppercase tracking-tight">🎉 FER•FDS</span>'
+          : (holiday
+            ? '<span class="ml-1 px-1 py-[1px] rounded bg-black/30 text-[8px] font-black uppercase tracking-tight">🎉 FER</span>'
+            : (isWeekend
+              ? '<span class="ml-1 px-1 py-[1px] rounded bg-black/30 text-[8px] font-black uppercase tracking-tight">FDS</span>'
+              : '')))
+        : '';
+
       return `
-        <tr data-row-date="${dISO}" data-weekend="${isWeekend ? '1' : '0'}" data-focus="${isFocus ? '1' : '0'}" class="pc-borrao-day-row hover:bg-slate-900/50">
-          <td data-focus-date="${dISO}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}Clique para posicionar na 1.ª linha">
-            <div class="text-[11px] font-black leading-tight">${dNum} • ${WEEKDAY_SHORT[wdIdx]}</div>
+        <tr data-row-date="${dISO}" data-weekend="${isWeekend ? '1' : '0'}" data-holiday="${holiday ? '1' : '0'}" data-focus="${isFocus ? '1' : '0'}" class="pc-borrao-day-row hover:bg-slate-900/50">
+          <td data-focus-date="${dISO}" data-weekend="${isWeekend ? '1' : '0'}" data-holiday="${holiday ? '1' : '0'}" data-focus="${isFocus ? '1' : '0'}" class="pc-sticky-col pc-day-th cursor-pointer border border-slate-700 px-2 py-1.5 text-left whitespace-nowrap ${dayCls}" title="${holiday ? `Feriado: ${holiday} • ` : ''}${isWeekend ? 'Fim-de-semana • ' : ''}Clique para posicionar na 1.ª linha">
+            <div class="text-[11px] font-black leading-tight flex items-center justify-between gap-1">
+              <span>${dNum} • ${WEEKDAY_SHORT[wdIdx]}</span>
+              ${focusSpecialBadge}
+            </div>
             ${holiday ? `<div class="text-[8.5px] font-bold truncate max-w-[96px] opacity-90">${escapeHtml(holiday)}</div>` : ''}
           </td>
           ${tds}
@@ -2059,6 +2093,14 @@
             <span class="text-slate-200 font-semibold">Cor das Letras</span>
             <input type="color" id="pcColorText" value="${cur.textColor || (PC_THEME_PRESETS[cur.preset] ? PC_THEME_PRESETS[cur.preset].text : '#f8fafc')}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
           </label>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Feriados (Cabeçalho)</span>
+            <input type="color" id="pcColorHolidayHeader" value="${cur.holidayHeaderBg || (PC_THEME_PRESETS[cur.preset] ? PC_THEME_PRESETS[cur.preset].holidayHeaderBg : '#881337')}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Fins-de-semana (Cab.)</span>
+            <input type="color" id="pcColorWeekendHeader" value="${cur.weekendHeaderBg || (PC_THEME_PRESETS[cur.preset] ? PC_THEME_PRESETS[cur.preset].weekendHeaderBg : '#334155')}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
         </div>
       </div>
 
@@ -2097,7 +2139,7 @@
         const key = btn.dataset.preset;
         const p = PC_THEME_PRESETS[key];
         if (!p) return;
-        applyAndRefresh({ preset: key, bg: p.bg, headerBg: p.headerBg, weekendBg: p.weekendBg, focusBg: p.focusBg, topHeaderBg: p.topHeaderBg, textColor: p.text });
+        applyAndRefresh({ preset: key, bg: p.bg, headerBg: p.headerBg, weekendBg: p.weekendBg, focusBg: p.focusBg, topHeaderBg: p.topHeaderBg, textColor: p.text, holidayHeaderBg: p.holidayHeaderBg, weekendHeaderBg: p.weekendHeaderBg });
         openPcAppearanceModal();
       });
     });
@@ -2108,6 +2150,8 @@
     body.querySelector('#pcColorFocus')?.addEventListener('input', (e) => applyAndRefresh({ focusBg: e.target.value }));
     body.querySelector('#pcColorTopHeader')?.addEventListener('input', (e) => applyAndRefresh({ topHeaderBg: e.target.value }));
     body.querySelector('#pcColorText')?.addEventListener('input', (e) => applyAndRefresh({ textColor: e.target.value }));
+    body.querySelector('#pcColorHolidayHeader')?.addEventListener('input', (e) => applyAndRefresh({ holidayHeaderBg: e.target.value }));
+    body.querySelector('#pcColorWeekendHeader')?.addEventListener('input', (e) => applyAndRefresh({ weekendHeaderBg: e.target.value }));
 
     body.querySelectorAll('.btn-pc-chip-style').forEach((btn) => {
       btn.addEventListener('click', () => {
