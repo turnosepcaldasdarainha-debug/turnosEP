@@ -455,12 +455,37 @@
   outline: 1px solid var(--pc-group-sep);
 }
 
-/* Renderização nítida (ClearType nativo, sem desfoque) em todos os temas */
+/* Tipografia e renderização ultra-nítida estilo Escala EP (Segoe UI / ClearType nativo) */
 #escaladorPcView,
 #escaladorPcView * {
-  -webkit-font-smoothing: auto !important;
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif !important;
+  -webkit-font-smoothing: subpixel-antialiased !important;
   -moz-osx-font-smoothing: auto !important;
-  text-rendering: geometricPrecision;
+  text-rendering: auto !important;
+}
+
+#escaladorPcView .pc-borrao-chip {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+}
+
+#escaladorPcView .pc-matrix-table thead th {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+}
+
+#escaladorPcView .pc-filter-card div:first-child {
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+}
+
+#escaladorPcView .pc-filter-card div:last-child {
+  font-size: 13px !important;
+  font-weight: 700 !important;
 }
 
 #escaladorPcView.pc-theme-light .text-white,

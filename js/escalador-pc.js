@@ -79,6 +79,13 @@
 
   /* ==================== PERSONALIZAÇÃO DE APARÊNCIA (PC ESCALADOR) ==================== */
   const PC_THEME_PRESETS = {
+    escala_ep_limpo: {
+      name: 'Escala EP (Limpo)', desc: 'Visual limpo e nítido igual à app Escala EP', isLight: true,
+      bg: '#f1f5f9', surface: '#ffffff', headerBg: '#e2e8f0', subheadBg: '#f8fafc',
+      border: '#cbd5e1', groupSep: '#64748b', text: '#0f172a', muted: '#334155',
+      chipBg: '#ffffff', chipBorder: '#cbd5e1', chipText: '#0f172a',
+      weekendBg: '#fef9c3', focusBg: '#dbeafe', topHeaderBg: '#f8fafc'
+    },
     noite_tatica: {
       name: 'Noite Tática', desc: 'Escuro original • ideal para pouca luz', isLight: false,
       bg: '#020617', surface: '#0f172a', headerBg: '#0f172a', subheadBg: '#020617',
