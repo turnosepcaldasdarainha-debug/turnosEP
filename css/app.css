@@ -452,13 +452,15 @@
 }
 
 #escaladorPcView .pc-borrao-chip:not(.pc-chip-selected):hover {
-  filter: brightness(1.08);
+  outline: 1px solid var(--pc-group-sep);
 }
 
-/* Adaptação nítida (sem desfoque) para temas claros */
-#escaladorPcView.pc-theme-light {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Renderização nítida (ClearType nativo, sem desfoque) em todos os temas */
+#escaladorPcView,
+#escaladorPcView * {
+  -webkit-font-smoothing: auto !important;
+  -moz-osx-font-smoothing: auto !important;
+  text-rendering: geometricPrecision;
 }
 
 #escaladorPcView.pc-theme-light .text-white,
@@ -501,7 +503,7 @@
 }
 
 #escaladorPcView.pc-theme-light .pc-borrao-chip:not(.pc-chip-selected):hover {
-  opacity: 0.9;
+  outline: 1px solid var(--pc-group-sep);
 }
 
 /* Densidade da grelha */
@@ -562,4 +564,28 @@
   background-color: var(--pc-chip-bg) !important;
   color: var(--pc-chip-text) !important;
   border-color: var(--pc-chip-border) !important;
+}
+
+/* Cores vivas e nítidas nos cabeçalhos dos grupos em temas claros */
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th.text-indigo-300 { color: #3730a3 !important; }
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th.text-cyan-300 { color: #0e7490 !important; }
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th.text-violet-300 { color: #5b21b6 !important; }
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th.text-teal-300 { color: #0f766e !important; }
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th.text-amber-300 { color: #b45309 !important; }
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th.text-emerald-300 { color: #047857 !important; }
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th.text-orange-300 { color: #c2410c !important; }
+#escaladorPcView.pc-theme-light .pc-borrao-head-row1 th.text-rose-300 { color: #be123c !important; }
+
+/* Contraste garantido no badge numérico do botão Por Validar (temas claros e escuros) */
+#escaladorPcView.pc-theme-light #btnPcTopPorValidar .pc-por-validar-count {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+#escaladorPcView.pc-theme-light #btnPcTopPorValidar .pc-por-validar-count.bg-amber-500 {
+  background-color: #d97706 !important;
+  color: #ffffff !important;
+}
+#escaladorPcView:not(.pc-theme-light) #btnPcTopPorValidar .pc-por-validar-count.bg-amber-500 {
+  background-color: #fbbf24 !important;
+  color: #0f172a !important;
 }

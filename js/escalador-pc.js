@@ -145,7 +145,8 @@
     return {
       preset: 'noite_tatica', chipStyle: 'neutral', density: 'normal',
       bg: PC_THEME_PRESETS.noite_tatica.bg, headerBg: PC_THEME_PRESETS.noite_tatica.headerBg,
-      weekendBg: PC_THEME_PRESETS.noite_tatica.weekendBg, focusBg: PC_THEME_PRESETS.noite_tatica.focusBg, topHeaderBg: PC_THEME_PRESETS.noite_tatica.topHeaderBg
+      weekendBg: PC_THEME_PRESETS.noite_tatica.weekendBg, focusBg: PC_THEME_PRESETS.noite_tatica.focusBg,
+      topHeaderBg: PC_THEME_PRESETS.noite_tatica.topHeaderBg, textColor: ''
     };
   }
 
@@ -190,11 +191,17 @@
     container.style.setProperty('--pc-subhead-bg', isLight ? '#f1f5f9' : base.subheadBg);
     container.style.setProperty('--pc-border', base.border);
     container.style.setProperty('--pc-group-sep', base.groupSep);
-    container.style.setProperty('--pc-text', base.text);
-    container.style.setProperty('--pc-muted', base.muted || (isLight ? '#475569' : '#94a3b8'));
-    container.style.setProperty('--pc-chip-bg', base.chipBg);
-    container.style.setProperty('--pc-chip-border', base.chipBorder);
-    container.style.setProperty('--pc-chip-text', base.chipText);
+    const resolvedText = (cfg.textColor && String(cfg.textColor).trim())
+      ? cfg.textColor
+      : (isLight ? (base.isLight ? base.text : '#0f172a') : (!base.isLight ? base.text : '#f8fafc'));
+    const resolvedChipText = (cfg.textColor && String(cfg.textColor).trim())
+      ? cfg.textColor
+      : (isLight ? (base.isLight ? base.chipText : '#0f172a') : (!base.isLight ? base.chipText : '#f1f5f9'));
+    container.style.setProperty('--pc-text', resolvedText);
+    container.style.setProperty('--pc-muted', base.muted || (isLight ? '#334155' : '#94a3b8'));
+    container.style.setProperty('--pc-chip-bg', isLight ? (base.isLight ? base.chipBg : '#ffffff') : base.chipBg);
+    container.style.setProperty('--pc-chip-border', isLight ? (base.isLight ? base.chipBorder : '#94a3b8') : base.chipBorder);
+    container.style.setProperty('--pc-chip-text', resolvedChipText);
     container.style.setProperty('--pc-weekend-bg', hexToRgba(cfg.weekendBg || base.weekendBg, isLight ? 0.55 : 0.42));
     container.style.setProperty('--pc-focus-bg', hexToRgba(cfg.focusBg || base.focusBg, isLight ? 0.45 : 0.22));
     applyTopHeaderPcTheme(cfg, base);
@@ -1456,7 +1463,7 @@
             <button type="button" data-pc-filter="por_validar" id="btnPcTopPorValidar"
               class="pc-filter-card ml-1 px-2.5 py-1 rounded-lg border text-xs font-extrabold transition whitespace-nowrap flex items-center gap-1 ${metrics.sets.por_validar.size > 0 ? 'border-amber-400 bg-amber-500/25 text-amber-200' : 'border-slate-700 bg-slate-800 text-slate-300'} ${pcActiveFilter === 'por_validar' ? 'ring-2 ring-sky-400' : ''}">
               <span>⏳ Por Validar</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[10px] font-black ${metrics.sets.por_validar.size > 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200'}">${metrics.sets.por_validar.size}</span>
+              <span class="pc-por-validar-count px-1.5 py-0.5 rounded-full text-[10px] font-black ${metrics.sets.por_validar.size > 0 ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 text-white'}">${metrics.sets.por_validar.size}</span>
             </button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -2004,11 +2011,15 @@
             <span class="text-slate-200 font-semibold">Dia em Foco</span>
             <input type="color" id="pcColorFocus" value="${cur.focusBg}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
           </label>
-        </div>
-          <label class="col-span-2 flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
-            <span class="text-slate-200 font-semibold">Cabeçalho Superior (mesmo lá de cima)</span>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Cabeçalho Superior</span>
             <input type="color" id="pcColorTopHeader" value="${cur.topHeaderBg || PC_THEME_PRESETS.noite_tatica.topHeaderBg}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
           </label>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Cor das Letras</span>
+            <input type="color" id="pcColorText" value="${cur.textColor || (PC_THEME_PRESETS[cur.preset] ? PC_THEME_PRESETS[cur.preset].text : '#f8fafc')}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
+        </div>
       </div>
 
       <div class="space-y-2 pt-2 border-t border-slate-800">
@@ -2046,7 +2057,7 @@
         const key = btn.dataset.preset;
         const p = PC_THEME_PRESETS[key];
         if (!p) return;
-        applyAndRefresh({ preset: key, bg: p.bg, headerBg: p.headerBg, weekendBg: p.weekendBg, focusBg: p.focusBg, topHeaderBg: p.topHeaderBg });
+        applyAndRefresh({ preset: key, bg: p.bg, headerBg: p.headerBg, weekendBg: p.weekendBg, focusBg: p.focusBg, topHeaderBg: p.topHeaderBg, textColor: p.text });
         openPcAppearanceModal();
       });
     });
@@ -2056,6 +2067,7 @@
     body.querySelector('#pcColorWeekend')?.addEventListener('input', (e) => applyAndRefresh({ weekendBg: e.target.value }));
     body.querySelector('#pcColorFocus')?.addEventListener('input', (e) => applyAndRefresh({ focusBg: e.target.value }));
     body.querySelector('#pcColorTopHeader')?.addEventListener('input', (e) => applyAndRefresh({ topHeaderBg: e.target.value }));
+    body.querySelector('#pcColorText')?.addEventListener('input', (e) => applyAndRefresh({ textColor: e.target.value }));
 
     body.querySelectorAll('.btn-pc-chip-style').forEach((btn) => {
       btn.addEventListener('click', () => {
