@@ -108,11 +108,18 @@
       weekendBg: '#10233b', focusBg: '#0284c7', topHeaderBg: '#13253d'
     },
     alto_contraste: {
-      name: 'Alto Contraste', desc: 'Branco puro e grelha bem marcada', isLight: true,
+      name: 'Alto Contraste', desc: 'Branco limpo com grelha nítida e letra sem desfoque', isLight: true,
       bg: '#ffffff', surface: '#ffffff', headerBg: '#e2e8f0', subheadBg: '#f8fafc',
-      border: '#94a3b8', groupSep: '#0f172a', text: '#020617',
-      chipBg: '#ffffff', chipBorder: '#64748b', chipText: '#020617',
-      weekendBg: '#fde68a', focusBg: '#7dd3fc', topHeaderBg: '#cbd5e1'
+      border: '#cbd5e1', groupSep: '#475569', text: '#1e293b', muted: '#475569',
+      chipBg: '#f8fafc', chipBorder: '#94a3b8', chipText: '#0f172a',
+      weekendBg: '#fef3c7', focusBg: '#bae6fd', topHeaderBg: '#e2e8f0'
+    },
+    brisa_oceanica: {
+      name: 'Brisa Oceânica', desc: 'Tons claros azul-gelo com letras em azul-marinho', isLight: true,
+      bg: '#f0f7ff', surface: '#ffffff', headerBg: '#dbeafe', subheadBg: '#eff6ff',
+      border: '#bfdbfe', groupSep: '#3b82f6', text: '#1e3a5f', muted: '#3b6291',
+      chipBg: '#eff6ff', chipBorder: '#93c5fd', chipText: '#1e40af',
+      weekendBg: '#fef3c7', focusBg: '#93c5fd', topHeaderBg: '#dbeafe'
     }
   };
 
@@ -184,6 +191,7 @@
     container.style.setProperty('--pc-border', base.border);
     container.style.setProperty('--pc-group-sep', base.groupSep);
     container.style.setProperty('--pc-text', base.text);
+    container.style.setProperty('--pc-muted', base.muted || (isLight ? '#475569' : '#94a3b8'));
     container.style.setProperty('--pc-chip-bg', base.chipBg);
     container.style.setProperty('--pc-chip-border', base.chipBorder);
     container.style.setProperty('--pc-chip-text', base.chipText);
@@ -203,7 +211,7 @@
     hdr.querySelectorAll('select, button:not(#btnHeaderToday):not(#btnOpenNotifications)').forEach((el) => {
       if (isTopLight) {
         el.style.backgroundColor = 'rgba(255,255,255,0.88)';
-        el.style.color = '#0f172a';
+        el.style.color = base.text || '#0f172a';
         el.style.borderColor = '#64748b';
       } else {
         el.style.backgroundColor = '';

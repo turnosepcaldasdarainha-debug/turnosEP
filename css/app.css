@@ -455,16 +455,21 @@
   filter: brightness(1.08);
 }
 
-/* Adaptação de contraste para temas claros (Papel de Borrão / Alto Contraste) */
+/* Adaptação nítida (sem desfoque) para temas claros */
+#escaladorPcView.pc-theme-light {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 #escaladorPcView.pc-theme-light .text-white,
 #escaladorPcView.pc-theme-light .text-slate-100,
 #escaladorPcView.pc-theme-light .text-slate-200 {
-  color: #0f172a !important;
+  color: var(--pc-text) !important;
 }
 
 #escaladorPcView.pc-theme-light .text-slate-300,
 #escaladorPcView.pc-theme-light .text-slate-400 {
-  color: #475569 !important;
+  color: var(--pc-muted) !important;
 }
 
 #escaladorPcView.pc-theme-light .bg-slate-900,
@@ -476,18 +481,19 @@
 }
 
 #escaladorPcView.pc-theme-light .bg-slate-800 {
-  background-color: #e2e8f0 !important;
-  color: #0f172a !important;
-  border-color: #cbd5e1 !important;
+  background-color: var(--pc-header-bg) !important;
+  color: var(--pc-text) !important;
+  border-color: var(--pc-border) !important;
 }
 
 #escaladorPcView.pc-theme-light .pc-borrao-head-row1 th {
-  filter: brightness(0.72) saturate(1.35);
+  color: var(--pc-text) !important;
+  font-weight: 800;
 }
 
 #escaladorPcView.pc-theme-light .pc-sticky-col:not(.bg-sky-500):not(.bg-rose-950\/90) {
   background-color: var(--pc-header-bg) !important;
-  color: #0f172a !important;
+  color: var(--pc-text) !important;
 }
 
 #escaladorPcView.pc-theme-light tbody tr.pc-borrao-day-row:hover {
@@ -495,7 +501,7 @@
 }
 
 #escaladorPcView.pc-theme-light .pc-borrao-chip:not(.pc-chip-selected):hover {
-  filter: brightness(0.95);
+  opacity: 0.9;
 }
 
 /* Densidade da grelha */
@@ -532,28 +538,28 @@
   color: #78350f !important;
 }
 
-/* Contraste inverso garantido para cartões, filtros, botões e cabeçalho superior em temas claros */
+/* Contraste nítido usando as cores de letra de cada tema claro */
 #appMainHeader.pc-top-header-light {
   color: #0f172a !important;
 }
 #escaladorPcView.pc-theme-light .pc-filter-card {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #64748b !important;
+  background-color: var(--pc-surface) !important;
+  color: var(--pc-text) !important;
+  border-color: var(--pc-border) !important;
 }
 #escaladorPcView.pc-theme-light .pc-filter-card span,
 #escaladorPcView.pc-theme-light .pc-filter-card div {
-  color: #0f172a !important;
+  color: var(--pc-text) !important;
 }
-#escaladorPcView.pc-theme-light button:not(.bg-emerald-600):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-amber-500) {
-  color: #0f172a !important;
+#escaladorPcView.pc-theme-light button:not(.bg-emerald-600):not(.bg-sky-600):not(.bg-indigo-600):not(.bg-amber-500):not(.pc-borrao-chip) {
+  color: var(--pc-text) !important;
 }
 #escaladorPcView.pc-theme-light table th,
 #escaladorPcView.pc-theme-light table td {
-  color: #0f172a !important;
+  color: var(--pc-text) !important;
 }
 #escaladorPcView.pc-theme-light .pc-borrao-chip:not(.pc-chip-selected):not(.pc-chip-esc-edited) {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #94a3b8 !important;
+  background-color: var(--pc-chip-bg) !important;
+  color: var(--pc-chip-text) !important;
+  border-color: var(--pc-chip-border) !important;
 }
