@@ -516,3 +516,18 @@
 #escaladorPcView.pc-density-comfortable .pc-matrix-table td {
   padding: 5px !important;
 }
+
+/* Destaque visual para alterações avulsas do Escalador (PC Escalador) */
+#escaladorPcView .pc-borrao-chip.pc-chip-esc-edited:not(.pc-chip-selected) {
+  background-color: rgba(245, 158, 11, 0.24) !important;
+  border: 1.5px solid #f59e0b !important;
+  border-left: 4px solid #f59e0b !important;
+  color: #fef3c7 !important;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+#escaladorPcView.pc-theme-light .pc-borrao-chip.pc-chip-esc-edited:not(.pc-chip-selected) {
+  background-color: #fef3c7 !important;
+  border: 1.5px solid #d97706 !important;
+  border-left: 4px solid #b45309 !important;
+  color: #78350f !important;
+}

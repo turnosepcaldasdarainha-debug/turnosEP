@@ -80,6 +80,120 @@
   /* ==================== PERSONALIZAÇÃO DE APARÊNCIA (PC ESCALADOR) ==================== */
   const PC_THEME_PRESETS = {
     noite_tatica: {
+      name: 'Noite Tática', desc: 'Escuro original • ideal para pouca luz', isLight: false,
+      bg: '#020617', surface: '#0f172a', headerBg: '#0f172a', subheadBg: '#020617',
+      border: '#334155', groupSep: '#94a3b8', text: '#f8fafc',
+      chipBg: '#1e293b', chipBorder: '#334155', chipText: '#f1f5f9',
+      weekendBg: '#1e293b', focusBg: '#0369a1'
+    },
+    papel_borrao: {
+      name: 'Papel de Borrão', desc: 'Claro limpo • estilo folha de Excel', isLight: true,
+      bg: '#f8fafc', surface: '#ffffff', headerBg: '#e2e8f0', subheadBg: '#f1f5f9',
+      border: '#cbd5e1', groupSep: '#64748b', text: '#0f172a',
+      chipBg: '#f1f5f9', chipBorder: '#cbd5e1', chipText: '#0f172a',
+      weekendBg: '#fef3c7', focusBg: '#bae6fd'
+    },
+    ardosia_suave: {
+      name: 'Ardósia Suave', desc: 'Escuro médio • contraste mais descansado', isLight: false,
+      bg: '#1e293b', surface: '#273549', headerBg: '#334155', subheadBg: '#1e293b',
+      border: '#475569', groupSep: '#94a3b8', text: '#f1f5f9',
+      chipBg: '#334155', chipBorder: '#475569', chipText: '#f8fafc',
+      weekendBg: '#334155', focusBg: '#0284c7'
+    },
+    azul_institucional: {
+      name: 'Azul Institucional', desc: 'Paleta oficial Turnos EP (azul-marinho e ciano)', isLight: false,
+      bg: '#08101c', surface: '#0d1a2c', headerBg: '#13253d', subheadBg: '#091322',
+      border: '#1e3a5f', groupSep: '#38bdf8', text: '#f8fafc',
+      chipBg: '#152b47', chipBorder: '#23446d', chipText: '#e0f2fe',
+      weekendBg: '#10233b', focusBg: '#0284c7'
+    },
+    alto_contraste: {
+      name: 'Alto Contraste', desc: 'Branco puro e grelha bem marcada', isLight: true,
+      bg: '#ffffff', surface: '#ffffff', headerBg: '#e2e8f0', subheadBg: '#f8fafc',
+      border: '#94a3b8', groupSep: '#0f172a', text: '#020617',
+      chipBg: '#ffffff', chipBorder: '#64748b', chipText: '#020617',
+      weekendBg: '#fde68a', focusBg: '#7dd3fc'
+    }
+  };
+
+  const PC_GROUP_TINTS = {
+    grad: { dark: 'rgba(99,102,241,0.22)', light: 'rgba(99,102,241,0.14)', bar: '#6366f1' },
+    elem: { dark: 'rgba(6,182,212,0.18)', light: 'rgba(6,182,212,0.13)', bar: '#06b6d4' },
+    chefe_ala: { dark: 'rgba(139,92,246,0.22)', light: 'rgba(139,92,246,0.14)', bar: '#8b5cf6' },
+    diurno_sex: { dark: 'rgba(20,184,166,0.20)', light: 'rgba(20,184,166,0.14)', bar: '#14b8a6' },
+    chefia: { dark: 'rgba(245,158,11,0.22)', light: 'rgba(245,158,11,0.16)', bar: '#f59e0b' },
+    folgas: { dark: 'rgba(16,185,129,0.20)', light: 'rgba(16,185,129,0.14)', bar: '#10b981' },
+    ferias: { dark: 'rgba(249,115,22,0.22)', light: 'rgba(249,115,22,0.16)', bar: '#f97316' },
+    ausencias: { dark: 'rgba(244,63,94,0.22)', light: 'rgba(244,63,94,0.15)', bar: '#f43f5e' }
+  };
+
+  const PC_COL_BAR_COLORS = {
+    T0: '#ef4444', T1: '#14b8a6', T2: '#3b82f6', T3: '#eab308',
+    CHEFE_ALA: '#8b5cf6', DIURNO_M: '#0ea5e9', DIURNO_F: '#ec4899',
+    CHEFIA_CH: '#f59e0b', CHEFIA_ADJ: '#fbbf24',
+    FOLGAS: '#22c55e', FERIAS: '#f97316', AUSENCIAS: '#dc2626'
+  };
+
+  function getDefaultPcTheme() {
+    return {
+      preset: 'noite_tatica', chipStyle: 'neutral', density: 'normal',
+      bg: PC_THEME_PRESETS.noite_tatica.bg, headerBg: PC_THEME_PRESETS.noite_tatica.headerBg,
+      weekendBg: PC_THEME_PRESETS.noite_tatica.weekendBg, focusBg: PC_THEME_PRESETS.noite_tatica.focusBg
+    };
+  }
+
+  function getPcThemeConfig() {
+    const def = getDefaultPcTheme();
+    if (typeof getCurrentUserPrefs !== 'function') return def;
+    const prefs = getCurrentUserPrefs();
+    if (!prefs.pcTheme || typeof prefs.pcTheme !== 'object') return def;
+    return { ...def, ...prefs.pcTheme };
+  }
+
+  function savePcThemeConfig(nextTheme) {
+    if (typeof getCurrentUserPrefs !== 'function') return;
+    const prefs = getCurrentUserPrefs();
+    prefs.pcTheme = { ...getDefaultPcTheme(), ...nextTheme };
+    if (typeof saveState === 'function') saveState(true);
+    if (typeof window.pushUserPrefsFast === 'function' && typeof getUserPrefKey === 'function') {
+      window.pushUserPrefsFast(getUserPrefKey(), prefs);
+    }
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = String(hex || '').replace('#', '').trim();
+    if (clean.length !== 6) return hex;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function applyPcThemeToContainer(container) {
+    if (!container) return;
+    const cfg = getPcThemeConfig();
+    const base = PC_THEME_PRESETS[cfg.preset] || PC_THEME_PRESETS.noite_tatica;
+    const isLight = typeof isHexColorLight === 'function' ? isHexColorLight(cfg.bg || base.bg) : Boolean(base.isLight);
+    container.classList.toggle('pc-theme-light', isLight);
+    container.classList.remove('pc-density-compact', 'pc-density-normal', 'pc-density-comfortable');
+    container.classList.add(`pc-density-${cfg.density || 'normal'}`);
+    container.style.setProperty('--pc-bg', cfg.bg || base.bg);
+    container.style.setProperty('--pc-surface', isLight ? '#ffffff' : base.surface);
+    container.style.setProperty('--pc-header-bg', cfg.headerBg || base.headerBg);
+    container.style.setProperty('--pc-subhead-bg', isLight ? '#f1f5f9' : base.subheadBg);
+    container.style.setProperty('--pc-border', base.border);
+    container.style.setProperty('--pc-group-sep', base.groupSep);
+    container.style.setProperty('--pc-text', base.text);
+    container.style.setProperty('--pc-chip-bg', base.chipBg);
+    container.style.setProperty('--pc-chip-border', base.chipBorder);
+    container.style.setProperty('--pc-chip-text', base.chipText);
+    container.style.setProperty('--pc-weekend-bg', hexToRgba(cfg.weekendBg || base.weekendBg, isLight ? 0.55 : 0.42));
+    container.style.setProperty('--pc-focus-bg', hexToRgba(cfg.focusBg || base.focusBg, isLight ? 0.45 : 0.22));
+  }
+
+  /* ==================== PERSONALIZAÇÃO DE APARÊNCIA (PC ESCALADOR) ==================== */
+  const PC_THEME_PRESETS = {
+    noite_tatica: {
       name: 'Noite Tática',
       desc: 'Escuro original • ideal para pouca luz',
       isLight: false,
@@ -594,6 +708,76 @@
     return list;
   }
 
+  function isWorkingDayPT(dateISO) {
+    if (!dateISO || !/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) return false;
+    const dt = parseDateISO(dateISO);
+    const dow = dt.getDay();
+    if (dow === 0 || dow === 6) return false;
+    if (typeof getHolidayName === 'function' && getHolidayName(dateISO)) return false;
+    return true;
+  }
+
+  function isFeriasCode(code) {
+    const c = String(code || '').trim().toUpperCase();
+    return c === 'F' || c === 'FÉRIAS' || c === 'FERIAS';
+  }
+
+  function isServiceShiftCode(code) {
+    const c = String(code || '').trim().toUpperCase();
+    return ['T0', 'T1', 'T2', 'T3', 'DIURNO', 'DIA'].includes(c);
+  }
+
+  function getFeriasPresentationMapForMonth(elements, monthDates) {
+    const map = new Map();
+    if (!Array.isArray(elements) || !Array.isArray(monthDates) || monthDates.length === 0) return map;
+    const monthSet = new Set(monthDates);
+    const scanStart = addDaysISO(monthDates[0], -45);
+    const scanEnd = addDaysISO(monthDates[monthDates.length - 1], 14);
+    const totalSpan = diffDays(scanStart, scanEnd);
+
+    const getDayCodes = (elId, dISO) => {
+      const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dISO) : [];
+      if (!Array.isArray(items) || items.length === 0) return [];
+      return items
+        .filter((it) => it && !it.isCededNormalCard)
+        .map((it) => String(it.code || '').trim().toUpperCase())
+        .filter(Boolean);
+    };
+
+    elements.forEach((el) => {
+      const elId = Number(el.id);
+      if (!elId) return;
+      let inFerias = false;
+      let lastFeriasISO = '';
+      for (let off = 0; off <= totalSpan; off++) {
+        const dISO = addDaysISO(scanStart, off);
+        const codes = getDayCodes(elId, dISO);
+        const hasF = codes.some(isFeriasCode);
+        const serviceCode = codes.find(isServiceShiftCode) || '';
+        if (hasF) {
+          inFerias = true;
+          lastFeriasISO = dISO;
+          continue;
+        }
+        if (inFerias) {
+          if (isWorkingDayPT(dISO) && serviceCode) {
+            if (monthSet.has(dISO)) {
+              const items = typeof getDayItemsForElement === 'function' ? getDayItemsForElement(elId, dISO) : [];
+              const idx = Math.max(0, items.findIndex((it) => isServiceShiftCode(it && it.code)));
+              map.set(`${dISO}|${elId}`, { shiftCode: serviceCode, shiftKey: `${serviceCode}_${idx}`, feriasEndISO: lastFeriasISO });
+            }
+            inFerias = false;
+            lastFeriasISO = '';
+          } else if (isWorkingDayPT(dISO) && !serviceCode) {
+            inFerias = false;
+            lastFeriasISO = '';
+          }
+        }
+      }
+    });
+    return map;
+  }
+
   function computeEscaladorMetrics(year, monthIndex, focusDateISO) {
     const elements = getOrderedAllElements();
     const monthDates = getMonthDates(year, monthIndex);
@@ -740,7 +924,8 @@
         const dayRoleBucket = getElementRoleBucket(el, dISO);
         const tempRoleOv = getActiveRoleOverrideForDate(elId, dISO);
         const dayBucket = borraoByDate.get(dISO);
-        const entry = { el, hasSwap, isPend, isEscEdited, noteMeta, roleBucket: dayRoleBucket, isTempRole: Boolean(tempRoleOv), tempRoleNote: tempRoleOv ? (tempRoleOv.note || '') : '' };
+        const feriasPres = feriasPresentations.get(`${dISO}|${elId}`) || null;
+        const entry = { el, hasSwap, isPend, isEscEdited, noteMeta, feriasPres, roleBucket: dayRoleBucket, isTempRole: Boolean(tempRoleOv), tempRoleNote: tempRoleOv ? (tempRoleOv.note || '') : '' };
         ['T0', 'T1', 'T2', 'T3'].forEach((tCode) => {
           if (codes.includes(tCode)) dayBucket[tCode].push(entry);
         });
@@ -801,7 +986,8 @@
       }
     });
 
-    return { elements, monthDates, sets, elStats, sectorTotals, normalSwapDatesByEl, certasTypeByEl, borraoByDate, gradCertasColorByDateAndEl };
+    const feriasPresentations = getFeriasPresentationMapForMonth(elements, monthDates);
+    return { elements, monthDates, sets, elStats, sectorTotals, normalSwapDatesByEl, certasTypeByEl, borraoByDate, gradCertasColorByDateAndEl, feriasPresentations };
   }
 
   /* ==================== MODAL DE NOTAS DO ESCALADOR ==================== */
@@ -882,7 +1068,13 @@
         const rawCodeUpper = String(it.code || '').toUpperCase();
         const cfg = typeof getShiftConfig === 'function' ? getShiftConfig(it.code) : { code: it.code, bg: '#334155', text: '#fff' };
         const shiftKey = `${rawCodeUpper}_${idx}`;
-        const saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false, sendToRelatorioGraduado: false };
+        let saved = getEscaladorNoteEntry(dateISO, elId, shiftKey) || { text: '', sendToEscalaDiaria: false, sendToRelatorioGraduado: false };
+        if (isServiceShiftCode(rawCodeUpper)) {
+          const presMap = getFeriasPresentationMapForMonth([el], [dateISO]);
+          if (presMap.has(`${dateISO}|${elId}`)) {
+            saved = { ...saved, text: appendObservacoesText(saved.text, 'Apresentação de Férias'), sendToEscalaDiaria: true, sendToRelatorioGraduado: true };
+          }
+        }
         return renderCard(shiftKey, rawCodeUpper, cfg, saved, formatSwapDetailHTML(it, el), '');
       }).join('');
     }
@@ -1202,7 +1394,8 @@
 
         const chips = slice.map((x) => {
           const isSelected = Boolean(appState && Number(appState.selectedElement) === Number(x.el.id));
-          const noteGlyph = x.noteMeta.hasEscalaDiaria ? '📋' : (x.noteMeta.hasRelatorioGraduado ? '📑' : (x.noteMeta.hasAny ? '📌' : ''));
+          const hasAutoPres = Boolean(x.feriasPres);
+          const noteGlyph = (x.noteMeta.hasEscalaDiaria || hasAutoPres) ? '📋' : ((x.noteMeta.hasRelatorioGraduado || hasAutoPres) ? '📑' : (x.noteMeta.hasAny ? '📌' : ''));
           const swapGlyph = x.isPend ? '⏳' : (x.hasSwap ? '↻' : '');
           const chipRole = x.roleBucket || getElementRoleBucket(x.el, dISO);
           const isNamedRole = groupKey === 'chefe_ala' || ['graduado', 'chefe', 'adjunto', 'chefe_ala'].includes(chipRole);
@@ -1213,11 +1406,12 @@
             : (x.el.scaleNum && String(x.el.scaleNum).trim()
                 ? String(x.el.scaleNum).trim()
                 : '—');
-          const shortLbl = (colKey === 'FOLGAS' && x.folgaTag)
+          let shortLbl = (colKey === 'FOLGAS' && x.folgaTag)
             ? `${baseShortLbl} - ${x.folgaTag}`
             : ((colKey === 'DIURNO_M' || colKey === 'DIURNO_F') && x.diurnoTag)
               ? `${baseShortLbl} - ${x.diurnoTag}`
               : baseShortLbl;
+          if (x.feriasPres && isServiceShiftCode(colKey)) shortLbl = `${shortLbl} Apr.Férias`;
           const gradColorIdx = groupKey === 'grad' && metrics.gradCertasColorByDateAndEl
             ? metrics.gradCertasColorByDateAndEl.get(`${dISO}|${x.el.id}`)
             : undefined;
@@ -1287,6 +1481,7 @@
   function renderEscaladorPcDashboard() {
     const container = document.getElementById('escaladorPcView');
     if (!container) return;
+    applyPcThemeToContainer(container);
     applyPcThemeToContainer(container);
 
     if (typeof getUserT1Minus1 === 'function' && getUserT1Minus1() && typeof getCurrentUserPrefs === 'function') {
@@ -1408,6 +1603,9 @@
             <button type="button" id="btnPcAppearance" class="px-2.5 py-1 rounded-xl border border-pink-500/60 bg-pink-950/40 hover:bg-pink-900/50 text-pink-200 text-xs font-bold transition whitespace-nowrap" title="Personalizar tema, cores e densidade do PC Escalador">
               🎨 Aparência
             </button>
+            <button type="button" id="btnPcAppearance" class="px-2.5 py-1 rounded-xl border border-pink-500/60 bg-pink-950/40 hover:bg-pink-900/50 text-pink-200 text-xs font-bold transition whitespace-nowrap" title="Personalizar tema, cores e densidade do PC Escalador">
+              🎨 Aparência
+            </button>
             <button type="button" id="btnPcToggleStats" class="px-2.5 py-1 rounded-xl border text-xs font-bold transition whitespace-nowrap ${pcShowStats ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">
               📊 ${pcShowStats ? 'Ocultar Estatística' : 'Ver Estatística'}
             </button>
@@ -1504,6 +1702,7 @@
       if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
     document.getElementById('btnPcTempRoles')?.addEventListener('click', openTempRoleModal);
+    document.getElementById('btnPcAppearance')?.addEventListener('click', openPcAppearanceModal);
     document.getElementById('btnPcAppearance')?.addEventListener('click', openPcAppearanceModal);
     document.getElementById('btnPcToggleStats')?.addEventListener('click', () => { pcShowStats = !pcShowStats; renderEscaladorPcDashboard(); });
     document.getElementById('btnPcExportCsv')?.addEventListener('click', () => {
@@ -2002,6 +2201,62 @@
       });
     });
 
+    modal.classList.remove('hidden');
+  }
+
+  function ensurePcAppearanceModalDOM() {
+    let modal = document.getElementById('pcAppearanceModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'pcAppearanceModal';
+    modal.className = 'fixed inset-0 bg-black/60 z-[72] hidden flex items-end sm:items-center justify-end p-0 sm:p-4';
+    modal.innerHTML = `
+      <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div>
+            <h3 class="font-extrabold text-sm sm:text-base text-white">🎨 Aparência do PC Escalador</h3>
+            <p class="text-[11px] text-slate-400">Independente do modo Individual • alterações em tempo real</p>
+          </div>
+          <button id="btnClosePcAppearance" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+        </div>
+        <div id="pcAppearanceBody" class="p-4 overflow-y-auto space-y-4 text-xs"></div>
+        <div class="px-4 py-3 border-t border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60 shrink-0">
+          <button id="btnResetPcAppearance" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">Repor Padrão</button>
+          <button id="btnDonePcAppearance" type="button" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow">Concluir</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    const closeFn = () => modal.classList.add('hidden');
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeFn(); });
+    modal.querySelector('#btnClosePcAppearance')?.addEventListener('click', closeFn);
+    modal.querySelector('#btnDonePcAppearance')?.addEventListener('click', closeFn);
+    modal.querySelector('#btnResetPcAppearance')?.addEventListener('click', () => {
+      savePcThemeConfig(getDefaultPcTheme());
+      renderEscaladorPcDashboard();
+      openPcAppearanceModal();
+      if (typeof showToast === 'function') showToast('Aparência do PC Escalador reposta para o padrão.');
+    });
+    return modal;
+  }
+
+  function openPcAppearanceModal() {
+    const modal = ensurePcAppearanceModalDOM();
+    const body = document.getElementById('pcAppearanceBody');
+    if (!modal || !body) return;
+    const cur = getPcThemeConfig();
+    const presetsHtml = Object.entries(PC_THEME_PRESETS).map(([key, p]) => {
+      const active = cur.preset === key;
+      return `<button type="button" data-preset="${key}" class="btn-pc-preset w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between gap-2 ${active ? 'border-sky-400 ring-2 ring-sky-400/40 bg-slate-800' : 'border-slate-700 bg-slate-950/70 hover:bg-slate-800/80'}"><div class="min-w-0"><div class="font-extrabold text-white text-xs">${escapeHtml(p.name)}</div><div class="text-[10.5px] text-slate-400 truncate">${escapeHtml(p.desc)}</div></div><div class="flex items-center gap-1 shrink-0"><span class="w-4 h-4 rounded-full border border-slate-500" style="background:${p.bg};"></span><span class="w-4 h-4 rounded-full border border-slate-500" style="background:${p.headerBg};"></span><span class="w-4 h-4 rounded-full border border-slate-500" style="background:${p.focusBg};"></span></div></button>`;
+    }).join('');
+    body.innerHTML = `<div class="space-y-2"><div class="text-[10.5px] font-extrabold uppercase tracking-wider text-sky-300">1. Temas Prontos (1 clique)</div><div class="space-y-1.5">${presetsHtml}</div></div>`;
+    body.querySelectorAll('.btn-pc-preset').forEach((btn) => btn.addEventListener('click', () => {
+      const p = PC_THEME_PRESETS[btn.dataset.preset];
+      if (!p) return;
+      savePcThemeConfig({ ...getPcThemeConfig(), preset: btn.dataset.preset, bg: p.bg, headerBg: p.headerBg, weekendBg: p.weekendBg, focusBg: p.focusBg });
+      renderEscaladorPcDashboard();
+      openPcAppearanceModal();
+    }));
     modal.classList.remove('hidden');
   }
 
