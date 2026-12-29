@@ -1077,7 +1077,44 @@
       if (pressTimer && (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10)) clear();
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => el.addEventListener(ev, clear));
-    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (longPressFired || e.pointerType === 'touch') return;
+      const { elId, dateISO } = getPayload();
+      if (!elId) return;
+      if (typeof appState === 'object' && appState) {
+        appState.selectedElement = Number(elId);
+        if (dateISO) {
+          pcFocusDate = dateISO;
+          appState.focusedDate = dateISO;
+        }
+        if (typeof saveState === 'function') saveState(false, true);
+      }
+      if (typeof syncControlsUI === 'function') syncControlsUI();
+      const wrap = document.getElementById('pcMatrixScrollWrap');
+      if (wrap) {
+        wrap.querySelectorAll('.pc-borrao-chip').forEach((chipBtn) => {
+          const isMatch = Number(chipBtn.dataset.elId) === Number(elId);
+          chipBtn.classList.toggle('pc-chip-selected', isMatch);
+          chipBtn.classList.toggle('bg-sky-500/30', isMatch);
+          chipBtn.classList.toggle('text-sky-100', isMatch);
+          chipBtn.classList.toggle('ring-1', isMatch);
+          chipBtn.classList.toggle('ring-sky-300', isMatch);
+          chipBtn.classList.toggle('border', !isMatch);
+          if (isMatch) {
+            chipBtn.style.backgroundColor = '';
+            chipBtn.style.borderColor = '';
+          } else {
+            chipBtn.style.backgroundColor = chipBtn.dataset.chipBg || chipBtn.dataset.gradBg || '';
+            chipBtn.style.borderColor = chipBtn.dataset.chipBorder || chipBtn.dataset.gradBorder || '';
+          }
+        });
+      }
+      const elObj = typeof getElementById === 'function' ? getElementById(elId) : null;
+      if (elObj && typeof showToast === 'function') {
+        showToast(`Elemento selecionado no topo: ${formatElementShortLabel(elObj)}`);
+      }
+    });
     el.addEventListener('click', (e) => {
       if (longPressFired) { e.preventDefault(); e.stopPropagation(); longPressFired = false; return; }
       const { elId, dateISO } = getPayload();
@@ -1327,7 +1364,7 @@
               class="pc-borrao-chip w-full text-left px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center justify-between gap-1 truncate transition
               ${isSelected ? 'pc-chip-selected bg-sky-500/30 text-sky-100 ring-1 ring-sky-300' : 'border'}
               ${x.isEscEdited ? 'border-l-2 border-l-amber-400' : ''}"
-              title="${escapeHtml(formatElementShortLabel(x.el))} • ${formatDatePT(dISO)}${x.isTempRole ? ` • Função Temporária: ${escapeHtml(TEMP_ROLE_LABELS[chipRole] || chipRole)}${x.tempRoleNote ? ` (${escapeHtml(x.tempRoleNote)})` : ''}` : ''} • Clique: Notas | Segure: Alterar Turno">
+              title="${escapeHtml(formatElementShortLabel(x.el))} • ${formatDatePT(dISO)}${x.isTempRole ? ` • Função Temporária: ${escapeHtml(TEMP_ROLE_LABELS[chipRole] || chipRole)}${x.tempRoleNote ? ` (${escapeHtml(x.tempRoleNote)})` : ''}` : ''} • Clique: Notas | Botão Dir.: Selecionar no Topo | Segure: Alterar Turno">
               <span class="truncate">${escapeHtml(shortLbl)}</span>
               <span class="shrink-0 text-[9px]">${x.isTempRole ? '🔄' : ''}${swapGlyph}${noteGlyph}</span>
             </button>`;
@@ -1501,7 +1538,7 @@
             ${soloElObj ? `<button type="button" id="btnPcClearSoloEl" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-bold">✕ Mostrar todos</button>` : ''}
 
           </div>
-          <span>Clique: Notas privadas (Nível 1a) &amp; Trocas • Segure: Alterar turno / Troca Normal</span>
+          <span>Clique: Notas (Nível 1a) &amp; Trocas • Botão Dir.: Selecionar no Topo • Segure: Alterar turno</span>
         </div>
 
         ${renderBorrãoMatrixHTML(metrics, pcFocusDate, todayISO, q)}
