@@ -851,7 +851,6 @@
       }
     });
 
-    const feriasPresentations = getFeriasPresentationMapForMonth(elements, monthDates);
     return { elements, monthDates, sets, elStats, sectorTotals, normalSwapDatesByEl, certasTypeByEl, borraoByDate, gradCertasColorByDateAndEl, feriasPresentations };
   }
 
