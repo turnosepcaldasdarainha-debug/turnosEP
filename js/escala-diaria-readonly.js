@@ -153,10 +153,10 @@
         };
       }
       saveCache();
-      updateStatusBadge('☁️ Base OK • Só Leitura', true);
+      updateStatusBadge('☁️ Base OK', true);
       return daysCache[dateISO];
     } catch (err) {
-      updateStatusBadge('👁️ Só Leitura (Offline)', false);
+      updateStatusBadge('Offline', false);
       return daysCache[dateISO] || null;
     } finally {
       isLoadingRemote = false;
@@ -283,10 +283,7 @@
         : '');
 
     body.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-950/45 border border-emerald-500/40 rounded-xl px-3 py-2 text-[11px] text-emerald-200">
-        <span>✅ <strong>Escala oficializada na Base</strong> • Distribuição pelos Postos de Serviço (só leitura)</span>
-        ${dayBadgeHtml}
-      </div>
+      ${dayBadgeHtml ? `<div class="flex justify-end">${dayBadgeHtml}</div>` : ''}
 
       <!-- 1. Chefia e Graduados -->
       <div class="space-y-1.5">
@@ -418,30 +415,16 @@
           </table>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
+        <div class="space-y-1.5">
           <table class="w-full border-collapse">
-            <tr class="bg-slate-950 text-[10px] font-bold text-slate-300">
-              <th class="border border-slate-700 px-2 py-1 text-left">Rendições</th>
-              <th class="border border-slate-700 px-2 py-1">12h00</th>
-              <th class="border border-slate-700 px-2 py-1">13h00</th>
+            <tr class="bg-slate-950 text-[10px] font-bold text-slate-300"><th colspan="6" class="border border-slate-700 py-1">Diligências (6 lugares)</th></tr>
+            <tr class="bg-slate-900">
+              ${s('diurno.diligenciasSlots.d1')}${s('diurno.diligenciasSlots.d2')}${s('diurno.diligenciasSlots.d3')}
+              ${s('diurno.diligenciasSlots.d4')}${s('diurno.diligenciasSlots.d5')}${s('diurno.diligenciasSlots.d6')}
             </tr>
-            <tr class="bg-slate-900"><th class="border border-slate-700 px-2 py-1 text-left text-[10px] text-slate-300">Portaria</th>${s('diurno.rendicoes.portaria_12')}${s('diurno.rendicoes.portaria_13')}</tr>
-            <tr class="bg-slate-900"><th class="border border-slate-700 px-2 py-1 text-left text-[10px] text-slate-300">Zona Prisional</th>${s('diurno.rendicoes.zp_12')}${s('diurno.rendicoes.zp_13')}</tr>
-            <tr class="bg-slate-900"><th class="border border-slate-700 px-2 py-1 text-left text-[10px] text-slate-300">Posto 2</th>${s('diurno.rendicoes.posto2_12')}${s('diurno.rendicoes.posto2_13')}</tr>
-            <tr class="bg-slate-900"><th class="border border-slate-700 px-2 py-1 text-left text-[10px] text-slate-300">CCTV</th>${s('diurno.rendicoes.cctv_12')}${s('diurno.rendicoes.cctv_13')}</tr>
           </table>
-
-          <div class="space-y-1.5">
-            <table class="w-full border-collapse">
-              <tr class="bg-slate-950 text-[10px] font-bold text-slate-300"><th colspan="6" class="border border-slate-700 py-1">Diligências (6 lugares)</th></tr>
-              <tr class="bg-slate-900">
-                ${s('diurno.diligenciasSlots.d1')}${s('diurno.diligenciasSlots.d2')}${s('diurno.diligenciasSlots.d3')}
-                ${s('diurno.diligenciasSlots.d4')}${s('diurno.diligenciasSlots.d5')}${s('diurno.diligenciasSlots.d6')}
-              </tr>
-            </table>
-            ${diligNotes ? `<div class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200"><strong class="text-slate-400">Notas de Diligências:</strong> ${escHtml(diligNotes)}</div>` : ''}
-            ${outrosServ ? `<div class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200"><strong class="text-slate-400">Outros Serviços:</strong> ${escHtml(outrosServ)}</div>` : ''}
-          </div>
+          ${diligNotes ? `<div class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200"><strong class="text-slate-400">Notas de Diligências:</strong> ${escHtml(diligNotes)}</div>` : ''}
+          ${outrosServ ? `<div class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200"><strong class="text-slate-400">Outros Serviços:</strong> ${escHtml(outrosServ)}</div>` : ''}
         </div>
       </div>
 
