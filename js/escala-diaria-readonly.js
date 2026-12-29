@@ -285,22 +285,20 @@
     body.innerHTML = `
       ${dayBadgeHtml ? `<div class="flex justify-end">${dayBadgeHtml}</div>` : ''}
 
-      <!-- 1. Chefia e Graduados -->
+      <!-- 1. Graduados de Serviço -->
       <div class="space-y-1.5">
         <div class="bg-slate-800 text-sky-300 text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1.5 rounded-lg">
-          Chefia e Graduados de Serviço
+          Graduados de Serviço
         </div>
         <div class="overflow-x-auto rounded-xl border border-slate-700">
-          <table class="w-full border-collapse min-w-[480px]">
+          <table class="w-full border-collapse min-w-[400px]">
             <tr class="bg-slate-950 text-[10px] font-bold text-slate-300">
-              <th class="border border-slate-700 px-1.5 py-1">Adjunto</th>
               <th class="border border-slate-700 px-1.5 py-1">Graduado T0 (00-08)</th>
               <th class="border border-slate-700 px-1.5 py-1">Graduado T1 (08-16)</th>
               <th class="border border-slate-700 px-1.5 py-1">Graduado T2 (08-19)</th>
               <th class="border border-slate-700 px-1.5 py-1">Graduado T3 (16-00)</th>
             </tr>
             <tr class="bg-slate-900">
-              ${s('chefia.adjunto')}
               ${s('chefia.gradT0')}
               ${s('chefia.gradT1')}
               ${s('chefia.gradT2')}
