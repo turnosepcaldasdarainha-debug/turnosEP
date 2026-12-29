@@ -1365,7 +1365,7 @@
       });
 
       // Nível 4 (Convidado) NÃO vê os botões rápidos de Elementos, Trocas e Horas (Níveis 1 a 3 têm acesso)
-      document.querySelectorAll('#btnQuickElements, #btnQuickSwaps, #btnQuickHours').forEach((btn) => {
+      document.querySelectorAll('#btnQuickElements, #btnQuickSwaps, #btnQuickHours, #btnQuickDailyScale').forEach((btn) => {
         btn.classList.toggle('hidden', guest);
       });
 
