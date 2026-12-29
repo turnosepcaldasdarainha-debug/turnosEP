@@ -1363,11 +1363,7 @@
     if (!container) return;
     applyPcThemeToContainer(container);
 
-    if (typeof getUserT1Minus1 === 'function' && getUserT1Minus1() && typeof getCurrentUserPrefs === 'function') {
-      getCurrentUserPrefs().t1Minus1 = false;
-      if (typeof saveState === 'function') saveState(false, true);
-      if (typeof syncControlsUI === 'function') syncControlsUI();
-    }
+    if (typeof syncControlsUI === 'function') syncControlsUI();
     fetchEscalaEpProfilesIfNeeded();
 
     if (!pcFocusDate) {
@@ -2114,6 +2110,17 @@
       }
     }, 180);
   });
+
+
+  // No PC Escalador o T0-1 nunca se aplica, mas preserva-se a preferência personalizada do modo Individual
+  if (typeof window.getUserT1Minus1 === 'function' && !window.__pcWrappedGetUserT1Minus1) {
+    const _origGetUserT1Minus1 = window.getUserT1Minus1;
+    window.getUserT1Minus1 = function () {
+      if (isEscaladorPcActive()) return false;
+      return _origGetUserT1Minus1();
+    };
+    window.__pcWrappedGetUserT1Minus1 = true;
+  }
 
   window.canUseEscaladorPcLayout = canUseEscaladorPcLayout;
   window.enableEscaladorPcOnStartup = enableEscaladorPcOnStartup;
