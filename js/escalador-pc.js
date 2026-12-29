@@ -727,6 +727,8 @@
       });
     });
 
+    const feriasPresentations = getFeriasPresentationMapForMonth(elements, monthDates);
+
     elements.forEach((el) => {
       const elId = Number(el.id);
       sets.all.add(elId);
@@ -787,7 +789,7 @@
         const dayRoleBucket = getElementRoleBucket(el, dISO);
         const tempRoleOv = getActiveRoleOverrideForDate(elId, dISO);
         const dayBucket = borraoByDate.get(dISO);
-        const feriasPres = feriasPresentations.get(`${dISO}|${elId}`) || null;
+        const feriasPres = (typeof feriasPresentations !== 'undefined' && feriasPresentations) ? (feriasPresentations.get(`${dISO}|${elId}`) || null) : null;
         const entry = { el, hasSwap, isPend, isEscEdited, noteMeta, feriasPres, roleBucket: dayRoleBucket, isTempRole: Boolean(tempRoleOv), tempRoleNote: tempRoleOv ? (tempRoleOv.note || '') : '' };
         ['T0', 'T1', 'T2', 'T3'].forEach((tCode) => {
           if (codes.includes(tCode)) dayBucket[tCode].push(entry);
