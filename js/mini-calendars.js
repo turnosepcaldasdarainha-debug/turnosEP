@@ -395,6 +395,20 @@
 
       /* --- 2. Mini-Calendário das Trocas Certas (dias verdes elegíveis) --- */
       function getPreferredElementForCertas() {
+        if (window.editingCertasSwapId && Array.isArray(window.editingCertasOriginalTrio)) {
+          const editingRealIds = window.editingCertasOriginalTrio.map(Number).filter((id) => id > 0);
+          if (editingRealIds.length > 0) {
+            const prefCheck = Number(
+              (isAdmin() && ((typeof swapsFilterElementId !== 'undefined' && swapsFilterElementId) || appState.selectedElement)) ||
+              appState.preferredElementId ||
+              getCurrentUserId() ||
+              0
+            );
+            const targetId = editingRealIds.includes(prefCheck) ? prefCheck : editingRealIds[0];
+            const trioEl = getElementById(targetId);
+            if (trioEl) return trioEl;
+          }
+        }
         if (isAdmin()) {
           const activeAdminElId = Number(
             (typeof swapsFilterElementId !== 'undefined' && swapsFilterElementId) ||
@@ -427,6 +441,7 @@
         return (appState.swapRules || []).some((rule) => {
           if (!rule || rule.status === 'rejected') return false;
           if (rule.category !== 'certas') return false;
+          if (window.editingCertasSwapId && Number(rule.id) === Number(window.editingCertasSwapId)) return false;
           const isParticipant = Number(rule.elA) === idNum || Number(rule.elB) === idNum || Number(rule.elC) === idNum;
           if (!isParticipant) return false;
           return rangesOverlap(rangeStart, endCheck, rule.startDate, rule.endDate);
@@ -1155,7 +1170,11 @@
             const endCheck = (endInp && endInp.value && endInp.value > pickedISO) ? endInp.value : pickedISO;
             const check = prefId ? checkCertasEligibilityForPreferredOnDate(prefId, pickedISO, endCheck) : null;
             setTimeout(() => {
-              if (check && check.ok) autoAssignTrioToCertasSelectors(prefEl, check);
+              if (window.editingCertasSwapId && typeof window.autoAdjustEditingCertasTrio === 'function') {
+                window.autoAdjustEditingCertasTrio(pickedISO);
+              } else if (check && check.ok) {
+                autoAssignTrioToCertasSelectors(prefEl, check);
+              }
               container.classList.add('hidden');
               container.dataset.certasMode = '';
               const endContainer = document.getElementById('menuSwapEndMiniCalContainer');
@@ -1290,7 +1309,11 @@
             const endCheck = (endInp && endInp.value && endInp.value > pickedISO) ? endInp.value : pickedISO;
             const check = prefEl ? checkCertasEligibilityForPreferredOnDate(Number(prefEl.id), pickedISO, endCheck) : null;
             setTimeout(() => {
-              if (check && check.ok) autoAssignTrioToCertasSelectors(prefEl, check);
+              if (window.editingCertasSwapId && typeof window.autoAdjustEditingCertasTrio === 'function') {
+                window.autoAdjustEditingCertasTrio(pickedISO);
+              } else if (check && check.ok) {
+                autoAssignTrioToCertasSelectors(prefEl, check);
+              }
             }, 0);
           }
         } else if (isCertasPanelActive() && typeof refreshCertasElementSelectors === 'function') {

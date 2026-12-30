@@ -7,6 +7,122 @@
  let scheduleFilterElementId = null;
  let swapsFilterMode = 'individual'; // 'individual' | 'all'
  let swapsFilterElementId = null;
+ let editingCertasSwapId = null;
+ let editingCertasOriginalTrio = [];
+ window.editingCertasSwapId = null;
+ window.editingCertasOriginalTrio = [];
+
+ function resetCertasEditState() {
+ editingCertasSwapId = null;
+ editingCertasOriginalTrio = [];
+ window.editingCertasSwapId = null;
+ window.editingCertasOriginalTrio = [];
+ const editInp = document.getElementById('editCertasSwapId');
+ if (editInp) editInp.value = '';
+ document.getElementById('certasEditBanner')?.classList.add('hidden');
+ const applyBtn = document.getElementById('btnApplyCertasSwap');
+ if (applyBtn) {
+ applyBtn.className = 'w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold transition shadow';
+ }
+ }
+
+ function autoAdjustEditingCertasTrio(startDate) {
+ if (!editingCertasSwapId || !startDate || editingCertasOriginalTrio.length === 0) return;
+ const selA = document.getElementById('swapElA');
+ const selB = document.getElementById('swapElB');
+ const selC = document.getElementById('swapElC');
+ if (!selA || !selB || !selC) return;
+
+ const reqA = getCertasRequiredShiftForSlot('A') || 'T3';
+ const reqB = getCertasRequiredShiftForSlot('B') || 'T1';
+ const reqC = getCertasRequiredShiftForSlot('C') || 'T0';
+ const realIds = editingCertasOriginalTrio.map(Number).filter((id) => id > 0);
+ const hasZero = editingCertasOriginalTrio.some((id) => Number(id) === 0);
+
+ const byShift = {};
+ realIds.forEach((id) => {
+ const sc = getLaunchedShiftCodeOnDate(id, startDate);
+ if (sc && !byShift[sc]) byShift[sc] = id;
+ });
+
+ const assignSlot = (sel, reqShift) => {
+ if (reqShift && byShift[reqShift] && Array.from(sel.options).some((o) => Number(o.value) === Number(byShift[reqShift]))) {
+ sel.value = String(byShift[reqShift]);
+ return true;
+ }
+ sel.value = '';
+ return false;
+ };
+
+ const okA = assignSlot(selA, reqA);
+ const okB = assignSlot(selB, reqB);
+ const okC = assignSlot(selC, reqC);
+
+ if (hasZero) {
+ if (!okA && Array.from(selA.options).some((o) => o.value === '0')) selA.value = '0';
+ else if (!okB && Array.from(selB.options).some((o) => o.value === '0')) selB.value = '0';
+ else if (!okC && Array.from(selC.options).some((o) => o.value === '0')) selC.value = '0';
+ }
+
+ updateSwapButtonsDisabledState();
+ }
+ window.autoAdjustEditingCertasTrio = autoAdjustEditingCertasTrio;
+
+ function startEditCertasSwap(ruleId) {
+ const rule = (appState.swapRules || []).find((r) => Number(r.id) === Number(ruleId) && r.category === 'certas');
+ if (!rule) return;
+
+ activeSwapCategory = 'certas';
+ activeCertasSubType = rule.subType || '1_2';
+ updateSwapCategoryUI();
+
+ editingCertasSwapId = Number(rule.id);
+ editingCertasOriginalTrio = [Number(rule.elA), Number(rule.elB), Number(rule.elC)];
+ window.editingCertasSwapId = editingCertasSwapId;
+ window.editingCertasOriginalTrio = [...editingCertasOriginalTrio];
+
+ const editInp = document.getElementById('editCertasSwapId');
+ if (editInp) editInp.value = String(rule.id);
+
+ const elevSel = document.getElementById('swap24Elevador');
+ if (elevSel && rule.subType === '2_4') {
+ elevSel.value = rule.elevador || '16-00';
+ }
+
+ document.getElementById('swapStartDate').value = rule.startDate || '';
+ document.getElementById('swapEndDate').value = rule.endDate || '';
+
+ refreshCertasElementSelectors();
+
+ const setSelVal = (id, val) => {
+ const sel = document.getElementById(id);
+ if (sel && Array.from(sel.options).some((o) => String(o.value) === String(val))) {
+ sel.value = String(val);
+ }
+ };
+ setSelVal('swapElA', rule.elA);
+ setSelVal('swapElB', rule.elB);
+ setSelVal('swapElC', rule.elC);
+
+ const tipo = rule.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${rule.elevador || '16-00'})`;
+ const titleEl = document.getElementById('certasEditTitle');
+ if (titleEl) titleEl.textContent = `A editar: ${tipo} (${formatDatePT(rule.startDate)} a ${formatDatePT(rule.endDate)})`;
+ document.getElementById('certasEditBanner')?.classList.remove('hidden');
+
+ const applyBtn = document.getElementById('btnApplyCertasSwap');
+ if (applyBtn) {
+ applyBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold transition shadow';
+ }
+
+ if (typeof window.resetCertasMiniCalState === 'function') {
+ window.resetCertasMiniCalState(rule.startDate);
+ }
+ updateSwapButtonsDisabledState();
+ renderActiveSwapsList();
+
+ const modalBody = document.querySelector('#swapsModal > div > div.overflow-y-auto');
+ if (modalBody) modalBody.scrollTo({ top: 0, behavior: 'smooth' });
+ }
  /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
  function getExistingEscaladorQuickNote(dateISO, elId) {
@@ -3853,9 +3969,11 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const skipCertasNotif = Boolean(isAdmin() && document.getElementById('chkAdminCertasSwapNoNotif')?.checked);
  const applyCertasBtn = document.getElementById('btnApplyCertasSwap');
  if (applyCertasBtn) {
- applyCertasBtn.textContent = skipCertasNotif
+ applyCertasBtn.textContent = editingCertasSwapId
+ ? '💾 Guardar Alterações da Troca Certa'
+ : (skipCertasNotif
  ? 'Aplicar Troca Certa sem Notificação (Autorizada)'
- : 'Gerar Rotação no Calendário';
+ : 'Gerar Rotação no Calendário');
  applyCertasBtn.disabled = !isReady;
  }
  }
@@ -4107,6 +4225,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
 
  function clearAllSwapFormFields() {
+ resetCertasEditState();
  document.getElementById('swapStartDate').value = '';
  document.getElementById('swapEndDate').value = '';
  menuNormalSelectedTargets = new Set();
@@ -4541,6 +4660,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
 
  function closeSwapsModal() {
+ resetCertasEditState();
  document.getElementById('swapsModal').classList.add('hidden');
  }
 
@@ -5036,17 +5156,22 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const title = r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`;
  const desc = `A: ${lblA} | B: ${lblB} | C: ${lblC} • ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`;
 
+ const isBeingEdited = Boolean(editingCertasSwapId && Number(editingCertasSwapId) === Number(r.id));
  return `
- <div data-id="${r.id}" class="swap-rule-card cursor-pointer bg-slate-800 hover:bg-slate-700/80 border ${isPending ? 'border-orange-400/60' : 'border-slate-700'} hover:border-amber-400/60 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
+ <div data-id="${r.id}" class="swap-rule-card cursor-pointer bg-slate-800 hover:bg-slate-700/80 border ${isBeingEdited ? 'border-emerald-400 ring-1 ring-emerald-400/50' : (isPending ? 'border-orange-400/60' : 'border-slate-700')} hover:border-amber-400/60 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
  <div class="min-w-0 flex-1">
  <div class="font-bold text-amber-300 flex flex-wrap items-center gap-1.5">
  <span>${title}</span>
  ${statusBadge}
+ ${isBeingEdited ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Em edição</span>' : ''}
  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">📄 Folha PDF</span>
  </div>
  <div class="text-slate-300 text-[11px] mt-0.5">${desc}</div>
  </div>
- ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" class="btn-del-swap px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>` : ''}
+ <div class="flex items-center gap-1.5 shrink-0">
+ ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" title="Editar Troca Certa" class="btn-edit-certas-swap px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-amber-200 font-bold">✏️ Editar</button>` : ''}
+ ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" class="btn-del-swap px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold">✕</button>` : ''}
+ </div>
  </div>
  `;
  }).join('');
@@ -5058,9 +5183,16 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  });
  });
 
+ list.querySelectorAll('.btn-edit-certas-swap').forEach((btn) => {
+ btn.addEventListener('click', (e) => {
+ e.stopPropagation();
+ startEditCertasSwap(Number(btn.dataset.id));
+ });
+ });
+
  list.querySelectorAll('.swap-rule-card').forEach((card) => {
  card.addEventListener('click', (e) => {
- if (e.target.closest('.btn-del-swap') || e.target.closest('.btn-open-swap-pdf')) return;
+ if (e.target.closest('.btn-del-swap') || e.target.closest('.btn-open-swap-pdf') || e.target.closest('.btn-edit-certas-swap')) return;
  const id = Number(card.dataset.id);
  if (activeSwapCategory === 'normal') {
  focusNormalSwapInCalendar(id);
@@ -5497,8 +5629,10 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
  }
 
+ const isEditingCertas = Boolean(editingCertasSwapId);
  const newParticipants = new Set(realSlotIds);
  const conflictRule = appState.swapRules.find((existing) => {
+ if (isEditingCertas && Number(existing.id) === Number(editingCertasSwapId)) return false;
  if (existing.category !== 'certas') return false;
  if (!rangesOverlap(startDate, endDate, existing.startDate, existing.endDate)) return false;
  const existingParticipants = [Number(existing.elA), Number(existing.elB), Number(existing.elC)];
@@ -5573,15 +5707,43 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  : [],
  noEmailAutoApproved: skipNotif || certasNotifiedIds.length === 0
  };
+ let savedCertasRule = createdCertasRule;
+ if (isEditingCertas) {
+ const editIdx = appState.swapRules.findIndex((r) => Number(r.id) === Number(editingCertasSwapId));
+ if (editIdx !== -1) {
+ appState.swapRules[editIdx] = {
+ ...appState.swapRules[editIdx],
+ subType: activeCertasSubType,
+ elevador,
+ startDate,
+ endDate,
+ elA,
+ elB,
+ elC,
+ status: certasStatus,
+ requestedBy: actingRequesterId,
+ approvals: certasApprovals,
+ certasAcceptances: [],
+ certasShiftsSummary: createdCertasRule.certasShiftsSummary,
+ certasFinalNotifications: createdCertasRule.certasFinalNotifications,
+ noEmailAutoApproved: createdCertasRule.noEmailAutoApproved
+ };
+ savedCertasRule = appState.swapRules[editIdx];
+ } else {
  appState.swapRules.push(createdCertasRule);
+ }
+ } else {
+ appState.swapRules.push(createdCertasRule);
+ }
 
  saveState();
+ if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
  updateNotificationsBadge(false);
  renderActiveSwapsList();
  renderActiveView();
  clearAllSwapFormFields();
  if (!skipNotif && typeof dispatchImmediateSwapEmailNotification === 'function') {
- dispatchImmediateSwapEmailNotification(createdCertasRule);
+ dispatchImmediateSwapEmailNotification(savedCertasRule);
  }
  const tipoCertasLbl = activeCertasSubType === '1_2' ? '1/2' : '2/4';
  const baseMsg = skipNotif
@@ -6675,13 +6837,25 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  activeSwapCategory = 'certas';
  updateSwapCategoryUI();
  });
+ document.getElementById('btnCancelEditCertas')?.addEventListener('click', () => {
+ clearAllSwapFormFields();
+ renderActiveSwapsList();
+ });
  document.getElementById('btnSubType12').addEventListener('click', () => {
  activeCertasSubType = '1_2';
  updateCertasSubTypeUI();
+ refreshCertasElementSelectors();
+ if (editingCertasSwapId) {
+ autoAdjustEditingCertasTrio(document.getElementById('swapStartDate')?.value || '');
+ }
  });
  document.getElementById('btnSubType24').addEventListener('click', () => {
  activeCertasSubType = '2_4';
  updateCertasSubTypeUI();
+ refreshCertasElementSelectors();
+ if (editingCertasSwapId) {
+ autoAdjustEditingCertasTrio(document.getElementById('swapStartDate')?.value || '');
+ }
  });
 
 
@@ -6728,6 +6902,9 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  document.getElementById('swapElC').addEventListener('change', updateSwapButtonsDisabledState);
  document.getElementById('swap24Elevador').addEventListener('change', () => {
  refreshCertasElementSelectors();
+ if (editingCertasSwapId) {
+ autoAdjustEditingCertasTrio(document.getElementById('swapStartDate')?.value || '');
+ }
  updateSwapButtonsDisabledState();
  });
 
