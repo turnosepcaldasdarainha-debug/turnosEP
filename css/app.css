@@ -390,7 +390,7 @@
   --pc-subhead-bg: #020617;
   --pc-border: #334155;
   --pc-group-sep: #94a3b8;
-  --pc-vsep-width: 2px;
+  --pc-vsep-width: 3px;
   --pc-vsep-color: #94a3b8;
   --pc-hsep-width: 1px;
   --pc-hsep-color: #94a3b8;
@@ -433,12 +433,18 @@
   border-color: var(--pc-border) !important;
 }
 
-#escaladorPcView .pc-borrao-group-start {
-  border-left: var(--pc-vsep-width, 2px) solid var(--pc-vsep-color, var(--pc-group-sep)) !important;
+#escaladorPcView .pc-matrix-table thead tr.pc-borrao-head-row1 th.pc-borrao-group-start,
+#escaladorPcView .pc-matrix-table thead tr.pc-borrao-head-row2 th.pc-borrao-group-start,
+#escaladorPcView .pc-matrix-table tbody tr.pc-borrao-day-row td.pc-borrao-group-start {
+  border-left-width: var(--pc-vsep-width, 3px) !important;
+  border-left-style: solid !important;
+  border-left-color: var(--pc-vsep-color, var(--pc-group-sep)) !important;
 }
 
-#escaladorPcView tbody tr.pc-borrao-day-row td {
-  border-bottom: var(--pc-hsep-width, 1px) solid var(--pc-hsep-color, var(--pc-group-sep)) !important;
+#escaladorPcView .pc-matrix-table tbody tr.pc-borrao-day-row td {
+  border-bottom-width: var(--pc-hsep-width, 1px) !important;
+  border-bottom-style: solid !important;
+  border-bottom-color: var(--pc-hsep-color, var(--pc-group-sep)) !important;
 }
 
 #escaladorPcView tbody tr.pc-borrao-day-row[data-weekend="1"] td:not(.pc-sticky-col) {

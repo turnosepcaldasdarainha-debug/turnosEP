@@ -211,10 +211,11 @@
     container.style.setProperty('--pc-subhead-bg', isLight ? '#f1f5f9' : base.subheadBg);
     container.style.setProperty('--pc-border', base.border);
     container.style.setProperty('--pc-group-sep', base.groupSep);
-    const sepWidthMap = { thin: '1px', medium: '2px', thick: '4px' };
-    container.style.setProperty('--pc-vsep-width', sepWidthMap[cfg.vSepWidth] || '2px');
+    const vSepWidthMap = { thin: '2px', medium: '3px', thick: '5px' };
+    const hSepWidthMap = { thin: '1px', medium: '2px', thick: '4px' };
+    container.style.setProperty('--pc-vsep-width', vSepWidthMap[cfg.vSepWidth] || '3px');
     container.style.setProperty('--pc-vsep-color', (cfg.vSepColor && String(cfg.vSepColor).trim()) || base.groupSep || '#94a3b8');
-    container.style.setProperty('--pc-hsep-width', sepWidthMap[cfg.hSepWidth] || '1px');
+    container.style.setProperty('--pc-hsep-width', hSepWidthMap[cfg.hSepWidth] || '1px');
     container.style.setProperty('--pc-hsep-color', (cfg.hSepColor && String(cfg.hSepColor).trim()) || base.groupSep || '#94a3b8');
     const resolvedText = (cfg.textColor && String(cfg.textColor).trim())
       ? cfg.textColor
@@ -2069,6 +2070,11 @@
       { key: 'comfortable', label: 'Confortável' }
     ];
     const vSepWidths = [
+      { key: 'thin', label: 'Linha Fina', desc: '2 px' },
+      { key: 'medium', label: 'Linha Média', desc: '3 px' },
+      { key: 'thick', label: 'Linha Grossa', desc: '5 px' }
+    ];
+    const hSepWidths = [
       { key: 'thin', label: 'Linha Fina', desc: '1 px' },
       { key: 'medium', label: 'Linha Média', desc: '2 px' },
       { key: 'thick', label: 'Linha Grossa', desc: '4 px' }
@@ -2164,7 +2170,7 @@
       <div class="space-y-2 pt-2 border-t border-slate-800">
         <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-teal-300">6. Separador Horizontal (Dias)</div>
         <div class="grid grid-cols-3 gap-1.5">
-          ${vSepWidths.map((w) => `
+          ${hSepWidths.map((w) => `
             <button type="button" data-hsep-width="${w.key}"
               class="btn-pc-hsep-width p-2 rounded-xl border text-center transition ${(cur.hSepWidth || 'thin') === w.key ? 'border-teal-400 bg-teal-500/20 text-teal-200' : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'}">
               <div class="font-extrabold text-[11px]">${w.label}</div>
