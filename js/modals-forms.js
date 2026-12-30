@@ -68,9 +68,26 @@
  }
  window.autoAdjustEditingCertasTrio = autoAdjustEditingCertasTrio;
 
+ function canCurrentUserEditCertasRule(rule) {
+ if (!rule || rule.category !== 'certas') return false;
+ if (isAdmin()) return true;
+ const uid = getCurrentUserId();
+ if (!uid) return false;
+ const normLvl = typeof normalizeAccessLevel === 'function' ? normalizeAccessLevel(currentUser ? currentUser.level : '3') : '3';
+ if (normLvl !== '2' && normLvl !== '3') return false;
+ const parts = getSwapParticipants(rule);
+ if (!parts.includes(Number(uid))) return false;
+ // Nível 2 e 3 só podem editar antes da autorização pelo Escalador (Nível 1 e 1a)
+ return (rule.status || 'approved') !== 'approved';
+ }
+
  function startEditCertasSwap(ruleId) {
  const rule = (appState.swapRules || []).find((r) => Number(r.id) === Number(ruleId) && r.category === 'certas');
  if (!rule) return;
+ if (!canCurrentUserEditCertasRule(rule)) {
+ showToast('Esta Troca Certa já foi autorizada pelo Escalador e não pode ser editada.');
+ return;
+ }
 
  activeSwapCategory = 'certas';
  activeCertasSubType = rule.subType || '1_2';
@@ -5169,7 +5186,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  <div class="text-slate-300 text-[11px] mt-0.5">${desc}</div>
  </div>
  <div class="flex items-center gap-1.5 shrink-0">
- ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" title="Editar Troca Certa" class="btn-edit-certas-swap px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-amber-200 font-bold">✏️ Editar</button>` : ''}
+ ${canCurrentUserEditCertasRule(r) ? `<button type="button" data-id="${r.id}" title="Editar Troca Certa" class="btn-edit-certas-swap px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-amber-200 font-bold">✏️ Editar</button>` : ''}
  ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" class="btn-del-swap px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold">✕</button>` : ''}
  </div>
  </div>
@@ -5275,20 +5292,24 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  const reqEl = getElementById(actingUid);
  const reqName = reqEl ? getElementDisplayName(reqEl) : 'O elemento';
  const cancelConfirmMsg =
- `Esta troca já tem aceitação.
+ `Pretende solicitar a anulação desta troca (${tipoLabel})?
 
 ` +
- `Será enviada uma notificação a informar que ${reqName} pretende anular a troca (${tipoLabel}) e a perguntar se aceita. A troca só será apagada e a escala revertida após a concordância.`;
+ `Será enviada uma notificação e email aos elementos envolvidos a informar que ${reqName} pretende anular a troca, bem como uma notificação a pedir confirmação ao Escalador (Nível 1 / 1a).
+
+` +
+ `A troca só será apagada e a escala revertida após a concordância dos envolvidos e a confirmação do Escalador.`;
  openConfirmDialog('Solicitar Anulação de Troca', cancelConfirmMsg, () => {
  const res = initiateOrAgreeSwapCancellation(rule, actingUid);
  saveState();
  if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
- if (typeof dispatchImmediateSwapEmailNotification === 'function') {
- dispatchImmediateSwapEmailNotification(rule, 'cancellation_request', res.pendingForIds || []);
+ if (typeof dispatchImmediateSwapEmailNotification === 'function' && Array.isArray(res.pendingForIds) && res.pendingForIds.length > 0) {
+ dispatchImmediateSwapEmailNotification(rule, 'cancellation_request', res.pendingForIds);
  }
+ if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(false);
  renderActiveSwapsList();
  renderActiveView();
- showToast('Pedido de anulação enviado. Aguarda concordância para apagar.');
+ showToast('Pedido de anulação enviado aos elementos envolvidos e ao Escalador (Nível 1 / 1a).');
  });
  return;
  }
@@ -5711,6 +5732,13 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  if (isEditingCertas) {
  const editIdx = appState.swapRules.findIndex((r) => Number(r.id) === Number(editingCertasSwapId));
  if (editIdx !== -1) {
+ if (!canCurrentUserEditCertasRule(appState.swapRules[editIdx])) {
+ showToast('Esta Troca Certa já foi autorizada pelo Escalador e não pode ser editada.');
+ resetCertasEditState();
+ renderActiveSwapsList();
+ return;
+ }
+ const editedStatus = (!isAdmin() && certasStatus === 'approved') ? 'awaiting_escalador' : certasStatus;
  appState.swapRules[editIdx] = {
  ...appState.swapRules[editIdx],
  subType: activeCertasSubType,
@@ -5720,7 +5748,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  elA,
  elB,
  elC,
- status: certasStatus,
+ status: editedStatus,
  requestedBy: actingRequesterId,
  approvals: certasApprovals,
  certasAcceptances: [],

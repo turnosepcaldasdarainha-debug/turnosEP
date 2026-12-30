@@ -38,6 +38,11 @@
       return Boolean(currentUser && !isGuest() && normalizeAccessLevel(currentUser.level) === '1b');
     }
 
+    function isEscaladorOrSuperAdmin() {
+      // Nível 1 (Administrador) e Nível 1a (Escalador)
+      return isSuperAdmin() || isLevel1a();
+    }
+
     function isAdmin() {
       // Nível 1 (Administrador), Nível 1a (Escalador) e Nível 1b (Chefia) têm acesso total de gestão
       return isSuperAdmin() || isLevel1a() || isLevel1b();
@@ -229,10 +234,17 @@
 
     function canDeleteSwapDirectlyWithoutConsent(rule, actingUid) {
       if (!rule) return true;
-      if (getCancellationPendingTargets(rule, actingUid).length === 0) {
-        return true;
+      // Nível 2 e 3: trocas já autorizadas ou a aguardar Escalador exigem sempre pedido de anulação (envolvidos + Escalador Nível 1/1a)
+      if (!isAdmin() && (rule.status === 'approved' || rule.status === 'awaiting_escalador')) {
+        return false;
       }
       if (!hasAnyAcceptedResponseInSwap(rule)) {
+        return true;
+      }
+      if (!isAdmin()) {
+        return false;
+      }
+      if (getCancellationPendingTargets(rule, actingUid).length === 0) {
         return true;
       }
       const requesterId = Number(rule.requestedBy || (rule.category === 'normal' ? rule.el1 : 0) || 0);
@@ -365,7 +377,8 @@
 
       if (!rule.cancellationRequest || typeof rule.cancellationRequest !== 'object') {
         const targets = getCancellationPendingTargets(rule, uid);
-        if (targets.length === 0) {
+        const requiresEscalador = !isAdmin();
+        if (targets.length === 0 && !requiresEscalador) {
           return { action: 'delete_now' };
         }
         delete rule.lastCancellationDeclined;
@@ -373,9 +386,12 @@
           requestedById: uid,
           agreedByIds: [uid],
           pendingForIds: targets,
+          requiresEscaladorConfirmation: requiresEscalador,
+          escaladorConfirmed: !requiresEscalador,
+          escaladorConfirmedById: null,
           createdAt: new Date().toISOString()
         };
-        return { action: 'requested', pendingForIds: targets };
+        return { action: 'requested', pendingForIds: targets, requiresEscaladorConfirmation: requiresEscalador };
       }
 
       const cr = rule.cancellationRequest;
@@ -388,6 +404,9 @@
         .filter((pid) => pid !== uid && !cr.agreedByIds.includes(pid));
 
       if (cr.pendingForIds.length === 0) {
+        if (cr.requiresEscaladorConfirmation && !cr.escaladorConfirmed) {
+          return { action: 'awaiting_escalador', pendingForIds: [] };
+        }
         return { action: 'delete_now' };
       }
       return { action: 'still_waiting', pendingForIds: cr.pendingForIds };
@@ -423,6 +442,70 @@
       });
     }
 
+
+    function getPendingCancellationEscaladorRequests() {
+      if (!isEscaladorOrSuperAdmin()) return [];
+      return (appState.swapRules || []).filter((r) => {
+        if (!r || !r.cancellationRequest || typeof r.cancellationRequest !== 'object') return false;
+        const cr = r.cancellationRequest;
+        return Boolean(cr.requiresEscaladorConfirmation && !cr.escaladorConfirmed);
+      });
+    }
+
+    function escaladorConfirmSwapCancellation(ruleId) {
+      if (!isEscaladorOrSuperAdmin()) return { action: 'forbidden' };
+      const id = Number(ruleId);
+      const rule = (appState.swapRules || []).find((r) => Number(r.id) === id);
+      if (!rule || !rule.cancellationRequest) return { action: 'none' };
+
+      const cr = rule.cancellationRequest;
+      cr.escaladorConfirmed = true;
+      cr.escaladorConfirmedById = Number(getCurrentUserId() || 0);
+      cr.escaladorConfirmedAt = new Date().toISOString();
+
+      const agreedSet = new Set((Array.isArray(cr.agreedByIds) ? cr.agreedByIds : []).map(Number));
+      const pendingRemaining = (Array.isArray(cr.pendingForIds) ? cr.pendingForIds : [])
+        .map(Number)
+        .filter((pid) => pid > 0 && !agreedSet.has(pid));
+      cr.pendingForIds = pendingRemaining;
+
+      if (pendingRemaining.length === 0) {
+        const ruleSnapshot = JSON.parse(JSON.stringify(rule));
+        if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
+        appState.swapRules = (appState.swapRules || []).filter((r) => Number(r.id) !== id);
+        saveState();
+        if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+        if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+          dispatchImmediateSwapEmailNotification(ruleSnapshot, 'cancelled');
+        }
+        updateNotificationsBadge(false);
+        if (typeof renderActiveView === 'function') renderActiveView();
+        return { action: 'deleted' };
+      }
+
+      saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+      updateNotificationsBadge(false);
+      if (typeof renderActiveView === 'function') renderActiveView();
+      return { action: 'confirmed_waiting_elements', pendingForIds: pendingRemaining };
+    }
+
+    function escaladorDeclineSwapCancellation(ruleId) {
+      if (!isEscaladorOrSuperAdmin()) return false;
+      const id = Number(ruleId);
+      const rule = (appState.swapRules || []).find((r) => Number(r.id) === id);
+      if (!rule) return false;
+      declineSwapCancellation(rule, getCurrentUserId());
+      saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+      updateNotificationsBadge(false);
+      if (typeof renderActiveView === 'function') renderActiveView();
+      return true;
+    }
+
+    window.getPendingCancellationEscaladorRequests = getPendingCancellationEscaladorRequests;
+    window.escaladorConfirmSwapCancellation = escaladorConfirmSwapCancellation;
+    window.escaladorDeclineSwapCancellation = escaladorDeclineSwapCancellation;
 
     function getSwapsAwaitingEscalador() {
       if (!isAdmin()) return [];
@@ -1241,13 +1324,14 @@
     function updateNotificationsBadge(notifyIfIncreased = false) {
       updatePendingSwapsFilterBadge();
       const cancelReqsForMe = getPendingCancellationNotificationsForMe();
+      const cancelReqsForEscalador = getPendingCancellationEscaladorRequests();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
       const rejectedForMe = getRejectedSwapNotificationsForMe();
       const awaitingEscalador = getSwapsAwaitingEscalador();
       const escaladorDecisionsForMe = getEscaladorDecisionNotificationsForMe();
-      const count = cancelReqsForMe.length + awaitingMe.length + certasAcceptances.length + finalizedForMe.length + rejectedForMe.length + awaitingEscalador.length + escaladorDecisionsForMe.length;
+      const count = cancelReqsForMe.length + cancelReqsForEscalador.length + awaitingMe.length + certasAcceptances.length + finalizedForMe.length + rejectedForMe.length + awaitingEscalador.length + escaladorDecisionsForMe.length;
       const badge = document.getElementById('notifBadgeCount');
       const bellIcon = document.getElementById('notifBellIcon');
       const bellBtn = document.getElementById('btnOpenNotifications');
@@ -1312,13 +1396,14 @@
       if (!uid) return;
       if (autoOpenedNotifModalForUser === uid) return;
       const cancelReqsForMe = getPendingCancellationNotificationsForMe();
+      const cancelReqsForEscalador = getPendingCancellationEscaladorRequests();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
       const rejectedForMe = getRejectedSwapNotificationsForMe();
       const awaitingEscalador = getSwapsAwaitingEscalador();
       const escaladorDecisionsForMe = getEscaladorDecisionNotificationsForMe();
-      if (cancelReqsForMe.length > 0 || awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0 || rejectedForMe.length > 0 || awaitingEscalador.length > 0 || escaladorDecisionsForMe.length > 0) {
+      if (cancelReqsForMe.length > 0 || cancelReqsForEscalador.length > 0 || awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0 || rejectedForMe.length > 0 || awaitingEscalador.length > 0 || escaladorDecisionsForMe.length > 0) {
         autoOpenedNotifModalForUser = uid;
         openNotificationsModal();
       }
@@ -2076,6 +2161,7 @@
       const body = document.getElementById('notificationsModalBody');
       const uid = getCurrentUserId();
       const cancelReqsForMe = getPendingCancellationNotificationsForMe();
+      const cancelReqsForEscalador = getPendingCancellationEscaladorRequests();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const allPendingMine = getPendingSwapsRequestedByOrInvolvingMe().filter(
         (r) => !awaitingMe.some((a) => Number(a.id) === Number(r.id))
@@ -2148,9 +2234,56 @@
         `;
       }
 
-      if (cancelReqsForMe.length === 0 && rejectedForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0 && awaitingEscalador.length === 0 && escaladorDecisionsForMe.length === 0) {
+      if (cancelReqsForMe.length === 0 && cancelReqsForEscalador.length === 0 && rejectedForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0 && awaitingEscalador.length === 0 && escaladorDecisionsForMe.length === 0) {
         html += `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
       } else {
+        if (cancelReqsForEscalador.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">Pedidos de Anulação — Confirmação do Escalador (${cancelReqsForEscalador.length})</h4>`;
+          cancelReqsForEscalador.forEach((r) => {
+            const info = describeRule(r);
+            const cr = r.cancellationRequest || {};
+            const reqEl = cr.requestedById ? getElementById(cr.requestedById) : null;
+            const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Um elemento';
+            const agreedIds = Array.isArray(cr.agreedByIds) ? cr.agreedByIds.map(Number) : [];
+            const pendingIds = (Array.isArray(cr.pendingForIds) ? cr.pendingForIds : [])
+              .map(Number)
+              .filter((pid) => pid > 0 && !agreedIds.includes(pid));
+            const agreedNames = agreedIds.map((pid) => {
+              const e = getElementById(pid);
+              return e ? getElementDisplayName(e) : `El.${pid}`;
+            });
+            const pendingNames = pendingIds.map((pid) => {
+              const e = getElementById(pid);
+              return e ? getElementDisplayName(e) : `El.${pid}`;
+            });
+            html += `
+              <div class="bg-rose-950/45 border-2 border-rose-500/70 rounded-2xl p-3 space-y-2 shadow-lg">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold text-rose-300 text-xs">⚠️ Confirmar Anulação (Escalador) • ${info.tipo}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">A aguardar Escalador</span>
+                </div>
+                <p class="text-xs text-slate-100 leading-relaxed">
+                  <strong>${reqName}</strong> pediu para anular a <strong>${info.tipo}</strong> (${info.datas}) e reverter a escala.
+                </p>
+                <div class="text-[11px] text-slate-300">${info.resumo}</div>
+                <div class="text-[10.5px] bg-slate-950/75 border border-slate-800 rounded-xl px-2.5 py-1.5 space-y-0.5">
+                  <div class="text-emerald-300">✓ Concordaram: <strong>${agreedNames.join(', ') || '—'}</strong></div>
+                  <div class="${pendingNames.length > 0 ? 'text-amber-300' : 'text-emerald-300'}">${pendingNames.length > 0 ? `⏳ Faltam elementos aceitar: <strong>${pendingNames.join(', ')}</strong>` : '✓ Todos os elementos envolvidos já concordaram'}</div>
+                </div>
+                <div class="flex gap-2 pt-1">
+                  <button type="button" data-id="${r.id}" class="btn-esc-confirm-cancel-swap flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+                    ✓ Confirmar Anulação
+                  </button>
+                  <button type="button" data-id="${r.id}" class="btn-esc-decline-cancel-swap flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition">
+                    ✕ Recusar (Manter Troca)
+                  </button>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
         if (awaitingEscalador.length > 0) {
           html += `<div class="space-y-2">
             <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">A aguardar validação do Escalador (${awaitingEscalador.length})</h4>`;
@@ -2677,6 +2810,29 @@
         });
       });
 
+      body.querySelectorAll('.btn-esc-confirm-cancel-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const res = escaladorConfirmSwapCancellation(id);
+          openNotificationsModal();
+          if (res.action === 'deleted') {
+            showToast('Anulação confirmada pelo Escalador! A troca foi apagada e a escala revertida.');
+          } else if (res.action === 'confirmed_waiting_elements') {
+            showToast('Confirmação do Escalador registada! Aguarda aceitação dos restantes elementos envolvidos.');
+          }
+        });
+      });
+
+      body.querySelectorAll('.btn-esc-decline-cancel-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          if (escaladorDeclineSwapCancellation(id)) {
+            openNotificationsModal();
+            showToast('Pedido de anulação recusado pelo Escalador. A troca mantém-se ativa.');
+          }
+        });
+      });
+
       body.querySelectorAll('.btn-agree-cancel-swap').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = Number(btn.dataset.id);
@@ -2694,6 +2850,13 @@
             renderActiveView();
             openNotificationsModal();
             showToast('Anulação aceite! A troca foi apagada e a escala revertida.');
+          } else if (res.action === 'awaiting_escalador') {
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            updateNotificationsBadge(false);
+            renderActiveView();
+            openNotificationsModal();
+            showToast('Concordância registada! A troca será apagada assim que o Escalador (Nível 1 / 1a) confirmar.');
           } else {
             saveState();
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
@@ -3361,17 +3524,20 @@
             const reqEl = getElementById(uid);
             const reqName = reqEl ? getElementDisplayName(reqEl) : 'O elemento';
             const confirmMsg =
-              `Esta troca já tem aceitação.\n\n` +
-              `Será enviada uma notificação a informar que ${reqName} pretende anular a troca (${info.tipo} • ${info.datas}) e a perguntar se aceita. A troca só será apagada após a concordância.`;
+              `Será enviada uma notificação e email aos elementos envolvidos a informar que ${reqName} pretende anular a troca (${info.tipo} • ${info.datas}), bem como um pedido de confirmação ao Escalador (Nível 1 / 1a).
+
+A troca só será apagada e a escala revertida após a concordância dos envolvidos e a confirmação do Escalador.`;
             openConfirmDialog('Solicitar Anulação de Troca', confirmMsg, () => {
               const res = initiateOrAgreeSwapCancellation(rule, uid);
               saveState();
               if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-              dispatchImmediateSwapEmailNotification(rule, 'cancellation_request', res.pendingForIds || []);
+              if (Array.isArray(res.pendingForIds) && res.pendingForIds.length > 0) {
+                dispatchImmediateSwapEmailNotification(rule, 'cancellation_request', res.pendingForIds);
+              }
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
-              showToast('Pedido de anulação enviado. Aguarda a concordância da outra parte.');
+              showToast('Pedido de anulação enviado aos elementos envolvidos e ao Escalador (Nível 1 / 1a).');
             });
             return;
           }
