@@ -162,7 +162,11 @@
       weekendBg: PC_THEME_PRESETS.noite_tatica.weekendBg, focusBg: PC_THEME_PRESETS.noite_tatica.focusBg,
       topHeaderBg: PC_THEME_PRESETS.noite_tatica.topHeaderBg, textColor: '',
       holidayHeaderBg: PC_THEME_PRESETS.noite_tatica.holidayHeaderBg,
-      weekendHeaderBg: PC_THEME_PRESETS.noite_tatica.weekendHeaderBg
+      weekendHeaderBg: PC_THEME_PRESETS.noite_tatica.weekendHeaderBg,
+      vSepWidth: 'medium',
+      vSepColor: PC_THEME_PRESETS.noite_tatica.groupSep,
+      hSepWidth: 'thin',
+      hSepColor: PC_THEME_PRESETS.noite_tatica.groupSep
     };
   }
 
@@ -207,6 +211,11 @@
     container.style.setProperty('--pc-subhead-bg', isLight ? '#f1f5f9' : base.subheadBg);
     container.style.setProperty('--pc-border', base.border);
     container.style.setProperty('--pc-group-sep', base.groupSep);
+    const sepWidthMap = { thin: '1px', medium: '2px', thick: '4px' };
+    container.style.setProperty('--pc-vsep-width', sepWidthMap[cfg.vSepWidth] || '2px');
+    container.style.setProperty('--pc-vsep-color', (cfg.vSepColor && String(cfg.vSepColor).trim()) || base.groupSep || '#94a3b8');
+    container.style.setProperty('--pc-hsep-width', sepWidthMap[cfg.hSepWidth] || '1px');
+    container.style.setProperty('--pc-hsep-color', (cfg.hSepColor && String(cfg.hSepColor).trim()) || base.groupSep || '#94a3b8');
     const resolvedText = (cfg.textColor && String(cfg.textColor).trim())
       ? cfg.textColor
       : (isLight ? (base.isLight ? base.text : '#0f172a') : (!base.isLight ? base.text : '#f8fafc'));
@@ -2059,6 +2068,11 @@
       { key: 'normal', label: 'Normal' },
       { key: 'comfortable', label: 'Confortável' }
     ];
+    const vSepWidths = [
+      { key: 'thin', label: 'Linha Fina', desc: '1 px' },
+      { key: 'medium', label: 'Linha Média', desc: '2 px' },
+      { key: 'thick', label: 'Linha Grossa', desc: '4 px' }
+    ];
 
     body.innerHTML = `
       <div class="space-y-2">
@@ -2101,6 +2115,14 @@
             <span class="text-slate-200 font-semibold">Fins-de-semana (Cab.)</span>
             <input type="color" id="pcColorWeekendHeader" value="${cur.weekendHeaderBg || (PC_THEME_PRESETS[cur.preset] ? PC_THEME_PRESETS[cur.preset].weekendHeaderBg : '#334155')}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
           </label>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Separador Vertical</span>
+            <input type="color" id="pcColorVSep" value="${cur.vSepColor || (PC_THEME_PRESETS[cur.preset] ? PC_THEME_PRESETS[cur.preset].groupSep : '#94a3b8')}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-xl px-2.5 py-2">
+            <span class="text-slate-200 font-semibold">Separador Horizontal</span>
+            <input type="color" id="pcColorHSep" value="${cur.hSepColor || (PC_THEME_PRESETS[cur.preset] ? PC_THEME_PRESETS[cur.preset].groupSep : '#94a3b8')}" class="w-7 h-7 rounded bg-transparent border border-slate-600 cursor-pointer" />
+          </label>
         </div>
       </div>
 
@@ -2126,6 +2148,30 @@
             </button>`).join('')}
         </div>
       </div>
+
+      <div class="space-y-2 pt-2 border-t border-slate-800">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-cyan-300">5. Separador Vertical (Grupos)</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          ${vSepWidths.map((w) => `
+            <button type="button" data-vsep-width="${w.key}"
+              class="btn-pc-vsep-width p-2 rounded-xl border text-center transition ${(cur.vSepWidth || 'medium') === w.key ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200' : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'}">
+              <div class="font-extrabold text-[11px]">${w.label}</div>
+              <div class="text-[9.5px] opacity-80">${w.desc}</div>
+            </button>`).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-slate-800">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-teal-300">6. Separador Horizontal (Dias)</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          ${vSepWidths.map((w) => `
+            <button type="button" data-hsep-width="${w.key}"
+              class="btn-pc-hsep-width p-2 rounded-xl border text-center transition ${(cur.hSepWidth || 'thin') === w.key ? 'border-teal-400 bg-teal-500/20 text-teal-200' : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'}">
+              <div class="font-extrabold text-[11px]">${w.label}</div>
+              <div class="text-[9.5px] opacity-80">${w.desc}</div>
+            </button>`).join('')}
+        </div>
+      </div>
     `;
 
     const applyAndRefresh = (patch) => {
@@ -2139,7 +2185,7 @@
         const key = btn.dataset.preset;
         const p = PC_THEME_PRESETS[key];
         if (!p) return;
-        applyAndRefresh({ preset: key, bg: p.bg, headerBg: p.headerBg, weekendBg: p.weekendBg, focusBg: p.focusBg, topHeaderBg: p.topHeaderBg, textColor: p.text, holidayHeaderBg: p.holidayHeaderBg, weekendHeaderBg: p.weekendHeaderBg });
+        applyAndRefresh({ preset: key, bg: p.bg, headerBg: p.headerBg, weekendBg: p.weekendBg, focusBg: p.focusBg, topHeaderBg: p.topHeaderBg, textColor: p.text, holidayHeaderBg: p.holidayHeaderBg, weekendHeaderBg: p.weekendHeaderBg, vSepColor: p.groupSep, hSepColor: p.groupSep });
         openPcAppearanceModal();
       });
     });
@@ -2152,6 +2198,8 @@
     body.querySelector('#pcColorText')?.addEventListener('input', (e) => applyAndRefresh({ textColor: e.target.value }));
     body.querySelector('#pcColorHolidayHeader')?.addEventListener('input', (e) => applyAndRefresh({ holidayHeaderBg: e.target.value }));
     body.querySelector('#pcColorWeekendHeader')?.addEventListener('input', (e) => applyAndRefresh({ weekendHeaderBg: e.target.value }));
+    body.querySelector('#pcColorVSep')?.addEventListener('input', (e) => applyAndRefresh({ vSepColor: e.target.value }));
+    body.querySelector('#pcColorHSep')?.addEventListener('input', (e) => applyAndRefresh({ hSepColor: e.target.value }));
 
     body.querySelectorAll('.btn-pc-chip-style').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2163,6 +2211,20 @@
     body.querySelectorAll('.btn-pc-density').forEach((btn) => {
       btn.addEventListener('click', () => {
         applyAndRefresh({ density: btn.dataset.density });
+        openPcAppearanceModal();
+      });
+    });
+
+    body.querySelectorAll('.btn-pc-vsep-width').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyAndRefresh({ vSepWidth: btn.dataset.vsepWidth });
+        openPcAppearanceModal();
+      });
+    });
+
+    body.querySelectorAll('.btn-pc-hsep-width').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyAndRefresh({ hSepWidth: btn.dataset.hsepWidth });
         openPcAppearanceModal();
       });
     });
