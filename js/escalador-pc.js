@@ -1024,6 +1024,34 @@
       }));
     }
 
+    const approvedCellSwaps = (typeof isEscaladorOrSuperAdmin === 'function' && isEscaladorOrSuperAdmin())
+      ? (appState.swapRules || []).filter((r) => {
+          if (!r || (r.status || 'approved') !== 'approved') return false;
+          const inv = r.category === 'certas' ? [Number(r.elA), Number(r.elB), Number(r.elC)] : [Number(r.el1), Number(r.el2)];
+          if (!inv.includes(Number(elId))) return false;
+          return r.category === 'certas' ? (dateISO >= r.startDate && dateISO <= r.endDate) : (r.startDate === dateISO || r.endDate === dateISO);
+        })
+      : [];
+
+    if (approvedCellSwaps.length && typeof window.escaladorRevertSwapAuthorization === 'function') {
+      const revHtml = approvedCellSwaps.map((r) => `
+        <div class="bg-emerald-950/35 border border-emerald-500/50 rounded-2xl p-3 space-y-2 mt-2">
+          <div class="text-xs font-extrabold text-emerald-300">✅ Troca Autorizada • ${r.category === 'certas' ? 'Troca Certa' : 'Troca Normal'}</div>
+          <textarea data-rule-id="${r.id}" rows="1" placeholder="Motivo da reversão (opcional)..." class="pc-esc-rev-reason w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white"></textarea>
+          <button type="button" data-rule-id="${r.id}" class="btn-pc-esc-revert w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">↩️ Reverter Autorização (Voltar a Pendente)</button>
+        </div>`).join('');
+      body.insertAdjacentHTML('afterbegin', revHtml);
+      body.querySelectorAll('.btn-pc-esc-revert').forEach((btn) => btn.addEventListener('click', () => {
+        const rId = Number(btn.dataset.ruleId);
+        const reason = body.querySelector(`.pc-esc-rev-reason[data-rule-id="${rId}"]`)?.value || '';
+        if (window.escaladorRevertSwapAuthorization(rId, reason)) {
+          closeEscaladorCellNoteModal();
+          renderEscaladorPcDashboard();
+          if (typeof showToast === 'function') showToast('Autorização revertida! A troca ficou novamente pendente.');
+        }
+      }));
+    }
+
     modal.classList.remove('hidden');
   }
 

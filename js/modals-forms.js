@@ -4778,12 +4778,16 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  ? `${formatDatePT(rule.endDate)}${t0M1 && visEnd && visEnd !== rule.endDate ? ` (T0-1: ${formatDatePT(visEnd)})` : ''}`
  : 'Sem destroca / por definir';
 
+ const isAwaitingEsc = rule.status === 'awaiting_escalador';
  const isPending = isSwapRulePending(rule);
  const parts = getSwapParticipants(rule);
  const approvedCount = parts.filter((pid) => rHasApproval(rule, pid)).length;
- const statusBadge = isPending
+ const statusBadge = isAwaitingEsc
+ ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">⏳ A aguardar Escalador</span>`
+ : (isPending
  ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/40">⏳ Por autorizar (${approvedCount}/${parts.length})</span>`
- : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`;
+ : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`);
+ const canRevertDetail = typeof isEscaladorOrSuperAdmin === 'function' && isEscaladorOrSuperAdmin() && (rule.status || 'approved') === 'approved';
 
  detailEl.innerHTML = `
  <div class="bg-slate-950/95 border border-amber-400/50 rounded-xl p-2.5 space-y-2 shadow">
@@ -4801,8 +4805,14 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  </span>
  ` : ''}
  </div>
- <div class="flex items-center gap-1.5">
+ <div class="flex items-center gap-1.5 flex-wrap">
  ${statusBadge}
+ ${canRevertDetail ? `
+ <button type="button" data-revert-id="${rule.id}"
+ class="btn-detail-revert-auth px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[10px] font-bold transition">
+ ↩️ Reverter
+ </button>
+ ` : ''}
  <button type="button" data-pdf-id="${rule.id}"
  class="btn-detail-open-pdf px-2 py-0.5 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/40 text-sky-200 text-[10px] font-bold transition">
  📄 Folha PDF
@@ -4838,6 +4848,12 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
 
  detailEl.querySelector('.btn-detail-open-pdf')?.addEventListener('click', () => {
  openSwapPdfModal(Number(rule.id));
+ });
+
+ detailEl.querySelector('.btn-detail-revert-auth')?.addEventListener('click', () => {
+ if (typeof window.promptRevertEscaladorAuthorization === 'function') {
+ window.promptRevertEscaladorAuthorization(Number(rule.id), () => renderActiveSwapsList());
+ }
  });
 
  detailEl.querySelectorAll('.btn-jump-normal-swap-date').forEach((btn) => {
@@ -5097,13 +5113,17 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  }
 
  list.innerHTML = sortedSwaps.map((r) => {
+ const isAwaitingEsc = r.status === 'awaiting_escalador';
  const isPending = isSwapRulePending(r);
  const parts = getSwapParticipants(r);
  const approvedCount = parts.filter((pid) => r.approvals && r.approvals[pid] === true).length;
- const statusBadge = isPending
+ const statusBadge = isAwaitingEsc
+ ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">⏳ A aguardar Escalador</span>`
+ : (isPending
  ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-400/40">⏳ Por autorizar (${approvedCount}/${parts.length})</span>`
- : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`;
+ : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`);
  const canDeleteThisSwap = isAdmin() || parts.includes(getCurrentUserId());
+ const canRevertThisSwap = typeof isEscaladorOrSuperAdmin === 'function' && isEscaladorOrSuperAdmin() && (r.status || 'approved') === 'approved';
 
  if (r.category === 'normal') {
  const shifts = getNormalSwapShiftsSummary(r);
@@ -5154,9 +5174,12 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
 
  <div class="text-[11px] flex flex-wrap items-center justify-between gap-1.5 pt-0.5 border-t border-slate-700/70">
  <div>${datesHtml}</div>
+ <div class="flex items-center gap-1">
+ ${canRevertThisSwap ? `<button type="button" data-id="${r.id}" title="Reverter autorização (volta a ficar pendente)" class="btn-revert-escalador-auth text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 transition">↩️ Reverter</button>` : ''}
  <button type="button" data-id="${r.id}" class="btn-open-swap-pdf text-[10px] font-bold px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 border border-sky-500/35 transition">
  📄 Folha PDF
  </button>
+ </div>
  </div>
  </div>
  ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" title="Anular / Eliminar Troca" class="btn-del-swap px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>` : ''}
@@ -5186,6 +5209,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  <div class="text-slate-300 text-[11px] mt-0.5">${desc}</div>
  </div>
  <div class="flex items-center gap-1.5 shrink-0">
+ ${canRevertThisSwap ? `<button type="button" data-id="${r.id}" title="Reverter autorização (volta a ficar pendente)" class="btn-revert-escalador-auth px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 font-bold">↩️ Reverter</button>` : ''}
  ${canCurrentUserEditCertasRule(r) ? `<button type="button" data-id="${r.id}" title="Editar Troca Certa" class="btn-edit-certas-swap px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-amber-200 font-bold">✏️ Editar</button>` : ''}
  ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" class="btn-del-swap px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold">✕</button>` : ''}
  </div>
@@ -5200,6 +5224,15 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  });
  });
 
+ list.querySelectorAll('.btn-revert-escalador-auth').forEach((btn) => {
+ btn.addEventListener('click', (e) => {
+ e.stopPropagation();
+ if (typeof window.promptRevertEscaladorAuthorization === 'function') {
+ window.promptRevertEscaladorAuthorization(Number(btn.dataset.id), () => renderActiveSwapsList());
+ }
+ });
+ });
+
  list.querySelectorAll('.btn-edit-certas-swap').forEach((btn) => {
  btn.addEventListener('click', (e) => {
  e.stopPropagation();
@@ -5209,7 +5242,7 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
 
  list.querySelectorAll('.swap-rule-card').forEach((card) => {
  card.addEventListener('click', (e) => {
- if (e.target.closest('.btn-del-swap') || e.target.closest('.btn-open-swap-pdf') || e.target.closest('.btn-edit-certas-swap')) return;
+ if (e.target.closest('.btn-del-swap') || e.target.closest('.btn-open-swap-pdf') || e.target.closest('.btn-edit-certas-swap') || e.target.closest('.btn-revert-escalador-auth')) return;
  const id = Number(card.dataset.id);
  if (activeSwapCategory === 'normal') {
  focusNormalSwapInCalendar(id);
@@ -5692,19 +5725,18 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
 
  const skipNotif = Boolean(isAdmin() && document.getElementById('chkAdminCertasSwapNoNotif')?.checked);
 
- const certasApprovalData = skipNotif
- ? {
- approvals: Object.fromEntries(realSlotIds.map((pid) => [pid, true])),
- status: 'approved',
- notifiedIds: []
- }
- : buildSwapApprovalsAndStatus(realSlotIds, actingRequesterId);
-
- const {
- approvals: certasApprovals,
- status: certasStatus,
- notifiedIds: certasNotifiedIds
- } = certasApprovalData;
+ const otherSlotIds = realSlotIds.filter((pid) => Number(pid) !== Number(actingRequesterId));
+ const certasApprovals = Object.fromEntries(realSlotIds.map((pid) => [pid, true]));
+ const certasStatus = skipNotif ? 'approved' : 'awaiting_escalador';
+ const certasInfoNotifications = !skipNotif
+ ? otherSlotIds.map((pid) => ({
+ id: Date.now() + Math.floor(Math.random() * 10000) + Number(pid),
+ recipientId: Number(pid),
+ requestedById: Number(actingRequesterId),
+ createdAt: new Date().toISOString(),
+ dismissed: false
+ }))
+ : [];
 
  const createdCertasRule = {
  id: Date.now() + Math.floor(Math.random() * 1000),
@@ -5720,13 +5752,12 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  requestedBy: actingRequesterId,
  approvals: certasApprovals,
  certasAcceptances: [],
+ certasInfoNotifications,
  certasShiftsSummary: typeof buildCertasShiftsSummaryList === 'function'
  ? buildCertasShiftsSummaryList({ category: 'certas', subType: activeCertasSubType, elevador, elA, elB, elC })
  : [],
- certasFinalNotifications: (!skipNotif && certasStatus === 'approved' && certasNotifiedIds.length > 0)
- ? realSlotIds.filter((pid) => elementHasEmail(pid)).map((pid) => ({ recipientId: Number(pid), createdAt: new Date().toISOString(), dismissed: false }))
- : [],
- noEmailAutoApproved: skipNotif || certasNotifiedIds.length === 0
+ certasFinalNotifications: [],
+ noEmailAutoApproved: skipNotif
  };
  let savedCertasRule = createdCertasRule;
  if (isEditingCertas) {
@@ -5738,7 +5769,6 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  renderActiveSwapsList();
  return;
  }
- const editedStatus = (!isAdmin() && certasStatus === 'approved') ? 'awaiting_escalador' : certasStatus;
  appState.swapRules[editIdx] = {
  ...appState.swapRules[editIdx],
  subType: activeCertasSubType,
@@ -5748,13 +5778,14 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  elA,
  elB,
  elC,
- status: editedStatus,
+ status: certasStatus,
  requestedBy: actingRequesterId,
  approvals: certasApprovals,
  certasAcceptances: [],
+ certasInfoNotifications,
  certasShiftsSummary: createdCertasRule.certasShiftsSummary,
- certasFinalNotifications: createdCertasRule.certasFinalNotifications,
- noEmailAutoApproved: createdCertasRule.noEmailAutoApproved
+ certasFinalNotifications: [],
+ noEmailAutoApproved: skipNotif
  };
  savedCertasRule = appState.swapRules[editIdx];
  } else {
@@ -5770,17 +5801,17 @@ Pretende apagar apenas o turno deste dia (${formatDatePT(dateISO)}) ou apagar to
  renderActiveSwapsList();
  renderActiveView();
  clearAllSwapFormFields();
- if (!skipNotif && typeof dispatchImmediateSwapEmailNotification === 'function') {
- dispatchImmediateSwapEmailNotification(savedCertasRule);
+ if (!skipNotif && otherSlotIds.length > 0 && typeof dispatchImmediateSwapEmailNotification === 'function') {
+ dispatchImmediateSwapEmailNotification(savedCertasRule, 'certas_info', otherSlotIds, {
+ requestedById: actingRequesterId
+ });
  }
  const tipoCertasLbl = activeCertasSubType === '1_2' ? '1/2' : '2/4';
  const baseMsg = skipNotif
  ? `Troca Certa ${tipoCertasLbl} aplicada e autorizada automaticamente (sem notificação)!`
- : (certasStatus === 'pending'
- ? (certasNotifiedIds.length === 1
- ? `Pedido de Trocas ${tipoCertasLbl} enviado apenas para ${getElementDisplayName(getElementById(certasNotifiedIds[0]))}!`
- : `Pedido de Trocas ${tipoCertasLbl} enviado! Aguarda confirmação dos restantes elementos.`)
- : `Rotação Trocas ${tipoCertasLbl} autorizada e aplicada ao calendário!`);
+ : (otherSlotIds.length > 0
+ ? `Troca Certa ${tipoCertasLbl} registada! Email e notificação enviados aos outros elementos para conhecimento. Aguarda autorização do Escalador (Nível 1 / 1a).`
+ : `Troca Certa ${tipoCertasLbl} registada! Aguarda autorização do Escalador (Nível 1 / 1a).`);
 
  if (normalCompatible.length > 0) {
  const avisoNormals = normalCompatible.map((item) =>

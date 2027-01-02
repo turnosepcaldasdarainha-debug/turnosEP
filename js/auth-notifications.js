@@ -1,4 +1,4 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v3.4.0) ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v3.6.7) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
     const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v3.4.0'}`;
@@ -508,7 +508,7 @@
     window.escaladorDeclineSwapCancellation = escaladorDeclineSwapCancellation;
 
     function getSwapsAwaitingEscalador() {
-      if (!isAdmin()) return [];
+      if (!isEscaladorOrSuperAdmin()) return [];
       return (appState.swapRules || []).filter((r) => r && r.status === 'awaiting_escalador');
     }
 
@@ -545,8 +545,40 @@
       });
     }
 
+    function getCertasInfoNotificationsForMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return (appState.swapRules || []).filter((r) => {
+        if (!r || r.category !== 'certas' || !Array.isArray(r.certasInfoNotifications)) return false;
+        return r.certasInfoNotifications.some(
+          (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
+        );
+      });
+    }
+
+    function getRecentlyApprovedSwapsForRevert() {
+      if (!isEscaladorOrSuperAdmin()) return [];
+      const cutoff = Date.now() - (48 * 60 * 60 * 1000);
+      return (appState.swapRules || [])
+        .filter((r) => r && (r.status || 'approved') === 'approved' && r.validatedAt && Date.parse(r.validatedAt) >= cutoff)
+        .sort((a, b) => Date.parse(b.validatedAt || 0) - Date.parse(a.validatedAt || 0))
+        .slice(0, 5);
+    }
+
+    function dismissStalePendingInfoNotices(rule) {
+      if (!rule) return;
+      if (rule.finalConfirmationNotification && !rule.finalConfirmationNotification.dismissed) {
+        rule.finalConfirmationNotification.dismissed = true;
+      }
+      if (Array.isArray(rule.certasInfoNotifications)) {
+        rule.certasInfoNotifications.forEach((n) => {
+          if (n && !n.dismissed) n.dismissed = true;
+        });
+      }
+    }
+
     function escaladorValidateSwap(ruleId, note = '') {
-      if (!isAdmin()) return false;
+      if (!isEscaladorOrSuperAdmin()) return false;
       const rule = (appState.swapRules || []).find((r) => Number(r.id) === Number(ruleId));
       if (!rule) return false;
 
@@ -556,6 +588,7 @@
       if (String(note || '').trim()) {
         rule.escaladorNote = String(note).trim();
       }
+      dismissStalePendingInfoNotices(rule);
       addEscaladorDecisionNotifications(rule, 'approved', note);
 
       saveState();
@@ -566,7 +599,7 @@
     }
 
     function escaladorRejectSwap(ruleId, reason = '') {
-      if (!isAdmin()) return false;
+      if (!isEscaladorOrSuperAdmin()) return false;
       const rule = (appState.swapRules || []).find((r) => Number(r.id) === Number(ruleId));
       if (!rule) return false;
 
@@ -577,6 +610,7 @@
         reason: cleanReason,
         at: new Date().toISOString()
       };
+      dismissStalePendingInfoNotices(rule);
       addEscaladorDecisionNotifications(rule, 'rejected', cleanReason);
 
       saveState();
@@ -586,10 +620,90 @@
       return true;
     }
 
+    function escaladorRevertSwapAuthorization(ruleId, reason = '') {
+      if (!isEscaladorOrSuperAdmin()) return false;
+      const rule = (appState.swapRules || []).find((r) => Number(r.id) === Number(ruleId));
+      if (!rule || (rule.status || 'approved') !== 'approved') return false;
+
+      const cleanReason = String(reason || '').trim();
+      const prevValidatedBy = rule.validatedBy || null;
+      const prevValidatedAt = rule.validatedAt || null;
+
+      rule.status = 'awaiting_escalador';
+      delete rule.validatedBy;
+      delete rule.validatedAt;
+      rule.lastAuthorizationReverted = {
+        revertedById: Number(getCurrentUserId() || 0),
+        reason: cleanReason,
+        revertedAt: new Date().toISOString(),
+        previousValidatedBy: prevValidatedBy,
+        previousValidatedAt: prevValidatedAt
+      };
+
+      if (Array.isArray(rule.escaladorDecisionNotifications)) {
+        rule.escaladorDecisionNotifications.forEach((n) => {
+          if (n && n.decision === 'approved' && !n.dismissed) n.dismissed = true;
+        });
+      }
+      addEscaladorDecisionNotifications(rule, 'reverted', cleanReason);
+
+      saveState();
+      if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+      updateNotificationsBadge(false);
+      if (typeof renderActiveView === 'function') renderActiveView();
+      return true;
+    }
+
+    function promptRevertEscaladorAuthorization(ruleId, onAfterComplete = null) {
+      if (!isEscaladorOrSuperAdmin()) {
+        showToast('Apenas o Escalador (Nível 1 / 1a) pode reverter uma autorização.');
+        return;
+      }
+      const id = Number(ruleId);
+      const rule = (appState.swapRules || []).find((r) => Number(r.id) === id);
+      if (!rule || (rule.status || 'approved') !== 'approved') {
+        showToast('Esta troca não se encontra autorizada.');
+        return;
+      }
+      const tipo = rule.category === 'certas'
+        ? (rule.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${rule.elevador || '16-00'})`)
+        : 'Troca Normal';
+      const datas = rule.endDate
+        ? (rule.startDate === rule.endDate ? formatDatePT(rule.startDate) : `${formatDatePT(rule.startDate)} a ${formatDatePT(rule.endDate)}`)
+        : formatDatePT(rule.startDate || '');
+
+      openChoiceDialog({
+        title: 'Reverter Autorização (Nível 1 / 1a)',
+        text: `Pretende reverter a autorização desta ${tipo} (${datas})?\n\nA troca voltará a ficar pendente ("A aguardar validação do Escalador") no calendário e no painel Por Validar.`,
+        inputLabel: 'Motivo da reversão (opcional):',
+        inputDefault: '',
+        buttons: [
+          {
+            label: 'Cancelar',
+            className: 'flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs'
+          },
+          {
+            label: '↩️ Reverter Autorização',
+            className: 'flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs',
+            onClick: (reasonVal) => {
+              if (escaladorRevertSwapAuthorization(id, reasonVal)) {
+                if (typeof onAfterComplete === 'function') onAfterComplete();
+                showToast('Autorização revertida! A troca ficou novamente pendente de autorização do Escalador.');
+              }
+              return true;
+            }
+          }
+        ]
+      });
+    }
+
     window.getSwapsAwaitingEscalador = getSwapsAwaitingEscalador;
     window.getEscaladorDecisionNotificationsForMe = getEscaladorDecisionNotificationsForMe;
+    window.getCertasInfoNotificationsForMe = getCertasInfoNotificationsForMe;
     window.escaladorValidateSwap = escaladorValidateSwap;
     window.escaladorRejectSwap = escaladorRejectSwap;
+    window.escaladorRevertSwapAuthorization = escaladorRevertSwapAuthorization;
+    window.promptRevertEscaladorAuthorization = promptRevertEscaladorAuthorization;
 
     function loadSession() {
       try {
@@ -701,8 +815,9 @@
       const uid = getCurrentUserId();
       if (!uid) return [];
       return appState.swapRules.filter((r) => {
-        if (r.status !== 'pending') return false;
-        if (isAdmin()) return true;
+        if (r.status !== 'pending' && r.status !== 'awaiting_escalador') return false;
+        if (isEscaladorOrSuperAdmin()) return r.status === 'pending';
+        if (isAdmin()) return r.status === 'pending' || getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid;
         return getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid;
       });
     }
@@ -909,7 +1024,10 @@
 
       const appUrl = 'https://turnosepcaldasdarainha-debug.github.io/turnosEP/';
       const isAccepted = eventType === 'accepted';
-      const isApproved = !isAccepted && (rule.status === 'approved' || eventType === 'approved');
+      const isRequesterAccepted = eventType === 'requester_accepted';
+      const isRequesterRejected = eventType === 'requester_rejected';
+      const isCertasInfo = eventType === 'certas_info';
+      const isApproved = !isAccepted && !isRequesterAccepted && !isRequesterRejected && !isCertasInfo && (rule.status === 'approved' || eventType === 'approved');
       const isCancellationReq = eventType === 'cancellation_request';
       const isRejected = eventType === 'rejected';
       const isCancelled = eventType === 'cancelled';
@@ -917,7 +1035,81 @@
       let subject = '';
       let lines = [];
 
-      if (isRejected) {
+      if (isCertasInfo) {
+        const reqId = Number((extraContext && extraContext.requestedById) || rule.requestedBy || rule.elA || 0);
+        const reqEl = reqId ? getElementById(reqId) : null;
+        const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Um colega';
+        subject = `Turnos EP — Conhecimento de ${info.tipoLabel} (${info.datesLabel})`;
+        lines = [
+          'Olá,',
+          '',
+          `O elemento ${reqName} registou um pedido de ${info.tipoLabel} que envolve a sua escala:`,
+          `• Tipo: ${info.tipoLabel}`,
+          `• Data(s): ${info.datesLabel}`
+        ];
+        if (info.shiftsLabel) lines.push(`• Turno(s): ${info.shiftsLabel}`);
+        lines.push(
+          `• Elementos: ${info.participantsLabel}`,
+          '',
+          'Este email é apenas para tomar conhecimento (não necessita de confirmar na aplicação).',
+          'A troca aguarda agora a autorização do Escalador (Nível 1 / 1a).',
+          '',
+          `Consulte a aplicação Turnos EP em: ${appUrl}`
+        );
+      } else if (isRequesterAccepted) {
+        const reqId = Number((extraContext && extraContext.requesterId) || rule.requestedBy || rule.el1 || 0);
+        const reqEl = reqId ? getElementById(reqId) : null;
+        const reqName = reqEl ? formatElementShortLabel(reqEl) : 'O colega';
+        const chosenDestroca = (extraContext && extraContext.destrocaDate) || rule.endDate || '';
+        const chosenShift2Raw = String((extraContext && extraContext.shiftCode2) || rule.shiftCode2 || '').split('|')[0];
+        const chosenShift2Desc = chosenShift2Raw ? formatShiftCodeAndHoursForUser(chosenShift2Raw) : '';
+        subject = `Turnos EP — ${reqName} aceitou a sua troca (${formatDatePT(rule.startDate || '')})`;
+        lines = [
+          'Olá,',
+          '',
+          `O elemento ${reqName} (que pediu a troca) ACEITOU a troca/destroca proposta:`,
+          `• Dia da Troca: ${formatDatePT(rule.startDate || '')}`
+        ];
+        if (rule.shiftCode1 || rule.shiftCode) {
+          lines.push(`• Turno da Troca: ${formatShiftCodeAndHoursForUser(rule.shiftCode1 || rule.shiftCode)}`);
+        }
+        if (chosenDestroca) {
+          lines.push(`• Dia da Destroca: ${formatDatePT(chosenDestroca)}${chosenShift2Desc ? ` (${chosenShift2Desc})` : ''}`);
+        }
+        lines.push(
+          '',
+          'Não necessita de efetuar mais nenhuma autorização, basta tomar conhecimento.',
+          'A troca aguarda agora a autorização do Escalador (Nível 1 / 1a).',
+          '',
+          `Consulte a aplicação Turnos EP em: ${appUrl}`
+        );
+      } else if (isRequesterRejected) {
+        const rejId = Number((extraContext && extraContext.rejectedById) || rule.requestedBy || rule.el1 || getCurrentUserId() || 0);
+        const rejEl = rejId ? getElementById(rejId) : null;
+        const rejName = rejEl ? formatElementShortLabel(rejEl) : 'O colega';
+        const chosenDestroca = (extraContext && extraContext.destrocaDate) || '';
+        const chosenShift2Raw = String((extraContext && extraContext.shiftCode2) || '').split('|')[0];
+        const chosenShift2Desc = chosenShift2Raw ? formatShiftCodeAndHoursForUser(chosenShift2Raw) : '';
+        subject = `Turnos EP — ${rejName} recusou a troca/destroca proposta (${formatDatePT(rule.startDate || '')})`;
+        lines = [
+          'Olá,',
+          '',
+          `O elemento ${rejName} (que pediu a troca) RECUSOU a troca/destroca proposta:`,
+          `• Dia da Troca: ${formatDatePT(rule.startDate || '')}`
+        ];
+        if (rule.shiftCode1 || rule.shiftCode) {
+          lines.push(`• Turno da Troca: ${formatShiftCodeAndHoursForUser(rule.shiftCode1 || rule.shiftCode)}`);
+        }
+        if (chosenDestroca) {
+          lines.push(`• Dia da Destroca proposto: ${formatDatePT(chosenDestroca)}${chosenShift2Desc ? ` (${chosenShift2Desc})` : ''}`);
+        }
+        lines.push(
+          '',
+          'Este email é apenas para tomar conhecimento (não necessita de responder).',
+          '',
+          `Consulte a aplicação Turnos EP em: ${appUrl}`
+        );
+      } else if (isRejected) {
         const rejectorId = Number((extraContext && extraContext.rejectedById) || getCurrentUserId() || 0);
         const rejEl = rejectorId ? getElementById(rejectorId) : null;
         const rejName = rejEl ? formatElementShortLabel(rejEl) : 'O colega';
@@ -971,12 +1163,13 @@
         const chosenDestroca = extraContext && extraContext.destrocaDate ? formatDatePT(extraContext.destrocaDate) : '';
         const chosenShift2Raw = extraContext && extraContext.shiftCode2 ? String(extraContext.shiftCode2).split('|')[0] : '';
         const chosenShift2Desc = chosenShift2Raw ? formatShiftCodeAndHoursForUser(chosenShift2Raw) : '';
+        const isNowAwaitingEsc = rule.status === 'awaiting_escalador';
 
-        subject = `Turnos EP — ${accName} aceitou o seu pedido de ${info.tipoLabel} (${formatDatePT(rule.startDate || '')})`;
+        subject = `Turnos EP — ${accName} ${isNowAwaitingEsc ? 'confirmou a troca' : 'propôs destroca'} (${formatDatePT(rule.startDate || '')})`;
         lines = [
           'Olá,',
           '',
-          `O colega ${accName} aceitou o seu pedido de ${info.tipoLabel}:`,
+          `O colega ${accName} confirmou o seu pedido de ${info.tipoLabel}:`,
           `• Dia da Troca: ${formatDatePT(rule.startDate || '')}`
         ];
         if (rule.shiftCode1 || rule.shiftCode) {
@@ -989,7 +1182,9 @@
         }
         lines.push(
           '',
-          `Aceda à aplicação Turnos EP para escolher/oficializar a troca: ${appUrl}`
+          isNowAwaitingEsc
+            ? 'A troca aguarda agora a autorização do Escalador (Nível 1 / 1a). Não necessita de confirmar novamente, basta tomar conhecimento.'
+            : `Aceda à aplicação Turnos EP para aceitar ou recusar esta proposta: ${appUrl}`
         );
       } else {
         subject = isApproved
@@ -1008,7 +1203,9 @@
         lines.push(
           `• Elementos: ${info.participantsLabel}`,
           '',
-          `Aceda à aplicação Turnos EP para consultar ou responder: ${appUrl}`
+          rule.category === 'normal' && !rule.endDate && !isApproved
+            ? `Aceda à aplicação Turnos EP para confirmar (indicando a data de destroca) ou recusar: ${appUrl}`
+            : `Aceda à aplicação Turnos EP para consultar ou responder: ${appUrl}`
         );
       }
 
@@ -1177,10 +1374,17 @@
       const uid = getCurrentUserId();
       if (!uid) return [];
       return appState.swapRules.filter((r) => {
-        if (!r || r.status !== 'approved') return false;
+        if (!r) return false;
+        const isApproved = r.status === 'approved';
+        const isAwaitingWithNotice = r.status === 'awaiting_escalador' &&
+          r.finalConfirmationNotification &&
+          Number(r.finalConfirmationNotification.recipientId) === Number(uid) &&
+          !r.finalConfirmationNotification.dismissed;
+        if (!isApproved && !isAwaitingWithNotice) return false;
+
         const reqCheckId = Number(r.requestedBy || (r.category === 'certas' ? r.elA : r.el1) || 0);
         const otherParts = getSwapParticipants(r).filter((pid) => Number(pid) !== reqCheckId);
-        if (r.noEmailAutoApproved || (otherParts.length > 0 && otherParts.every((pid) => !elementHasEmail(pid)))) {
+        if (r.noEmailAutoApproved || (isApproved && otherParts.length > 0 && otherParts.every((pid) => !elementHasEmail(pid)))) {
           return false;
         }
         if (r.category === 'certas' && Array.isArray(r.certasFinalNotifications)) {
@@ -1194,7 +1398,7 @@
       });
     }
 
-    function evaluateAndTriggerBrowserPopups(uid, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe = [], rejectedForMe = []) {
+    function evaluateAndTriggerBrowserPopups(uid, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe = [], rejectedForMe = [], certasInfoForMe = []) {
       if (!uid) return;
       const seen = getSeenBrowserNotifKeysSet();
       const newlySeen = [];
@@ -1265,16 +1469,34 @@
         });
       });
 
+      (certasInfoForMe || []).forEach((r) => {
+        const key = `certa_info_${uid}_${r.id}`;
+        if (!seen.has(key)) {
+          newlySeen.push(key);
+          const tipo = r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`;
+          const reqEl = getElementById(r.requestedBy || r.elA);
+          const reqName = reqEl ? getElementDisplayName(reqEl) : 'Um colega';
+          triggerBrowserSwapPopup(
+            `Turnos EP — Conhecimento de ${tipo}`,
+            `${reqName} pediu ${tipo} (${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}). Aguarda autorização do Escalador.`,
+            key
+          );
+        }
+      });
+
       finalizedForMe.forEach((r) => {
-        const key = `final_${uid}_${r.id}`;
+        const isAwaitingEsc = r.status === 'awaiting_escalador';
+        const key = `final_${isAwaitingEsc ? 'aw_' : ''}${uid}_${r.id}`;
         if (!seen.has(key)) {
           newlySeen.push(key);
           const tipo = r.category === 'certas'
             ? (r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`)
             : 'Troca Normal';
           triggerBrowserSwapPopup(
-            `Turnos EP — ${tipo} Oficializada`,
-            `A ${tipo} (${formatDatePT(r.startDate)}${r.endDate ? ' a ' + formatDatePT(r.endDate) : ''}) ficou oficializada no Calendário.`,
+            isAwaitingEsc ? `Turnos EP — ${tipo} Aceite (Aguarda Escalador)` : `Turnos EP — ${tipo} Oficializada`,
+            isAwaitingEsc
+              ? `A ${tipo} (${formatDatePT(r.startDate)}${r.endDate ? ' a ' + formatDatePT(r.endDate) : ''}) foi aceite e aguarda autorização do Escalador.`
+              : `A ${tipo} (${formatDatePT(r.startDate)}${r.endDate ? ' a ' + formatDatePT(r.endDate) : ''}) ficou oficializada no Calendário.`,
             key
           );
         }
@@ -1327,11 +1549,14 @@
       const cancelReqsForEscalador = getPendingCancellationEscaladorRequests();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
+      const certasInfoForMe = getCertasInfoNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
       const rejectedForMe = getRejectedSwapNotificationsForMe();
       const awaitingEscalador = getSwapsAwaitingEscalador();
       const escaladorDecisionsForMe = getEscaladorDecisionNotificationsForMe();
-      const count = cancelReqsForMe.length + cancelReqsForEscalador.length + awaitingMe.length + certasAcceptances.length + finalizedForMe.length + rejectedForMe.length + awaitingEscalador.length + escaladorDecisionsForMe.length;
+      const count = cancelReqsForMe.length + cancelReqsForEscalador.length + awaitingMe.length +
+        certasAcceptances.length + certasInfoForMe.length + finalizedForMe.length +
+        rejectedForMe.length + awaitingEscalador.length + escaladorDecisionsForMe.length;
       const badge = document.getElementById('notifBadgeCount');
       const bellIcon = document.getElementById('notifBellIcon');
       const bellBtn = document.getElementById('btnOpenNotifications');
@@ -1360,6 +1585,17 @@
         }
       }
       const uidNow = getCurrentUserId();
+      const involvesMe = (r) => Boolean(r && uidNow && (getSwapParticipants(r).includes(uidNow) || Number(r.requestedBy) === uidNow));
+      const personalCount = cancelReqsForMe.length +
+        cancelReqsForEscalador.filter(involvesMe).length +
+        awaitingMe.length +
+        certasAcceptances.length +
+        certasInfoForMe.length +
+        finalizedForMe.length +
+        rejectedForMe.length +
+        awaitingEscalador.filter(involvesMe).length +
+        escaladorDecisionsForMe.length;
+
       const acceptedSig = uidNow
         ? awaitingMe.map((r) => `${r.id}:${getAcceptedBroadcastResponsesForRequester(r, uidNow).map((x) => x.elementId).join(',')}`).join('|')
         : '';
@@ -1371,18 +1607,21 @@
         count === lastNotifCount
       );
       if (notifyIfIncreased) {
-        evaluateAndTriggerBrowserPopups(uidNow, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe, rejectedForMe);
+        evaluateAndTriggerBrowserPopups(uidNow, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe, rejectedForMe, certasInfoForMe);
       }
-      if (notifyIfIncreased && (count > lastNotifCount || hasNewAcceptance)) {
+      const shouldShowToast = notifyIfIncreased && (count > lastNotifCount || hasNewAcceptance) && (!isSuperAdmin() || personalCount > 0 || hasNewAcceptance);
+      if (shouldShowToast) {
         showToast(hasNewAcceptance
           ? '🔔 Um elemento aceitou o seu pedido de troca!'
           : (rejectedForMe.length > 0 && awaitingMe.length === 0
             ? '❌ Um pedido de troca seu foi recusado!'
-            : (certasAcceptances.length > 0 && awaitingMe.length === 0
-              ? '🔔 Um elemento aceitou uma Troca Certa!'
-              : (finalizedForMe.length > 0 && awaitingMe.length === 0
-                ? '✅ Uma troca sua foi oficializada no Calendário!'
-                : `🔔 Tem ${count} notificação(ões) de troca!`))));
+            : (certasInfoForMe.length > 0 && awaitingMe.length === 0
+              ? 'ℹ️ Foi registada uma Troca Certa para seu conhecimento!'
+              : (certasAcceptances.length > 0 && awaitingMe.length === 0
+                ? '🔔 Um elemento aceitou uma Troca Certa!'
+                : (finalizedForMe.length > 0 && awaitingMe.length === 0
+                  ? '✅ Tem uma atualização de troca para tomar conhecimento!'
+                  : `🔔 Tem ${isSuperAdmin() ? personalCount : count} notificação(ões) de troca!`)))));
       }
       lastNotifCount = count;
       lastAcceptedResponsesSignature = acceptedSig;
@@ -1395,15 +1634,34 @@
       const uid = getCurrentUserId();
       if (!uid) return;
       if (autoOpenedNotifModalForUser === uid) return;
+
+      const involvesMe = (r) => Boolean(r && (getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid));
+
       const cancelReqsForMe = getPendingCancellationNotificationsForMe();
       const cancelReqsForEscalador = getPendingCancellationEscaladorRequests();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
+      const certasInfoForMe = getCertasInfoNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
       const rejectedForMe = getRejectedSwapNotificationsForMe();
       const awaitingEscalador = getSwapsAwaitingEscalador();
       const escaladorDecisionsForMe = getEscaladorDecisionNotificationsForMe();
-      if (cancelReqsForMe.length > 0 || cancelReqsForEscalador.length > 0 || awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0 || rejectedForMe.length > 0 || awaitingEscalador.length > 0 || escaladorDecisionsForMe.length > 0) {
+
+      // Nível 1: não abre automaticamente notificações de autorização de outros elementos no arranque
+      const autoCancelEsc = isSuperAdmin() ? cancelReqsForEscalador.filter(involvesMe) : cancelReqsForEscalador;
+      const autoAwaitingEsc = isSuperAdmin() ? awaitingEscalador.filter(involvesMe) : awaitingEscalador;
+
+      if (
+        cancelReqsForMe.length > 0 ||
+        autoCancelEsc.length > 0 ||
+        awaitingMe.length > 0 ||
+        certasAcceptances.length > 0 ||
+        certasInfoForMe.length > 0 ||
+        finalizedForMe.length > 0 ||
+        rejectedForMe.length > 0 ||
+        autoAwaitingEsc.length > 0 ||
+        escaladorDecisionsForMe.length > 0
+      ) {
         autoOpenedNotifModalForUser = uid;
         openNotificationsModal();
       }
@@ -2212,10 +2470,12 @@
       };
 
       const certasAcceptancesForMe = getCertasAcceptanceNotificationsForMe();
+      const certasInfoForMe = getCertasInfoNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
       const rejectedForMe = getRejectedSwapNotificationsForMe();
       const awaitingEscalador = getSwapsAwaitingEscalador();
       const escaladorDecisionsForMe = getEscaladorDecisionNotificationsForMe();
+      const recentlyApprovedForRevert = getRecentlyApprovedSwapsForRevert();
       const canShowBrowserPermBtn = Boolean(
         typeof window !== 'undefined' &&
         'Notification' in window &&
@@ -2234,7 +2494,7 @@
         `;
       }
 
-      if (cancelReqsForMe.length === 0 && cancelReqsForEscalador.length === 0 && rejectedForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0 && awaitingEscalador.length === 0 && escaladorDecisionsForMe.length === 0) {
+      if (cancelReqsForMe.length === 0 && cancelReqsForEscalador.length === 0 && rejectedForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && certasInfoForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0 && awaitingEscalador.length === 0 && escaladorDecisionsForMe.length === 0 && recentlyApprovedForRevert.length === 0) {
         html += `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
       } else {
         if (cancelReqsForEscalador.length > 0) {
@@ -2313,6 +2573,63 @@
           html += `</div>`;
         }
 
+        if (recentlyApprovedForRevert.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">Autorizadas recentemente — Reverter por engano (${recentlyApprovedForRevert.length})</h4>`;
+          recentlyApprovedForRevert.forEach((r) => {
+            const info = describeRule(r);
+            html += `
+              <div class="bg-slate-800/80 border border-amber-500/40 rounded-2xl p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-emerald-300 text-xs">✅ ${info.tipo}</span>
+                  <button type="button" data-id="${r.id}" class="btn-escalador-revert px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[10.5px] transition shrink-0">
+                    ↩️ Reverter Autorização
+                  </button>
+                </div>
+                <div class="text-[11px] text-white font-semibold">${info.resumo}</div>
+                <div class="text-[10.5px] text-slate-300">${info.datas}</div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        if (certasInfoForMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Trocas Certas — Tomar Conhecimento (${certasInfoForMe.length})</h4>`;
+          certasInfoForMe.forEach((r) => {
+            const info = describeRule(r);
+            const activeInfo = (r.certasInfoNotifications || []).filter(
+              (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
+            );
+            const shiftsList = Array.isArray(r.certasShiftsSummary) && r.certasShiftsSummary.length > 0
+              ? r.certasShiftsSummary
+              : buildCertasShiftsSummaryList(r);
+            const shiftsHtml = shiftsList.map((s) => `<li>${s}</li>`).join('');
+            activeInfo.forEach((n) => {
+              const reqEl = getElementById(n.requestedById || r.requestedBy || r.elA);
+              const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Um colega';
+              html += `
+                <div class="bg-sky-950/50 border-2 border-sky-500/60 rounded-2xl p-3 space-y-2 shadow">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-sky-300 text-xs">ℹ️ ${info.tipo}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">⏳ Aguarda Escalador</span>
+                  </div>
+                  <p class="text-xs text-slate-100 leading-relaxed">
+                    <strong>${reqName}</strong> registou uma <strong>${info.tipo}</strong> (${info.datas}). Não necessita de confirmar, basta tomar conhecimento — a troca aguarda agora a autorização do Escalador (Nível 1 / 1a).
+                  </p>
+                  <div class="text-[11px] text-slate-300">${info.resumo}</div>
+                  ${shiftsHtml ? `<ul class="list-disc list-inside text-[11px] text-sky-200 bg-slate-950/70 border border-slate-800 rounded-xl px-2.5 py-1.5">${shiftsHtml}</ul>` : ''}
+                  <button type="button" data-id="${r.id}" data-info-id="${n.id}" class="btn-dismiss-certa-info-notif w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs transition">
+                    ✓ Tomar Conhecimento
+                  </button>
+                </div>
+              `;
+            });
+          });
+          html += `</div>`;
+        }
+
         if (escaladorDecisionsForMe.length > 0) {
           html += `<div class="space-y-2">
             <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Decisão do Escalador (${escaladorDecisionsForMe.length})</h4>`;
@@ -2322,15 +2639,26 @@
               (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
             );
             activeDec.forEach((n) => {
-              const ok = n.decision === 'approved';
+              const isOk = n.decision === 'approved';
+              const isRev = n.decision === 'reverted';
+              const boxCls = isOk
+                ? 'bg-emerald-950/45 border-emerald-500/60'
+                : (isRev ? 'bg-amber-950/45 border-amber-500/60' : 'bg-rose-950/45 border-rose-500/60');
+              const titleCls = isOk ? 'text-emerald-300' : (isRev ? 'text-amber-300' : 'text-rose-300');
+              const titleTxt = isOk
+                ? '✅ Troca Validada pelo Escalador'
+                : (isRev ? '↩️ Autorização Revertida pelo Escalador (Pendente)' : '❌ Troca Recusada pelo Escalador');
+              const btnCls = isOk
+                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                : (isRev ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-rose-600 hover:bg-rose-500 text-white');
               html += `
-                <div class="${ok ? 'bg-emerald-950/45 border-emerald-500/60' : 'bg-rose-950/45 border-rose-500/60'} border-2 rounded-2xl p-3 space-y-2">
-                  <div class="font-extrabold text-xs ${ok ? 'text-emerald-300' : 'text-rose-300'}">
-                    ${ok ? '✅ Troca Validada pelo Escalador' : '❌ Troca Recusada pelo Escalador'} • ${info.tipo}
+                <div class="${boxCls} border-2 rounded-2xl p-3 space-y-2">
+                  <div class="font-extrabold text-xs ${titleCls}">
+                    ${titleTxt} • ${info.tipo}
                   </div>
                   <div class="text-xs text-slate-200">${info.datas} — ${info.resumo}</div>
                   ${n.reason ? `<div class="text-[11px] text-slate-200 bg-slate-900/70 border border-slate-700 rounded-xl px-2.5 py-1.5"><strong>Observação:</strong> ${n.reason}</div>` : ''}
-                  <button type="button" data-id="${r.id}" data-dec-id="${n.id}" class="btn-dismiss-esc-decision w-full py-1.5 rounded-xl ${ok ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'} text-white font-extrabold text-xs transition">
+                  <button type="button" data-id="${r.id}" data-dec-id="${n.id}" class="btn-dismiss-esc-decision w-full py-1.5 rounded-xl ${btnCls} font-extrabold text-xs transition">
                     ✓ Tomar Conhecimento
                   </button>
                 </div>
@@ -2440,7 +2768,9 @@
                   </div>
 
                   <p class="text-xs text-slate-100 leading-relaxed bg-slate-900/70 border border-slate-800 rounded-xl p-2.5">
-                    O colega <strong>${rejName}</strong> recusou o seu pedido de troca do dia <strong>${formatDatePT(visualStart)}</strong>${shift1Text ? ` (${shift1Text})` : ''}${hasDestroca ? ` com destroca em <strong>${formatDatePT(visualEnd)}</strong> (${shift2Text})` : ''}. O estado pendente foi revertido no Calendário.
+                    ${r.category === 'normal' && Number(n.rejectedById) === Number(r.el1)
+                      ? `O elemento <strong>${rejName}</strong> (que pediu a troca) recusou a troca/destroca proposta do dia <strong>${formatDatePT(visualStart)}</strong>${shift1Text ? ` (${shift1Text})` : ''}${hasDestroca ? ` com destroca em <strong>${formatDatePT(visualEnd)}</strong> (${shift2Text})` : ''}. Aviso apenas para tomar conhecimento.`
+                      : `O colega <strong>${rejName}</strong> recusou o seu pedido de troca do dia <strong>${formatDatePT(visualStart)}</strong>${shift1Text ? ` (${shift1Text})` : ''}${hasDestroca ? ` com destroca em <strong>${formatDatePT(visualEnd)}</strong> (${shift2Text})` : ''}. O estado pendente foi revertido no Calendário.`}
                   </p>
 
                   <button type="button" data-id="${r.id}" data-rej-id="${n.id || ''}" class="btn-dismiss-rejected-notif w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition shadow">
@@ -2501,17 +2831,22 @@
             const visualEnd = hasDestroca ? toVisualDestrocaDateForT0Minus1(notif.endDate, notif.shiftCode2) : '';
             const shift2Text = hasDestroca ? formatShiftSiglaAndLabel(notif.shiftCode2) : '';
 
-            const formalMessage = hasDestroca
-              ? `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou a sua destroca. Fica efetivada a troca do dia <strong>${formatDatePT(visualStart)}</strong>, com o turno <strong>${shift1Text}</strong>, pelo dia <strong>${formatDatePT(visualEnd)}</strong>, com o turno <strong>${shift2Text}</strong>, passando esta troca a ser oficializada no Calendário.`
-              : `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou definitivamente a sua troca do dia <strong>${formatDatePT(visualStart)}</strong>, com o turno <strong>${shift1Text}</strong> (sem destroca associada), passando esta troca a ser oficializada no Calendário.`;
+            const isAwaitingEsc = Boolean(r.status === 'awaiting_escalador' || notif.awaitingEscalador);
+            const formalMessage = isAwaitingEsc
+              ? (hasDestroca
+                ? `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou a sua destroca de <strong>${formatDatePT(visualStart)}</strong> (${shift1Text}) por <strong>${formatDatePT(visualEnd)}</strong> (${shift2Text}). Não necessita de autorizar mais nada, basta tomar conhecimento — a troca aguarda agora a autorização do Escalador (Nível 1 / 1a).`
+                : `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou a sua troca do dia <strong>${formatDatePT(visualStart)}</strong> (${shift1Text}). Não necessita de autorizar mais nada, basta tomar conhecimento — a troca aguarda agora a autorização do Escalador (Nível 1 / 1a).`)
+              : (hasDestroca
+                ? `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou a sua destroca. Fica efetivada a troca do dia <strong>${formatDatePT(visualStart)}</strong>, com o turno <strong>${shift1Text}</strong>, pelo dia <strong>${formatDatePT(visualEnd)}</strong>, com o turno <strong>${shift2Text}</strong>, passando esta troca a ser oficializada no Calendário.`
+                : `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou definitivamente a sua troca do dia <strong>${formatDatePT(visualStart)}</strong>, com o turno <strong>${shift1Text}</strong> (sem destroca associada), passando esta troca a ser oficializada no Calendário.`);
 
             html += `
-              <div class="bg-emerald-950/50 border-2 border-emerald-500/70 rounded-2xl p-3 space-y-2.5 shadow-lg">
+              <div class="${isAwaitingEsc ? 'bg-sky-950/50 border-sky-500/70' : 'bg-emerald-950/50 border-emerald-500/70'} border-2 rounded-2xl p-3 space-y-2.5 shadow-lg">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="inline-flex items-center gap-1.5 font-extrabold text-emerald-300 text-xs">
-                    <span>✅</span><span>Troca Oficializada no Calendário</span>
+                  <span class="inline-flex items-center gap-1.5 font-extrabold ${isAwaitingEsc ? 'text-sky-300' : 'text-emerald-300'} text-xs">
+                    <span>${isAwaitingEsc ? 'ℹ️' : '✅'}</span><span>${isAwaitingEsc ? 'Troca Aceite — Aguarda Escalador' : 'Troca Oficializada no Calendário'}</span>
                   </span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">Autorizada</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isAwaitingEsc ? 'bg-amber-500/20 text-amber-200 border-amber-400/40' : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'} border">${isAwaitingEsc ? '⏳ Tomar Conhecimento' : 'Autorizada'}</span>
                 </div>
 
                 <div class="grid grid-cols-1 ${hasDestroca ? 'sm:grid-cols-2' : ''} gap-2">
@@ -2575,10 +2910,16 @@
                       <div class="text-slate-300">Dia da Destroca: <strong class="text-white">${destrocaStr}</strong></div>
                       <div class="text-slate-300">Turno da Destroca: <strong class="text-amber-300">${shift2Desc}</strong></div>
                     </div>
-                    <button type="button" data-id="${r.id}" data-cand-id="${resp.elementId}"
-                      class="btn-finalize-broadcast-swap px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shrink-0 shadow">
-                      ✓ Aceitar Troca definitivamente
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" data-id="${r.id}" data-cand-id="${resp.elementId}"
+                        class="btn-finalize-broadcast-swap px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shadow">
+                        ✓ Aceitar
+                      </button>
+                      <button type="button" data-id="${r.id}" data-cand-id="${resp.elementId}"
+                        class="btn-reject-broadcast-candidate px-3 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition shadow">
+                        ✕ Recusar
+                      </button>
+                    </div>
                   </div>
                 `;
               }).join('');
@@ -2651,7 +2992,7 @@
                   <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-2 space-y-1.5"
                     data-cal-year="${baseDateObj.getFullYear()}" data-cal-month="${baseDateObj.getMonth()}">
                     <div class="flex items-center justify-between gap-2">
-                      <label class="text-[10px] font-semibold text-sky-300">Data de Destroca (opcional ao aceitar):</label>
+                      <label class="text-[10px] font-semibold text-sky-300">Data de Destroca (obrigatório ao confirmar):</label>
                       <button type="button" data-id="${r.id}" class="btn-toggle-mini-cal px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300">
                         📅 Ocultar Calendário
                       </button>
@@ -2712,7 +3053,7 @@
               <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3 space-y-1.5" data-pending-mine-id="${r.id}">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-bold text-sky-300 text-xs">${info.tipo}</span>
-                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">⏳ Por autorizar</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">${r.status === 'awaiting_escalador' ? '⏳ A aguardar Escalador (Nível 1 / 1a)' : '⏳ Por autorizar'}</span>
                 </div>
                 <div class="text-xs text-white font-semibold">${info.resumo}</div>
                 <div class="text-[11px] text-slate-300">${info.datas}</div>
@@ -2768,6 +3109,33 @@
       }
 
       body.innerHTML = html;
+
+      body.querySelectorAll('.btn-escalador-revert').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          promptRevertEscaladorAuthorization(Number(btn.dataset.id), () => {
+            openNotificationsModal();
+          });
+        });
+      });
+
+      body.querySelectorAll('.btn-dismiss-certa-info-notif').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const infoId = String(btn.dataset.infoId || '');
+          const rule = (appState.swapRules || []).find((r) => Number(r.id) === ruleId);
+          if (rule && Array.isArray(rule.certasInfoNotifications)) {
+            rule.certasInfoNotifications.forEach((n) => {
+              if (n && Number(n.recipientId) === Number(uid) && (!infoId || String(n.id || '') === infoId)) {
+                n.dismissed = true;
+              }
+            });
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          }
+          updateNotificationsBadge(false);
+          openNotificationsModal();
+        });
+      });
 
       body.querySelectorAll('.btn-escalador-validate').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -3229,6 +3597,8 @@
           rule.finalConfirmationNotification = {
             recipientId: chosenCandId,
             requesterId: Number(rule.el1),
+            decision: 'accepted',
+            awaitingEscalador: true,
             startDate: rule.startDate || '',
             shiftCode1: rule.shiftCode1 || rule.shiftCode || '',
             endDate: finalEndDate,
@@ -3239,13 +3609,95 @@
 
           saveState();
           if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-          dispatchImmediateSwapEmailNotification(rule, 'approved', [chosenCandId]);
+          dispatchImmediateSwapEmailNotification(rule, 'requester_accepted', [chosenCandId], {
+            requesterId: Number(rule.el1),
+            destrocaDate: finalEndDate,
+            shiftCode2: finalShiftCode2
+          });
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
           const candEl = getElementById(chosenCandId);
-          if (rule.startDate && typeof jumpCalendarToSwapDate === 'function') jumpCalendarToSwapDate(rule.startDate, false);
-          showToast(`Troca aceite definitivamente com ${candEl ? getElementDisplayName(candEl) : 'o elemento'}!`);
+          if (rule.startDate && typeof jumpCalendarToSwapDate === 'function') jumpCalendarToSwapDate(rule.startDate, true);
+          showToast(`Troca aceite com ${candEl ? getElementDisplayName(candEl) : 'o elemento'}! Email enviado para conhecimento e aguarda autorização do Escalador (Nível 1 / 1a).`);
+        });
+      });
+
+      body.querySelectorAll('.btn-reject-broadcast-candidate').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+
+          const ruleId = Number(btn.dataset.id);
+          const rejectedCandId = Number(btn.dataset.candId);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (!rule || !rejectedCandId) return;
+
+          const candEl = getElementById(rejectedCandId);
+          const candName = candEl ? formatElementShortLabel(candEl) : `Elemento ${rejectedCandId}`;
+          const responses = getAcceptedBroadcastResponsesForRequester(rule, uid);
+          const targetResp = responses.find((resp) => Number(resp.elementId) === rejectedCandId);
+          const endDateRef = (targetResp && targetResp.endDate) || rule.endDate || '';
+          const shift2Ref = (targetResp && targetResp.shiftCode2) || rule.shiftCode2 || '';
+
+          openConfirmDialog(
+            'Recusar Proposta de Troca',
+            `Pretende recusar a troca/destroca proposta por ${candName}?\n\nSerá enviado um email apenas a ${candName} a informar da recusa (para tomar conhecimento).`,
+            () => {
+              if (!Array.isArray(rule.originalTargetIds) || rule.originalTargetIds.length === 0) {
+                rule.originalTargetIds = Array.isArray(rule.targetIds) && rule.targetIds.length > 0
+                  ? [...rule.targetIds]
+                  : [rejectedCandId];
+              }
+              if (!Array.isArray(rule.rejectedBy)) rule.rejectedBy = [];
+              if (!rule.rejectedBy.map(Number).includes(rejectedCandId)) {
+                rule.rejectedBy.push(rejectedCandId);
+              }
+              if (Array.isArray(rule.acceptedBy)) {
+                rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item && item.elementId) !== rejectedCandId);
+              }
+              rule.targetIds = (Array.isArray(rule.targetIds) ? rule.targetIds : [])
+                .map(Number)
+                .filter((tid) => tid !== rejectedCandId);
+              if (rule.approvals && typeof rule.approvals === 'object') {
+                delete rule.approvals[rejectedCandId];
+              }
+              if (Number(rule.el2) === rejectedCandId) {
+                rule.el2 = null;
+                rule.endDate = '';
+                rule.shiftCode2 = '';
+              }
+
+              if (!Array.isArray(rule.rejectionNotifications)) rule.rejectionNotifications = [];
+              rule.rejectionNotifications.push({
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                recipientId: rejectedCandId,
+                rejectedById: Number(uid),
+                startDate: rule.startDate || '',
+                shiftCode1: rule.shiftCode1 || rule.shiftCode || '',
+                endDate: endDateRef,
+                shiftCode2: shift2Ref,
+                createdAt: new Date().toISOString(),
+                dismissed: false
+              });
+
+              const hasOtherAccepted = Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0;
+              const hasOtherTargets = Array.isArray(rule.targetIds) && rule.targetIds.length > 0;
+              rule.status = (!hasOtherAccepted && !hasOtherTargets) ? 'rejected' : 'pending';
+
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              dispatchImmediateSwapEmailNotification(rule, 'requester_rejected', [rejectedCandId], {
+                rejectedById: Number(uid),
+                destrocaDate: endDateRef,
+                shiftCode2: shift2Ref
+              });
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast(`Proposta recusada! Email enviado apenas a ${candName} para tomar conhecimento.`);
+            }
+          );
         });
       });
 
@@ -3262,6 +3714,20 @@
             const chosenShift2 = shiftSel ? shiftSel.value : '';
             const chosenDestroca = fromVisualDestrocaDateForT0Minus1(rawChosenVisualDestroca, chosenShift2);
 
+            if (!chosenDestroca || !chosenShift2) {
+              const cardEl = btn.closest('[data-notif-card-id]');
+              const wrapEl = cardEl?.querySelector('[data-cal-year]');
+              const calContainer = wrapEl?.querySelector('.notif-mini-cal-container');
+              const toggleBtn = wrapEl?.querySelector('.btn-toggle-mini-cal');
+              if (calContainer && calContainer.classList.contains('hidden')) {
+                calContainer.classList.remove('hidden');
+                if (toggleBtn) toggleBtn.textContent = '📅 Ocultar Calendário';
+                renderMiniCalInsideWrap(wrapEl, rule, rawChosenVisualDestroca || '');
+              }
+              showToast('Para confirmar a troca, selecione primeiro a Data de Destroca (dia verde) e o respetivo turno.');
+              return;
+            }
+
             const hasValidPaybackSelection = Boolean(
               chosenDestroca &&
               chosenShift2 &&
@@ -3274,11 +3740,7 @@
               showToast(`Não cumpre os critérios na Data da Troca (${formatDatePT(rule.startDate)}): tem "${turnosAtuais}" para cobrir ${getShiftConfig(rule.shiftCode1).code}.`);
               return;
             }
-            if (chosenDestroca && !chosenShift2) {
-              showToast('Selecione um turno compatível na Data de Destroca ou deixe a data vazia.');
-              return;
-            }
-            if (chosenDestroca && chosenShift2 && !hasValidPaybackSelection) {
+            if (!hasValidPaybackSelection) {
               const cleanShift2 = String(chosenShift2).split('|')[0].trim().toUpperCase();
               if (!canElementCoverShiftOnDate(rule.el1, cleanShift2, chosenDestroca)) {
                 showToast(`O elemento que pediu a troca não cumpre os critérios na Data da Destroca (${formatDatePT(chosenDestroca)}).`);
@@ -3288,85 +3750,39 @@
 
             const requesterTargetId = Number(rule.requestedBy || rule.el1 || 0);
             const isMultiTarget = Array.isArray(rule.targetIds) && rule.targetIds.length > 1;
-            if (isMultiTarget) {
-              if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
-              rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
-              rule.acceptedBy.push({
-                elementId: uid,
-                endDate: chosenDestroca || '',
-                shiftCode2: chosenShift2 || '',
-                acceptedAt: new Date().toISOString()
-              });
-              if (!rule.approvals) rule.approvals = { [Number(rule.el1)]: true };
-              rule.approvals[uid] = true;
-              rule.status = 'pending';
-              saveState();
-              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-              if (requesterTargetId > 0) {
-                dispatchImmediateSwapEmailNotification(rule, 'accepted', [requesterTargetId], {
-                  acceptedById: uid,
-                  destrocaDate: chosenDestroca || '',
-                  shiftCode2: chosenShift2 || ''
-                });
-              }
-              updateNotificationsBadge(false);
-              renderActiveView();
-              openNotificationsModal();
-              showToast('Aceitação enviada! O elemento que pediu a troca foi notificado para escolher e oficializar.');
-              return;
-            }
+            if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
+            rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
+            rule.acceptedBy.push({
+              elementId: uid,
+              endDate: chosenDestroca,
+              shiftCode2: chosenShift2,
+              acceptedAt: new Date().toISOString()
+            });
 
-            if (chosenDestroca && chosenShift2) {
-              if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
-              rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
-              rule.acceptedBy.push({
-                elementId: uid,
-                endDate: chosenDestroca,
-                shiftCode2: chosenShift2,
-                acceptedAt: new Date().toISOString()
-              });
+            if (!isMultiTarget) {
               rule.el2 = uid;
               rule.targetIds = [uid];
-              rule.isBroadcast = true;
               rule.endDate = chosenDestroca;
               rule.shiftCode2 = chosenShift2;
-              rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
-              rule.status = 'pending';
-              saveState();
-              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-              if (requesterTargetId > 0) {
-                dispatchImmediateSwapEmailNotification(rule, 'accepted', [requesterTargetId], {
-                  acceptedById: uid,
-                  destrocaDate: chosenDestroca,
-                  shiftCode2: chosenShift2
-                });
-              }
-              updateNotificationsBadge(false);
-              renderActiveView();
-              openNotificationsModal();
-              showToast('Troca aceite com destroca! Pode editar a data da destroca até o requerente autorizar.');
-              return;
             }
-
-            rule.el2 = uid;
-            rule.targetIds = [uid];
-            rule.isBroadcast = false;
-            rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
-            rule.status = 'awaiting_escalador';
+            rule.isBroadcast = true;
+            if (!rule.approvals) rule.approvals = {};
+            rule.approvals[Number(rule.el1)] = true;
+            rule.approvals[uid] = true;
+            rule.status = 'pending';
             saveState();
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
             if (requesterTargetId > 0) {
               dispatchImmediateSwapEmailNotification(rule, 'accepted', [requesterTargetId], {
                 acceptedById: uid,
-                destrocaDate: '',
-                shiftCode2: ''
+                destrocaDate: chosenDestroca,
+                shiftCode2: chosenShift2
               });
             }
             updateNotificationsBadge(false);
             renderActiveView();
             openNotificationsModal();
-            if (rule.startDate && typeof jumpCalendarToSwapDate === 'function') jumpCalendarToSwapDate(rule.startDate, false);
-            showToast('Troca aceite e oficializada no calendário!');
+            showToast('Destroca enviada! O elemento que pediu a troca foi notificado por email e na app para aceitar ou recusar.');
             return;
           }
 
@@ -3397,16 +3813,22 @@
 
           if (allApproved) {
             rule.status = 'awaiting_escalador';
-            if (rule.category === 'certas') {
-              const requesterId = Number(rule.requestedBy || rule.elA || 0);
-              const recipientsWithEmail = parts.filter((pid) => Number(pid) !== requesterId && elementHasEmail(pid));
-              rule.certasFinalNotifications = recipientsWithEmail.length > 0
-                ? parts.filter((pid) => elementHasEmail(pid)).map((pid) => ({
-                    recipientId: Number(pid),
-                    createdAt: new Date().toISOString(),
-                    dismissed: false
-                  }))
-                : [];
+            if (rule.category === 'normal') {
+              const requesterTargetId = Number(rule.requestedBy || rule.el1 || 0);
+              if (requesterTargetId > 0 && requesterTargetId !== Number(uid)) {
+                rule.finalConfirmationNotification = {
+                  recipientId: requesterTargetId,
+                  requesterId: Number(uid),
+                  decision: 'accepted',
+                  awaitingEscalador: true,
+                  startDate: rule.startDate || '',
+                  shiftCode1: rule.shiftCode1 || rule.shiftCode || '',
+                  endDate: rule.endDate || '',
+                  shiftCode2: rule.shiftCode2 || '',
+                  createdAt: new Date().toISOString(),
+                  dismissed: false
+                };
+              }
             }
           }
 
@@ -3429,8 +3851,8 @@
           renderActiveView();
           openNotificationsModal();
           showToast(allApproved
-            ? 'Troca autorizada por todos, oficializada no calendário e notificada aos 3 elementos!'
-            : 'A sua confirmação foi registada e notificada aos outros dois elementos.');
+            ? 'Troca confirmada! Aguarda agora a autorização do Escalador (Nível 1 / 1a).'
+            : 'A sua confirmação foi registada.');
         });
       });
 
@@ -3829,6 +4251,9 @@ A troca só será apagada e a escala revertida após a concordância dos envolvi
               const chosenEl = el2 ? formatElNameWithScale(el2) : 'Colega';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída</span>`;
               extraNoteLines.push(`Troca oficializada entre <strong>${formatElNameWithScale(el1)}</strong> e <strong>${chosenEl}</strong>.`);
+            } else if (r.status === 'awaiting_escalador') {
+              statusCategory = 'pending';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Aceite • Aguarda autorização do Escalador (Nível 1 / 1a)</span>`;
             } else if (r.status === 'rejected') {
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Recusada</span>`;
             } else {
@@ -3885,6 +4310,9 @@ A troca só será apagada e a escala revertida após a concordância dos envolvi
               statusCategory = 'answered';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-700 text-slate-200 border border-slate-500">✓ Respondida / Concluída</span>`;
               extraNoteLines.push(`A troca pretendida foi concluída entre <strong>${senderName}</strong> e <strong>${chosenAcceptorName}</strong>.`);
+            } else if (r.status === 'awaiting_escalador') {
+              statusCategory = 'pending';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Aceite • Aguarda autorização do Escalador (Nível 1 / 1a)</span>`;
             } else if (r.status === 'rejected') {
               statusCategory = 'answered';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Recusada / Cancelada</span>`;
@@ -3952,9 +4380,11 @@ A troca só será apagada e a escala revertida após a concordância dos envolvi
             ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Anulação pendente (falta: ${cancelWaitNames})</span>`
             : (r.status === 'approved'
               ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Oficializada</span>`
-              : (iApproved
-                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">⏳ Já confirmou (falta: ${missingCertasNames.join(', ') || 'restante'})</span>`
-                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente da sua resposta</span>`));
+              : (r.status === 'awaiting_escalador'
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ A aguardar autorização do Escalador (Nível 1 / 1a)</span>`
+                : (iApproved
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">⏳ Já confirmou (falta: ${missingCertasNames.join(', ') || 'restante'})</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente da sua resposta</span>`)));
 
           entries.push({
             key,
@@ -4186,6 +4616,7 @@ A troca só será apagada e a escala revertida após a concordância dos envolvi
 
           const ruleObj = (appState.swapRules || []).find((r) => Number(r.id) === Number(item.ruleId));
           const canAdminMarkDone = Boolean(isAdmin() && ruleObj && ruleObj.status === 'pending');
+          const canEscaladorRevert = Boolean(isEscaladorOrSuperAdmin() && ruleObj && (ruleObj.status || 'approved') === 'approved');
           const canAdminDeleteSwap = Boolean(isAdmin() && ruleObj);
 
           return `
@@ -4201,6 +4632,12 @@ A troca só será apagada e a escala revertida após a concordância dos envolvi
                     <button type="button" data-rule-id="${item.ruleId}" title="Marcar como concluída e autorizar a troca"
                       class="btn-admin-complete-swap px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">
                       ✓ Marcar Concluída
+                    </button>
+                  ` : ''}
+                  ${canEscaladorRevert ? `
+                    <button type="button" data-rule-id="${item.ruleId}" title="Reverter autorização desta troca (volta a ficar pendente do Escalador)"
+                      class="btn-admin-revert-auth px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] transition">
+                      ↩️ Reverter Autorização
                     </button>
                   ` : ''}
                   ${canAdminDeleteSwap ? `
@@ -4264,6 +4701,14 @@ A troca só será apagada e a escala revertida após a concordância dos envolvi
             if (typeof renderActiveView === 'function') renderActiveView();
             openNotificationsHistoryModal(false);
             showToast('Notificação marcada como concluída e troca autorizada!');
+          });
+        });
+
+        body.querySelectorAll('.btn-admin-revert-auth').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            promptRevertEscaladorAuthorization(Number(btn.dataset.ruleId), () => {
+              openNotificationsHistoryModal(false);
+            });
           });
         });
 
