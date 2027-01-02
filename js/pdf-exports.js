@@ -246,11 +246,20 @@
       };
 
       if (rule.category === 'normal') {
+        const pairA = Number(rule.el1 || 0);
+        const pairB = Number(rule.el2 || 0);
         const targetMonthPrefix = String(startDate).slice(0, 7); // "YYYY-MM"
         const sourceRules = normalPdfIncludeAllInMonth
           ? (appState.swapRules || []).filter((r) => {
               if (!r || r.category !== 'normal' || r.status === 'rejected') return false;
               if (Number(r.id) === Number(rule.id)) return true;
+              const rEl1 = Number(r.el1 || 0);
+              const rEl2 = Number(r.el2 || 0);
+              const isSamePair = pairA > 0 && pairB > 0 && (
+                (rEl1 === pairA && rEl2 === pairB) ||
+                (rEl1 === pairB && rEl2 === pairA)
+              );
+              if (!isSamePair) return false;
               const startsInMonth = Boolean(r.startDate && String(r.startDate).startsWith(targetMonthPrefix));
               const endsInMonth = Boolean(r.endDate && String(r.endDate).startsWith(targetMonthPrefix));
               return startsInMonth || endsInMonth;
@@ -922,7 +931,7 @@
         ? `
           <label class="col-span-full flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-slate-200 cursor-pointer select-none">
             <input id="chkNormalPdfGroupMonth" type="checkbox" ${normalPdfIncludeAllInMonth ? 'checked' : ''} class="w-4 h-4 rounded accent-amber-400 cursor-pointer" />
-            <span>Agrupar todas as Trocas Normais de <strong>${monthLabel || 'este mês'}</strong> na mesma folha</span>
+            <span>Agrupar todas as Trocas Normais entre estes 2 elementos em <strong>${monthLabel || 'este mês'}</strong> na mesma folha</span>
           </label>
         `
         : '';
